@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Ajustes de expedición</title><script src="../marca.js" defer></script><link rel="stylesheet" href="ajustes.css"><script defer src="ajustes.js"></script>
+<link rel="stylesheet" href="../tema.css"><script src="../tema.js" defer></script><script defer src="../pulso-gremio.js"></script></head>
+<body>
+<header><div><span class="sello" aria-hidden="true">Z</span><b data-nombre-proyecto></b></div><button class="volver" type="button" onclick="parent.postMessage({tipo:'cerrarAjustes'},'*')">Volver al juego</button><a href="controles.html">Controles táctiles <span aria-hidden="true">↗</span></a></header>
+<main>
+<section class="ficha"><h1>Ajustes de expedición</h1><p class="sub">Ficha de rendimiento</p><div class="lectura"><strong id="escala">—</strong><span>%<br><small>Resolución 3D</small></span></div><svg viewBox="0 0 300 48" role="img" aria-hidden="true" preserveAspectRatio="none"><path d="M0 14H300 M0 34H300" stroke="#53504a" fill="none" stroke-dasharray="3 4"/><path id="traza" fill="none" stroke="#ff9751" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><p id="descrip"></p><p id="autom"></p></section>
+<section class="panel">
+<fieldset><legend>Perfil gráfico</legend><div class="perfiles"><label><input type="radio" value="Ahorro" name="perfil"><span>Ahorro</span></label><label><input type="radio" value="Equilibrado" name="perfil" checked><span>Equilibrado</span></label><label><input type="radio" value="Calidad" name="perfil"><span>Calidad</span></label></div></fieldset>
+<div class="linea"><span>Contador FPS en el juego</span><strong>Siempre visible · expandido</strong></div>
+<div class="linea"><label for="mov">Reducir movimiento del menú</label><input id="mov" type="checkbox" role="switch"></div>
+<div class="linea"><label for="efectos">Partículas del menú</label><select id="efectos"><option>Apagados</option><option selected>Discretos</option><option>Completos</option></select></div>
+<div class="aplicar"><span role="status" id="estado">Leyendo ajustes…</span><button id="aplicar" type="button">Aplicar</button></div>
+</section></main>
+<section id="mods" class="mods" aria-labelledby="modsTitulo" hidden>
+<h2 id="modsTitulo">Mods</h2><div><span id="modNombre"></span><button id="modAlternar" type="button"></button></div>
+<p id="modEstado" role="status"></p></section>
+<nav class="herramientas" aria-label="Herramientas del juego">
+<a href="../practica.html">Práctica táctil</a><a href="../efectos.html">Efectos</a>
+<a id="creditos" href="../creditos.html" hidden>Créditos</a>
+</nav>
+</body></html>

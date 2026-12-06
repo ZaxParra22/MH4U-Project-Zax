@@ -1,0 +1,20 @@
+/* (Motor Zax 0.4.64) El idioma del lanzador: un par discreto «ES · EN» junto al tema, con su mismo marco y más pequeño */
+.langs{display:flex;align-items:center;border:1px solid var(--line);border-radius:32px;padding:2px;gap:0;opacity:.72}
+.langs:focus-within,.langs:hover{opacity:1}
+.langs button{border:0;border-radius:30px;min-height:32px;padding:3px 9px;font-size:.72em;letter-spacing:.08em;font-weight:600}
+.langs button[aria-pressed=true]{font-weight:700}
+
+/* (0.4.65, Zax: «esta versión que esté presente los créditos») «Créditos», discreto como el par de idioma, y su capa */
+.credits{border:1px solid var(--line);border-radius:32px;min-height:32px;padding:3px 11px;font-size:.72em;letter-spacing:.08em;
+  font-weight:600;opacity:.72;background:transparent;color:inherit}
+.credits:hover,.credits:focus-visible{opacity:1}
+.credits[hidden]{display:none}
+.credits-layer{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px}
+.credits-layer[hidden]{display:none}
+.credits-panel{width:min(980px,100%);height:min(92vh,100%);display:flex;flex-direction:column;border:1px solid var(--line);
+  border-radius:18px;overflow:hidden;background:var(--bg);color:var(--fg)}
+.credits-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);
+  background:var(--panel)}
+.credits-head b{font-size:1.02em}
+.credits-head button{border:1px solid var(--line);border-radius:30px;min-height:32px;padding:3px 12px;background:transparent;color:inherit}
+.credits-panel iframe{flex:1;border:0;width:100%;background:#fff}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Efectos visuales</title>
+<link rel="stylesheet" href="efectos.css">
+<script defer src="efectos.js"></script>
+<link rel="stylesheet" href="tema.css"><script src="tema.js" defer></script><script defer src="pulso-gremio.js"></script></head>
+<body>
+<header><h1>Efectos visuales</h1><button id="cerrar" type="button">Cerrar</button></header>
+<main>
+<section class="muestra" aria-labelledby="titulo-vista">
+<h2 id="titulo-vista">Vista previa</h2>
+<div class="cuero" aria-hidden="true"><div class="costura"><div id="relleno"></div></div><div id="chispas"></div></div>
+<button id="probar" type="button">Probar carga</button>
+</section>
+<section class="opciones" aria-label="Preferencias de efectos">
+<fieldset><legend>Partículas</legend><div class="opciones-radio">
+<label><input type="radio" name="particulas" value="off"><span>Apagadas</span></label>
+<label><input type="radio" name="particulas" value="bajas"><span>Bajas</span></label>
+<label><input type="radio" name="particulas" value="altas"><span>Altas</span></label>
+</div></fieldset>
+<label class="movimiento"><input id="reducir" type="checkbox"><span>Reducir movimiento<small>La barra cambia de inmediato y las partículas quedan quietas.</small></span></label>
+<p id="estado" role="status"></p>
+</section>
+</main>
+</body>
+</html>

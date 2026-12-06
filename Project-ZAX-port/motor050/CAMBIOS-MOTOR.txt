@@ -1,0 +1,2 @@
+Motor para el APK 105 - 29-11-2026
+1. Sombras: la resolucion del mapa de sombras (x1 a x4) ya responde en el menu, como en el alpha

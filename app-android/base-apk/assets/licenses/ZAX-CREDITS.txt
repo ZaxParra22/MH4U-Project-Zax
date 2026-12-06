@@ -1,0 +1,47 @@
+# Créditos de MH4U-Project Zax
+
+MH4U-Project Zax 0.0.1 · Motor Zax 0.1.0
+Versión no oficial hecha por fans. Solo se distribuye por GitHub.
+
+## 1. Autor
+Zax, autor del proyecto. github.com/ZaxParra22
+Es obra propia de Zax:
+- La app y su lanzador (archivos del juego, explorador integrado, novedades, idioma, actualización).
+- El menú del port y toda su interfaz.
+- Los controles: Zax Control, Clásico 3DS y Custom, con su laboratorio de botones y macros.
+- Los Botones vivos de las 14 armas.
+- El Filo Rise (el medidor de filo del port).
+- Las barras de caza: vida y estamina (Estilo Rise y Estilo Wilds) y la barra del monstruo.
+- La pantalla única propia y el editor para colocar los menús y el HUD del juego.
+- El menú radial y el árbol de armas de la Herrería.
+- La red: salas, servidores, chat de sala y chat de voz.
+- La recompilación en el teléfono.
+- El Motor Zax: su capa propia sobre el runtime, el rendimiento, los shaders y las mejoras gráficas.
+
+## 3. Sobre qué corre el motor
+- MH4UltimateDC,recompilador estático. GPL-3.0 o posterior.
+- Azahar y Citra: partes del runtime y los archivos de sistema de código abierto.
+
+## 4. Red
+- Rokk, MHGURecomp (licencia MIT): el servidor de enlace que usan las salas.
+- La lista pública de salas de la comunidad de Azahar y Citra.
+
+## 5. Bibliotecas de terceros
+- SDL3, Opus, Dear ImGui, Vulkan Headers, volk, VulkanMemoryAllocator, glslang, plume, fmt, ENet, inih, LodePNG, bc7enc, xxHash, CityHash, HIDAPI, libadrenotools, libsecp256k1, Zstandard, Basis Universal y FSR 1.
+- Fuentes Montserrat y Crimson Text.
+- Python y Zig, que la recompilación descarga en el teléfono.
+Las licencias completas de cada una van debajo de los créditos, como ahora.
+
+## 6. Si modificas o compartes este port
+- Conserva estos créditos y pon «MH4U-Project Zax, de Zax (github.com/ZaxParra22)» en la primera línea de los tuyos.
+- Una versión modificada debe decir que lo es y no presentarse como la oficial.
+- La versión oficial solo se descarga desde GitHub. (falta el enlace nuevo)
+Protección del nombre y del título
+- El nombre «Zax», el título «MH4U-Project Zax», «Motor Zax» y el emblema Z identifican solo a este proyecto y a su autor (github.com/ZaxParra22).
+- Nadie puede presentarse como Zax, ni como el autor, ni como la versión oficial.
+- Una copia o versión modificada no puede usar este título, este emblema ni este icono: debe llevar otro nombre y otro icono, y decir de qué proyecto parte.
+- No se permite quitar, ocultar ni cambiar estos créditos.
+- La única cuenta oficial es github.com/ZaxParra22. Cualquier otra página, enlace o perfil que use este nombre es una suplantación.
+
+## 7. Aviso legal
+Monster Hunter 4 Ultimate es propiedad de Capcom. Este proyecto no está afiliado a Capcom ni a Nintendo, y no incluye ni distribuye nada del juego: cada quien usa su propia copia.

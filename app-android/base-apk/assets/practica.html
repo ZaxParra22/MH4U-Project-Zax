@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Práctica de controles</title><link rel="stylesheet" href="practica.css">
+<link rel="stylesheet" href="tema.css"><script src="tema.js" defer></script><script defer src="pulso-gremio.js"></script></head>
+<body>
+<header><button id="exit">‹ Volver</button><h1>Patio de práctica</h1><button id="calibrate">Calibrar pulgares</button></header>
+<main id="field" aria-label="Superficie de práctica">
+<p id="status" role="status">Mueve el pulgar izquierdo. Mantén Ataque para cargar.</p>
+<div id="left" aria-label="Zona de movimiento"></div>
+<div id="stick"><i></i></div>
+<button id="attack" class="disc"><img src="practica/ataque_basico.png" class="idle-art" alt=""><img src="practica/carga.png" class="charge-art" alt=""><span>Ataque</span></button>
+<button id="evade" class="disc small"><img src="practica/evasion_superior.png" alt=""><span>Evasión</span></button>
+<button id="items" class="disc small"><b>◇</b><span>Objetos</span></button>
+<div id="wheel" hidden aria-hidden="true"><div id="center">Cancelar</div></div>
+<div id="cal" hidden><p id="prompt"></p><div id="halo"></div></div>
+</main>
+<script src="practica.js"></script>
+</body></html>

@@ -1,0 +1,32 @@
+# Créditos de MH4U-Project Zax
+
+## MH4U-Project Zax y su Motor Zax
+
+- **ZaxParra22 (Zax)** — https://github.com/ZaxParra22 — autor del proyecto: la app MH4U-Project Zax (su manifiesto,
+  sus recursos y todo su Java; su lanzador web; su interfaz, sus menús y los controles dinámicos por arma), el Motor Zax
+  (la capa propia sobre el runtime: app_native/zax_*), la recompilación en el teléfono (su servicio, su guion y sus dos
+  lanzadores), su identidad visual y la automatización. Primera versión: 2026-11.
+
+## Sobre qué corre el motor (conservar siempre)
+
+- **MH4UltimateDC**, por **CompaLarios18** y colaboradores — el runtime nativo (`mh4n/`, dentro de libmain.so) y el
+  recompilador estático (las herramientas que crean el código del juego, en assets/recompilar/herramientas.zip).
+  GPL-3.0-or-later. https://github.com/CompaLarios18/MH4UltimateDC
+- **Azahar / Citra** — partes del runtime derivan de ellos (GPL-2.0-or-later y GPL-3.0-or-later), según
+  `mh4n/native/THIRD_PARTY.md`.
+- **khorne-hub**, **MH4U for Android (4u-native)** — los cambios para Android a ese runtime y a ese recompilador que el
+  motor aún usa. GPL-3.0-or-later con términos adicionales (sección 7, MH4U-ADDITIONAL-TERMS.txt).
+  Página oficial: https://github.com/khorne-hub/4u-native
+  MH4U-Project Zax es una versión modificada; no es la oficial ni está respaldada por khorne-hub.
+- **Jamo (JamoMH)**: el indicador de filo estilo World, de su mod «MH4U MH4G World Style Sharpness Indicator», con su
+  permiso.
+- Aportes acreditados por el proyecto de origen, en el código que aún es suyo: tabarong (perfiles de controles, chat,
+  contraseñas de sala), jM5557 (mod de una pantalla), Alfonso, Ysacaiah.
+- Bibliotecas de terceros: SDL3, Opus, Dear ImGui, Vulkan Headers, volk, VulkanMemoryAllocator, glslang, plume, fmt,
+  ENet, inih, LodePNG, bc7enc, xxHash, CityHash, HIDAPI, libadrenotools, libsecp256k1, Zstandard, BasisUniversal, FSR 1,
+  fuentes Montserrat y Crimson Text (las cifras del daño); y Python y Zig, que la recompilación en el teléfono baja
+  (Recompilar-herramientas.txt).
+  Licencias completas: THIRD_PARTY_NOTICES y la página **Créditos y licencias** de la app.
+
+Monster Hunter 4 Ultimate es propiedad de Capcom. Este proyecto no está afiliado a Capcom ni a Nintendo y no distribuye
+nada del juego.

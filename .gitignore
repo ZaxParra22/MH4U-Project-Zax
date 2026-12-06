@@ -1,0 +1,9 @@
+# Built, not written: the engine library comes out of COMPILAR-MOTOR and travels inside the APK.
+libmain.so
+__pycache__/
+*.apk
+*.jks
+*.keystore
+outb020/
+entrega/
+build/

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Preparando shaders</title><link rel="stylesheet" href="archivo.css"><link rel="stylesheet" href="explorador.css">
+<style>
+/* (0.4.41) La pantalla de carga tras Jugar (ZaxShaderLoad): las piezas de «Archivos del juego» (marco, marca, título,
+   etapas en rombo y barra de la recompilación). Propuesta: docs/propuestas/2026-11-24-carga-de-shaders.png */
+#progress{margin:10px 0 6px;padding:14px 14px 12px}
+#home[data-operation=build] #steps{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:12px}
+#phase{font-size:1.05em}#pct{font-size:1.6em;font-weight:800;letter-spacing:-.03em}
+.cuenta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.cuenta div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--panel)}
+.cuenta b{display:block;font-size:1.2em;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.cuenta small{color:var(--sub);font-size:.8em}
+#home[data-operation=build] .operations{display:flex}
+/* (0.4.41 r3) los shaders base: un paso largo sin cuenta (el driver del teléfono los compila de una vez): el rombo va y
+   viene por la barra mientras tanto */
+#track.esperando i{visibility:hidden}
+#track.esperando:after{content:"";position:absolute;top:-4px;width:8px;height:8px;background:var(--bg);border:2px solid var(--fg);transform:rotate(45deg);animation:ronda 1.4s ease-in-out infinite alternate}
+@keyframes ronda{from{left:0}to{left:calc(100% - 12px)}}
+@media(prefers-reduced-motion:reduce){#track.esperando:after{animation:none;left:calc(50% - 6px)}}
+#detalle{display:block;margin-top:2px;color:var(--sub);font-size:.85em;font-variant-numeric:tabular-nums}
+body{transition:opacity .3s}body.fuera{opacity:0}
+</style></head>
+<body><main id="home" data-operation="build"><div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><b></b></div>
+<aside class="brand"><img class="watermark" src="fondo-caza.svg" alt="" aria-hidden="true"><img class="logo" src="zax-marca.png" alt=""><strong data-nombre-proyecto>MH4U-Project Zax</strong></aside>
+<section class="manager"><header><h1>Preparando shaders</h1></header>
+<section id="progress"><ol id="steps" aria-label="Etapas"><li data-step="lista" aria-current="step">Base</li><li data-step="guardados">Guardados</li><li data-step="nuevos">Nuevos</li><li data-step="listo">Listo</li></ol>
+<strong id="phase" role="status">Leyendo la lista de shaders</strong><output id="pct">0 %</output><small id="detalle"></small>
+<div id="track" role="progressbar" aria-label="Shaders listos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+<div class="cuenta"><div><b id="listos">0 / 0</b><small>shaders listos</small></div><div><b id="cargados">0</b><small>cargados de la caché</small></div><div><b id="generados">0</b><small>generados ahora</small></div></div>
+</section>
+<div class="operations"><p id="nota">Solo tarda así tras una actualización o si se borró la caché; después el juego va fluido.</p><button id="ya">Jugar ya</button></div>
+</section></main>
+<script src="idioma.js"></script><script src="marca.js"></script><script src="pulso-gremio.js"></script>
+<script>
+(() => {
+  const z = window.zaxCarga;
+  if (z && z.tema) document.documentElement.dataset.theme = z.tema();
+  const $ = id => document.getElementById(id);
+  const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');  // (1 270, as the proposal)
+  let cerrando = false;
+  // (0.4.53) «Precargar shaders» desde «Archivos del juego»: el juego no se inicia, el botón detiene la lista y la
+  // pantalla se queda hasta que el motor termina
+  const precarga = !!(z && z.precarga && z.precarga());
+  let deteniendo = false;
+  if (precarga) {
+    document.title = 'Precargando shaders';
+    document.querySelector('.manager h1').textContent = 'Precargando shaders';
+    $('nota').textContent = 'El juego no se inicia: solo se compilan sus shaders. Al terminar vuelves a «Archivos del juego».';
+    $('ya').textContent = 'Detener';
+  }
+  const inicio = Date.now();
+  const historia = [];  // (listos, ms): the last seconds, for the time left
+  const reloj = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function etapa(nombre) {
+    for (const li of document.querySelectorAll('#steps li'))
+      if (li.dataset.step === nombre) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+  }
+  function pinta() {
+    if (!z || cerrando) return;
+    let s;
+    try { s = JSON.parse(z.estado()); } catch (e) { return; }
+    const pct = s.total > 0 ? Math.min(100, Math.floor(s.listos * 100 / s.total)) : (s.empezado ? 100 : 0);
+    const bases = (s.bases || 0) > 0 && (s.basesListas || 0) < s.bases;  // (the ubershaders first, one long step)
+    $('pct').textContent = pct + ' %';
+    $('track').setAttribute('aria-valuenow', pct);
+    $('track').classList.toggle('esperando', bases && !s.terminado);
+    $('track').firstElementChild.style.setProperty('--advance', pct + '%');
+    const ahora = Date.now();
+    historia.push([s.listos, ahora]);
+    while (historia.length > 2 && ahora - historia[0][1] > 6000) historia.shift();
+    let falta = '';
+    if (!bases && historia.length > 1 && s.total > s.listos) {
+      const hechos = s.listos - historia[0][0], ms = ahora - historia[0][1];
+      if (hechos > 0 && ms > 1500) falta = ' · faltan ≈ ' + reloj((s.total - s.listos) * ms / hechos);
+    }
+    $('detalle').textContent = bases
+      ? num(s.basesListas) + ' de ' + num(s.bases) + ' · ' + reloj(ahora - inicio) + ' · tras una actualización, hasta 2 min'
+      : reloj(ahora - inicio) + falta;
+    $('listos').textContent = num(s.listos) + ' / ' + num(s.total);
+    $('cargados').textContent = num(s.cargados);
+    $('generados').textContent = num(s.generados);
+    if (s.terminado && precarga) {
+      const r = s.resultado || 0;
+      etapa('listo'); cerrando = true; $('ya').hidden = true; $('track').classList.remove('esperando');
+      $('phase').textContent = r === 1 ? 'Listo: shaders precargados' : r === 2 ? 'Detenido: lo compilado queda guardado'
+        : r === 3 ? 'Aún no hay shaders: juega una vez y vuelve' : r === 4 ? 'No se pudo abrir la gráfica' : 'Terminado';
+    } else if (s.terminado) {
+      etapa('listo'); $('phase').textContent = 'Listo';
+      cerrando = true; document.body.classList.add('fuera');
+      setTimeout(() => z.cerrar(), 320);
+    } else if (deteniendo) {
+      $('phase').textContent = 'Deteniendo: termina el shader en curso';
+    } else if (!s.empezado) {
+      etapa('lista'); $('phase').textContent = 'Leyendo la lista de shaders';
+    } else if (bases) {
+      etapa('lista'); $('phase').textContent = 'Preparando los shaders base';
+    } else if (s.generados > 0) {
+      etapa('nuevos'); $('phase').textContent = 'Generando los shaders que faltan';
+    } else {
+      etapa('guardados'); $('phase').textContent = 'Cargando los shaders guardados';
+    }
+  }
+  $('ya').addEventListener('click', () => {
+    if (!z) return;
+    if (precarga) { deteniendo = true; $('ya').disabled = true; }
+    z.jugarYa();
+  });
+  pinta();
+  setInterval(pinta, 150);
+})();
+</script>
+</body></html>

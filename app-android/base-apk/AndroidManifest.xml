@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MH4U-Project Zax: el manifiesto de la app (Zax, 0.4.74: «quiero mi base apk»; la 0.5.0, otra app con el paquete
+     com.motorzax.mh4u, usa AndroidManifest-050.xml). armar_074.sh lo pasa al XML binario
+     de Android (herramientas/zax_axml.py) con la versión de app/brand.json en lugar de @VERSION_CODE@ y @VERSION_NAME@.
+     Los recursos van por número (herramientas/zax_arsc.py: 0x7f010000 el icono, 0x7f020000 el nombre); los temas son los
+     de Android: 0x0103022e Theme.Material.NoActionBar, 0x0103022f Theme.Material.NoActionBar.Fullscreen. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.mh4u.projectzax"
+    android:versionCode="@VERSION_CODE@"
+    android:versionName="@VERSION_NAME@"
+    android:compileSdkVersion="35"
+    android:compileSdkVersionCodename="15"
+    platformBuildVersionCode="35"
+    platformBuildVersionName="15">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+    <!-- el renderizador del motor usa Vulkan 1.1 si lo hay (y si no, OpenGL ES) -->
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="false"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- la sala en línea y la de la red local, y bajar las herramientas de la recompilación -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <!-- la recompilación en el teléfono: un servicio en primer plano que sigue con la pantalla apagada -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- (0.0.1) la actualización: instalar la versión nueva bajada del repositorio oficial, y su aviso dos veces al día -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- los archivos del juego del jugador, donde él los tenga -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <!-- el chat de voz de la sala -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <application
+        android:label="@0x7f020000"
+        android:icon="@0x7f010000"
+        android:theme="@0x0103022e"
+        android:appCategory="game"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:requestLegacyExternalStorage="true"
+        android:allowNativeHeapPointerTagging="false"
+        android:debuggable="@DEPURABLE@">
+        <service android:name="com.mh4u.projectzax.ZaxRecompilador" android:foregroundServiceType="dataSync" android:exported="false"/>
+        <service android:name="com.mh4u.projectzax.ZaxAvisoActualizacion" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <receiver android:name="com.mh4u.projectzax.ZaxInstalacion" android:exported="false"/>
+        <meta-data android:name="SDL_ENV.SDL_ANDROID_TRAP_BACK_BUTTON" android:value="1"/>
+        <activity android:name="com.mh4u.projectzax.MainActivity" android:exported="true" android:launchMode="singleTop"
+            android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.GAME"/>
+            </intent-filter>
+        </activity>
+        <activity android:name="com.mh4u.projectzax.GameSettingsActivity" android:exported="false"
+            android:theme="@0x0103022f" android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
+        <!-- el juego, en su propio proceso: el motor (libSDL3.so y libmain.so) se carga solo aquí -->
+        <activity android:name="com.mh4u.projectzax.ZaxJuego" android:process=":motor" android:exported="false"
+            android:theme="@0x0103022f" android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|screenLayout|smallestScreenSize|uiMode|density|layoutDirection|locale|fontScale"/>
+    </application>
+</manifest>

@@ -1,0 +1,8 @@
+# Scripts keep the line ends their shells need, on any checkout.
+*.bat -text
+*.sh text eol=lf
+
+# The language bar counts this project's code: not the page's helpers, nor the libraries of others it carries.
+tools/** linguist-vendored
+Project-ZAX-port/motor/app_native/third_party/** linguist-vendored
+app-android/sdl3-java/** linguist-vendored

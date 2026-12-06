@@ -1,0 +1,88 @@
+# Builds the engine and puts the APK together on GitHub, from this repository alone.
+# With the signing key in the repository's secrets (ZAX_KEYSTORE_BASE64, ZAX_KEYSTORE_PASSWORD, ZAX_KEY_ALIAS,
+# ZAX_KEY_PASSWORD) the APK carries the real signature; without them it is signed with a throwaway key, only to prove
+# that it builds: that one cannot be installed over the published app.
+name: Build
+
+on:
+  push:
+    branches: [dev]
+    paths: ['Project-ZAX-port/**', 'app-android/**', 'tools/build_engine.sh', '.github/workflows/build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK_VERSION: 29.0.14206865
+  BUILD_TOOLS: 36.0.0
+  PLATFORM: android-35
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android tools
+        run: |
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)
+          want=""
+          [ -d "$ANDROID_HOME/ndk/$NDK_VERSION" ] || want="$want ndk;$NDK_VERSION"
+          [ -f "$ANDROID_HOME/build-tools/$BUILD_TOOLS/lib/d8.jar" ] || want="$want build-tools;$BUILD_TOOLS"
+          [ -f "$ANDROID_HOME/platforms/$PLATFORM/android.jar" ] || want="$want platforms;$PLATFORM"
+          if [ -n "$want" ]; then yes | "$SDKMANAGER" $want > /dev/null; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/$PLATFORM/android.jar" >> "$GITHUB_ENV"
+          echo "D8_JAR=$ANDROID_HOME/build-tools/$BUILD_TOOLS/lib/d8.jar" >> "$GITHUB_ENV"
+          echo "APKSIGNER_JAR=$ANDROID_HOME/build-tools/$BUILD_TOOLS/lib/apksigner.jar" >> "$GITHUB_ENV"
+
+      - name: Engine
+        run: sh tools/build_engine.sh "$RUNNER_TEMP/motor"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ZAX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZAX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ZAX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ZAX_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/zax.jks"
+            echo "::add-mask::$KEYSTORE_PASSWORD"; echo "::add-mask::$KEY_PASSWORD"
+            { echo "ZAX_KS_PASS=$KEYSTORE_PASSWORD"; echo "ZAX_KEY_ALIAS=$KEY_ALIAS"; echo "ZAX_KEY_PASS=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"; echo "SIGNED=zax"; } >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/zax.jks" -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=throwaway build key, O=MH4U-Project Zax" > /dev/null 2>&1
+            { echo "ZAX_KS_PASS=android"; echo "ZAX_KEY_ALIAS=androiddebugkey"; echo "ZAX_KEY_PASS=android"; echo "SIGNED=throwaway"; } >> "$GITHUB_ENV"
+          fi
+          echo "ZAX_KEYSTORE=$RUNNER_TEMP/zax.jks" >> "$GITHUB_ENV"
+
+      - name: APK
+        run: |
+          export VER=$(python3 -c "import json;print(json.load(open('version.json'))['name'])")
+          export COD=$(python3 -c "import json;print(json.load(open('version.json'))['code'])")
+          export OUT="$RUNNER_TEMP/apk"
+          sh app-android/armar_apk.sh "$RUNNER_TEMP/motor"
+          ls -la "$OUT"; sha256sum "$OUT"/*.apk
+          echo "signature: $SIGNED"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MH4U-Project-Zax-${{ env.SIGNED }}-key-run${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/apk/*.apk
+            ${{ runner.temp }}/motor/librerias.txt
+            ${{ runner.temp }}/motor/motor.log
+          retention-days: 14

@@ -1,0 +1,10 @@
+{
+  "code": 225,
+  "name": "0.0.1",
+  "notes_es": "Primera versión pública de MH4U-Project Zax, para Android (arm64).",
+  "notes_en": "First public version of MH4U-Project Zax, for Android (arm64).",
+  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.1/MH4U-Project-Zax-0.0.1.apk",
+  "sha256": "a765245689032423ea5d7047a9084b830dc84e0a7bb8c7b18cec446690f2e4d4",
+  "size": 50059875,
+  "engine": "0.1.0"
+}

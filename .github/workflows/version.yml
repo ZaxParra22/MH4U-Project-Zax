@@ -1,0 +1,71 @@
+# Keeps version.json and the version shown on the page (the Android button, the cover and the README) up to date.
+#   - A release is published with its .apk -> version.json is written from that file (code, name, SHA-256, size,
+#     address, notes) and the page follows. Pre-releases are left alone.
+#   - version.json changes on main -> the page follows.
+#   - By hand, from the Actions tab -> read a release's APK again, or draw the pictures again.
+name: Version on the page
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: ['version.json']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Read this release's APK again and write version.json from it (for example v0.0.1)"
+        type: string
+        default: ''
+      force:
+        description: 'Draw the pictures again even if the version is the same'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version-on-the-page
+  cancel-in-progress: false
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Font and Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-roboto-unhinted python3-pil
+
+      - name: version.json from the release's APK
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release view "$TAG" --json tagName,body,isDraft,isPrerelease > "$RUNNER_TEMP/release/release.json"
+          gh release download "$TAG" --pattern '*.apk' --dir "$RUNNER_TEMP/release" || true
+          python3 tools/version_json.py "$RUNNER_TEMP/release"
+
+      - name: Put the version on the page
+        run: python3 tools/version_art.py ${{ inputs.force && '--force' || '' }}
+
+      - name: Commit what changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add version.json README.md media/android.png media/portada.png
+            git commit -m "$(python3 -c "import json;d=json.load(open('version.json'));print('Version %s (code %s)' % (d['name'], d['code']))")"
+            git push
+          else
+            echo "nothing to change"
+          fi
