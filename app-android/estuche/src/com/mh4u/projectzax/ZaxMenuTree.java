@@ -272,10 +272,9 @@ final class ZaxMenuTree {
      *  are out of the menu for now: what each does stays as the player left it; only its row is not shown (nor in
      *  «Sistema › Otros», nor in «Rápidos»). */
     private static final java.util.Set<String> FUERA_DEL_MENU=new java.util.HashSet<>(java.util.Arrays.asList(
-        "Barra de objetos","Materiales raros","Armadura superpuesta","Diálogo rápido","Saltar la presentación",
-        // (171, Zax: «la opción de colocar menú del juego, que se quede oculta en esta, que no se muestre») its row only:
-        // the places already set for the game's menus stay as they are (ZaxMenuPlaces)
-        "Colocar los menús del juego"));
+        "Barra de objetos","Materiales raros","Armadura superpuesta","Diálogo rápido","Saltar la presentación"));
+        // (0.0.3, Zax: «trae de nuevo el hub de interfaz con el que sacamos la pantalla inferior, quiero corregir muchas
+        // cosas») «Colocar los menús del juego» is back in the menu (171 had taken its row out)
     /** (151) The project's pages, in «Extra › Comunidad»: name, key, picture, address, text. */
     static final String[][] LINKS={
         {"Facebook · ProjectZax","link_facebook","comunidad_facebook","https://www.facebook.com/profile.php?id=61596238375162",
