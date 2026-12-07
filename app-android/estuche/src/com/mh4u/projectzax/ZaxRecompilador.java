@@ -284,6 +284,7 @@ public final class ZaxRecompilador extends Service {
             trabajo.textoFallo = texto;
         }
         trabajo.estado = estado;
+        if (estado.equals("cancelado")) ZaxEspacio.borrarTrabajo(this);  // (0.0.5: cancelled, nothing of it stays)
         Log.i(ETIQUETA, "recompilar: " + estado + (clase.isEmpty() ? "" : " (" + clase + ": " + texto + ")"));
         if (despierto != null && despierto.isHeld()) despierto.release();
         principal.post(() -> {

@@ -75,6 +75,7 @@ final class ZaxLogExport {
     /** The end of the engine's three logs and of the last build's, each under a line with its name, newest first. */
     static String gather(Activity a) throws IOException {
         StringBuilder all = new StringBuilder();
+        try { all.append(ZaxEspacio.informe(a)); } catch (RuntimeException ignored) {}  // (0.0.5) what each folder takes
         File[] dirs = {ZaxCarpetas.motor(a), ZaxCarpetas.externa(a)};
         for (String n : NAMES) {
             for (File dir : dirs) {

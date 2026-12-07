@@ -110,6 +110,9 @@ void SetKickHeld(bool held);
 /// still. Answers what the last update of the game's pad found: 0 no bow or bowgun out, 1 out of the sight (the hunter
 /// is turned), 2 in the sight (nothing turned: the drag is the sight's, the C-stick). Any thread.
 int SetFreeAim(int way, int up = 0);  // (171: up, the drag's up and down, 1000 the finger all the way up)
+/// (0.0.5) The free aim's state as the last game frame left it, without asking anything: 0 no bow or bowgun out, 1 out of
+/// the sight, 2 in the sight (the controller's right stick goes by it, zax_mandos.h). Safe from any thread.
+int FreeAimState();
 
 /// (0.2.0-beta 148, Project Zax: «Paso atrás» del arco) The app's evade key pressed for the bow's step back: answers the
 /// stick's angle toward the hunter's back (facing units off the camera's look: 0 up, 0x4000 left, 0x8000 down; -1 no

@@ -5,19 +5,18 @@
 // Los iconos son propios, de trazo blanco sobre el negro del tema.
 (() => {
   const NOVEDADES = {
-    version: '0.0.4', actualizacion: '0.0.4', fecha: '7-12-2026',  // (the public version: no beta, no build number)
-    // (0.0.4) what it changes since 0.0.3 (that version's sheet is in git history)
+    version: '0.0.5', actualizacion: '0.0.5', fecha: '7-12-2026',  // (the public version: no beta, no build number)
+    // (0.0.5) what it changes since 0.0.4 (that version's sheet is in git history)
     items: [
-      ["ajustes", "El rendimiento de la última beta", "El motor es el de la última beta (172), con el mismo dibujado, el mismo reparto de hilos y el mismo ritmo, y el límite de FPS que elijas se cumple como en ella."],
-      ["escudo", "FPS estables en todos los teléfonos", "Ningún nivel de calidad pone ya «Sin límite». Si lo tenías porque la app lo puso sola al instalar (de la 0.0.1 a la 0.0.3), pasa a 60 FPS una sola vez; puedes volver a elegir el límite que quieras."],
-      ["ajustes", "Liberar FPS", "En Límite de FPS hay un interruptor nuevo, «Liberar FPS». Encendido (de fábrica, como en la última beta) el juego hace todos los cuadros del límite; apagado, el límite no pasa de los Hz de la pantalla, con menos calor y batería."],
-      ["boton", "Mando directo", "Cada pulsación del mando va al juego al instante, por su propio camino: ya no espera la vuelta de la pantalla. Antes podía esperar hasta 16 ms, casi un cuadro de retraso."],
-      ["reloj", "Beber en marcha: caminar y correr otra vez", "Camina o corre al beber desde el primer trago, también en una instalación nueva: antes esperaba a verte caminar en esa sesión y solo se veía la acción de consumir. Reconoce la carrera por la velocidad real del cazador. La bebida dura lo mismo que en el juego."],
-      ["gema", "Menú radial: solo lo que asignas", "La rueda ya no se llena sola con los primeros objetos de la bolsa: muestra solo los objetos que tú le pones. Vacía, no enseña nada."],
-      ["escudo", "Espada y escudo: botones de combate", "Sin la opción de beber: Corte vertical, Corte ascendente, Corte lateral y Guardia. Tras un corte se encienden Tajo giratorio y Golpe de escudo; manteniendo el lateral, Tajo cargado con su carga. En guardia, Envainar queda apagado."],
-      ["sala", "Micro y chat donde quieras", "En una sala, mantén el dedo sobre el aviso del micro o sobre el botón de chat y arrástralo: se queda donde lo dejes. Un toque sigue silenciando el micro o abriendo el chat."],
-      ["escudo", "Actualizar también en Xiaomi", "En teléfonos que cortaban la instalación sin preguntar (Xiaomi y otros), la app abre la pantalla de instalación de Android con la versión ya bajada y comprobada. Si falta el permiso de instalar apps, abre su ajuste y luego basta volver a tocar Actualizar."],
-      ["pantalla", "Colocar los menús, en su sitio", "«Colocar los menús del juego» está en HUD › Distribución, junto a «Editar elementos del juego» y «Mostrar pantalla inferior». Antes caía en Sistema › Otros."],
+      ["rayo", "Más fluida en todos los teléfonos", "La app ya no va marcada como «depurable». Android dejaba de optimizarla y revisaba cada paso entre la app y el motor, varias veces en cada cuadro; ahora corre como una app normal."],
+      ["vida", "Vida «Estilo Rise», nueva", "Cada barra mide tu máximo real y crece al comer. Las dos con el mismo grosor y marco negro fino; empiezan en «>» junto al reloj; lo que falta se ve oscuro con un filo claro. Al final, el corte, dos rayas y el triángulo, amarillos con la barra llena."],
+      ["boton", "Mando: arco y ballestas", "Con el arco o una ballesta fuera, la palanca derecha gira al cazador y la cámara con él, así el disparo va a donde miras. En la mira, la palanca arriba apunta arriba."],
+      ["boton", "Mandos que no se reconocían", "Un mando que Android no conocía ya no se queda sin botones: la app le da un reparto y lo abre como los demás. Si un botón queda en otro sitio, se cambia en «Estilo y botones»."],
+      ["gema", "Menú radial primero en Rápidos", "En Rápidos, el menú radial va el primero. Si ya tenías tus ajustes fijados, sube al inicio una sola vez; si lo habías quitado, sigue fuera."],
+      ["disco", "Menos espacio ocupado", "La app borra sola lo que dejaba atrás: los archivos temporales de la recompilación, su trabajo tras dos días sin usarlo o al cancelarla, la copia de una actualización ya instalada y la caché de shaders si pasa de 600 MB. «Copiar registro» dice cuánto ocupa cada carpeta."],
+      ["escudo", "Tus ajustes sin errores viejos", "Al abrir una versión nueva, la app corrige en tus ajustes lo que una versión anterior dejó mal, una sola vez. También con los ajustes que vuelven del respaldo."],
+      ["ajustes", "Todo conectado", "Cada versión comprueba antes de salir que cada ajuste del menú, cada acción del mando y cada función llegan al motor: si algo queda suelto, no se publica."],
+      ["escudo", "Actualizar sin cortes en Xiaomi", "En Xiaomi, Redmi y POCO la actualización va directo a la pantalla de instalación de Android. Si falta el permiso de instalar apps, se abre su ajuste y, al volver con él activado, la instalación sigue sola."],
     ],
   };
   const ICONOS = {
@@ -29,6 +28,10 @@
     escudo: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
     sala: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/>',
     luna: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    // (0.0.5) the bar of health, the lightning of a smoother app, a disc of space
+    vida: '<path d="M6 9h12l-1.6 3H4.4z"/><path d="M6 14h12l-1.6 3H4.4z"/><path d="M19.5 9l1.5 3-1.5 3"/>',
+    rayo: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+    disco: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v10c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
   };
   const svg = cuerpo => '<svg viewBox="0 0 24 24" aria-hidden="true">' + cuerpo + '</svg>';
   const CLAVE = 'zax-novedades-vistas';

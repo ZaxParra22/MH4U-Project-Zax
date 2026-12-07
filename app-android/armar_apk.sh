@@ -18,6 +18,8 @@ VER=${VER:-$(sed -n 's/^#define ZAX_APP_VERSION "\(.*\)"/\1/p' "$W/../Project-ZA
 NAME=${NAME:-MH4U-Project-Zax-$VER}  # (0.0.1: el APK se llama como la versión, sin «beta» ni «prueba privada»)
 [ -d "$LIBS" ] || { echo "uso: armar_apk.sh <carpeta con libmain.so, libzaxpy.so, libzaxzig.so y los ganchos>"; exit 1; }
 mkdir -p $OUT
+echo "== lo que la app pide llega al motor (herramientas/comprobar_conexiones.py)"
+python3 $W/../herramientas/comprobar_conexiones.py
 echo "== las librerías de la PC, comprobadas con su librerias.txt"
 python3 - "$LIBS" <<'PY'
 import hashlib, os, sys
@@ -47,7 +49,10 @@ print("  créditos:",n,"menciones de la versión puestas al día")
 PYC
 echo "== el APK"
 rm -f $OUT/$NAME-sin-firmar.apk $OUT/$NAME.apk
-python3 $W/herramientas/zax_apk.py $OUT/$NAME-sin-firmar.apk --version $VER --codigo $COD --depurable \
+# (0.0.5, Zax: «en las versiones que subas al GitHub que no tenga telemetría ni el debug activo, ya que quita rendimiento
+# en segundo plano») la app sale sin «depurable»: ZAX_DEPURABLE=1 solo para un APK de prueba que no se publica
+DEPURABLE=""; [ "${ZAX_DEPURABLE:-0}" = "1" ] && DEPURABLE="--depurable"
+python3 $W/herramientas/zax_apk.py $OUT/$NAME-sin-firmar.apk --version $VER --codigo $COD $DEPURABLE \
   --manifiesto $W/base-apk/AndroidManifest.xml --icono $W/base-apk/res/drawable/zax_app.png --dex $W/outb020/dex/classes.dex \
   --libs "$LIBS" --assets $A
 echo "== firmar (la misma llave de siempre)"
@@ -182,6 +187,13 @@ lic = [n for n in nombres if n.startswith('assets/licenses/')]
 for n in ('ZAX-CREDITS.txt', 'THIRD_PARTY_NOTICES.txt', 'Recompilar-herramientas.txt', 'MH4U-ADDITIONAL-TERMS.txt', 'MH4U-GPL-3.0.txt', 'Opus.txt', 'libadrenotools.txt', 'SDL3.txt'):
     assert 'assets/licenses/' + n in lic, n
 assert 'assets/licenses/Builder-tools.txt' not in lic
+# 7b) (0.0.5) el guion del recompilador del APK es el del repositorio (recompilar/zax), no otra copia
+assert t.read('zax/zax_recompilar.py') == open(os.path.join(os.environ['W'], 'recompilar', 'zax', 'zax_recompilar.py'), 'rb').read(), 'el guion del recompilador no es el del repositorio'
+# 7c) (0.0.5) sin «depurable» salvo que se pida (ZAX_DEPURABLE=1, nunca para publicar)
+dep = [v for e, atrs in nodos for k, v in atrs if e == 'application' and k == 'android:debuggable']
+quiere = os.environ.get('ZAX_DEPURABLE') == '1'
+print('depurable:', dep, '(pedido)' if quiere else ''); assert dep in (['false'], []) or quiere, 'el APK sale depurable'
+if quiere: print('  AVISO: APK depurable, solo para pruebas: no se publica')
 # 8) nada del juego
 malos = [n for n in nombres if n.lower().endswith(('.cia', '.3ds', '.cci', '.cxi', 'code.bin')) or 'mh4u_code' in n or n.startswith('assets/mods-integrados/')]
 print('archivos:', len(nombres), '| del juego o mods dentro:', malos); assert not malos

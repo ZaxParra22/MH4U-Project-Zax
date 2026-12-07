@@ -53,7 +53,8 @@ final class ZaxRespaldoAjustes {
             File ri = new File(r, "mh4u.ini"), ra = new File(r, "mh4u-app.ini"), rp = new File(r, "shared_prefs");
             if (lleno(ri)) { File d = juegoIni(c); d.getParentFile().mkdirs(); ZaxCarpetas.copiar(ri, d); n++; }
             if (lleno(ra)) { ZaxCarpetas.copiar(ra, appIni(c)); n++; }
-            File[] xml = rp.listFiles((d, name) -> name.endsWith(".xml"));
+            // (0.0.5) never the record of what each version corrected: brought back, an older backup is corrected again
+            File[] xml = rp.listFiles((d, name) -> name.endsWith(".xml") && !name.startsWith(ZaxMigraciones.PREFS));
             if (xml != null) {
                 File dp = prefs(c);
                 dp.mkdirs();
@@ -77,7 +78,7 @@ final class ZaxRespaldoAjustes {
                 if (!r.isDirectory() && !r.mkdirs()) return;
                 if (lleno(juegoIni(app))) ZaxCarpetas.copiar(juegoIni(app), new File(r, "mh4u.ini"));
                 if (lleno(appIni(app))) ZaxCarpetas.copiar(appIni(app), new File(r, "mh4u-app.ini"));
-                File[] xml = prefs(app).listFiles((d, name) -> name.endsWith(".xml"));
+                File[] xml = prefs(app).listFiles((d, name) -> name.endsWith(".xml") && !name.startsWith(ZaxMigraciones.PREFS));
                 if (xml != null) {
                     File rp = new File(r, "shared_prefs");
                     if (!rp.isDirectory() && !rp.mkdirs()) return;

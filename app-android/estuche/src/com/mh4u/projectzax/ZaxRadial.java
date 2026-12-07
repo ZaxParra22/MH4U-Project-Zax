@@ -194,7 +194,8 @@ public final class ZaxRadial extends FrameLayout {
     private ZaxMenuTree tree;
     // (0.2.0-beta 135, Zax: «la propuesta 4… Rápidos con hasta 8 favoritos») the pinned settings, in «radial»
     static final String PREF_QUICK="quick", PREF_PINNED="pinned";
-    private static final String PINNED_START="fps_limit,render_scale,voice_chat,wheel";
+    // (0.0.5, Zax: «en accesos rápidos que primero esté el menú radial») the wheel first
+    private static final String PINNED_START="wheel,fps_limit,render_scale,voice_chat";
     static boolean quickOn(android.content.Context c){return c.getSharedPreferences("radial",0).getBoolean(PREF_QUICK,true);}
     static List<String> pinned(android.content.Context c){
         String saved=c.getSharedPreferences("radial",0).getString(PREF_PINNED,PINNED_START);

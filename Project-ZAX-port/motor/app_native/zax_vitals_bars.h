@@ -213,74 +213,148 @@ struct LineBox {
 // (the same day, Zax: «añádele los efectos según el estado copiando del estilo Wilds, ese se cambia de color y parpadea
 // en cada estado») the health takes the colour of what ails him, Estilo Wilds' own, coming in 0.3 s as there; it blinks
 // in each; blast flashes white and paralysis twitches, as there.
+// (0.0.5, Zax: «así se queda», docs/propuestas/vida-rise-0.0.5-propuesta-7.png) Estilo Rise, drawn again:
+//  - each bar as long as his maximum (rail_h, rail_s: food lengthens it, hunger shortens it); the box's width is the
+//    most he could have, end marks included; nothing past the bar's end but its marks;
+//  - both bars equally thick, a thin black frame, their left ends together a «>» (the health «\», the stamina «/»);
+//  - what is not filled is dark with a thin light rim; the stamina just spent keeps a copper rim for a moment;
+//  - the right end cut on the same slant as the left (health «\», stamina «/»), then two strokes and a triangle with a
+//    dot (health ▼, stamina ▲), all on that slant, close to the bar and inside its height: amber while the bar is
+//    full, light when it is not;
+//  - the health falls at once (what he can get back stays red), rises as a steady charge with a grey part ahead of it
+//    while a potion heals, takes the colour of what ails him and blinks, and under a quarter blinks orange.
+constexpr Rgb kRimLight{226, 226, 220}, kRimCopper{214, 120, 64}, kCopperDeep{60, 30, 16}, kEmptyDark{10, 11, 12},
+    kLineCritical{255, 96, 40}, kHealGrey{160, 162, 158};
+
+// The part of a convex polygon between x = a and x = b (at most n + 4 points).
+template <class Vec>
+inline int ClipX(const Vec* in, int n, float a, float b, Vec* out) {
+    Vec tmp[16];
+    int m = 0;
+    for (int i = 0; i < n && m < 15; ++i) {  // x >= a
+        const Vec p = in[i], q = in[(i + 1) % n];
+        const bool ip = p.x >= a, iq = q.x >= a;
+        if (ip) tmp[m++] = p;
+        if (ip != iq && m < 16) tmp[m++] = Vec(a, p.y + (a - p.x) / (q.x - p.x) * (q.y - p.y));
+    }
+    int k = 0;
+    for (int i = 0; i < m && k < 15; ++i) {  // x <= b
+        const Vec p = tmp[i], q = tmp[(i + 1) % m];
+        const bool ip = p.x <= b, iq = q.x <= b;
+        if (ip) out[k++] = p;
+        if (ip != iq && k < 16) out[k++] = Vec(b, p.y + (b - p.x) / (q.x - p.x) * (q.y - p.y));
+    }
+    return k;
+}
+
 template <class DL, class Vec, class Colour>
 void PaintLine(DL* dl, const State& s, float x0, float y0, float u, const LineBox& box, Colour (*colour)(Rgb, float)) {
     const float al = s.alpha;
     const auto C = [&](Rgb c, float a) { return colour(c, std::clamp(a, 0.0f, 1.0f) * al); };
-    // the measures in pixels: where the bars begin, where each ends (its strokes and triangle after it), each one's
-    // middle and height
-    float lx, hend, send, ly, lh, sy, sh;
+    // the measures in pixels: one thickness for both bars (h), their gap (g), the «>»'s point (ax, ym), the slant of
+    // every cut (sl: across for a bar's height) and the length of a full rail (R: at 150 of health, 900 of stamina)
+    float h, g, ax, ym, R;
     if (box.w > 8.0f && box.h > 4.0f) {
-        lh = box.h * 0.28f, sh = box.h * 0.19f;          // (thin: the two and their gap are 0.6 of the box)
-        ly = box.y + box.h * 0.34f, sy = box.y + box.h * 0.705f;
-        const float pad = std::max(1.0f, box.w * 0.004f);
-        lx = box.x + pad;
-        hend = send = std::max(lx + 4.0f * lh, box.x + box.w - pad - 1.92f * lh);  // (the marks: 1.91 of its height)
+        h = box.h * 0.36f, g = box.h * 0.08f;
+        ym = box.y + box.h * 0.5f;
+        ax = box.x + h + g * 0.5f;                      // (the health's top-left corner on the box's left edge)
+        R = std::max(4.0f * h, box.x + box.w - 1.62f * h - ax);
     } else {
-        lh = 9.0f * u, sh = 6.5f * u;
-        ly = y0 + kLifeY * u, sy = y0 + kLineStaminaY * u;
-        lx = x0 + kRailX * u;
-        hend = x0 + (kRailX + std::max(0.12f, s.rail_h) * kRailUnits) * u;
-        send = x0 + (kRailX + std::max(0.12f, s.rail_s) * kRailUnits) * u;
+        h = 10.0f * u, g = 2.6f * u;
+        ym = y0 + (kLifeY + 6.0f) * u;
+        ax = x0 + kRailX * u + h;
+        R = kRailUnits * u;
     }
+    const float sl = h * 0.6f;
+    const float th = ym - g * 0.5f - h, bh = ym - g * 0.5f;  // the health's top and bottom
+    const float ts = ym + g * 0.5f, bs = ym + g * 0.5f + h;  // the stamina's
+    const auto Left = [&](float y) { return ax - std::abs(y - ym); };
     const float t = static_cast<float>(s.time);
-    // anything ails him: the fills blink, twice a second
-    const float blink = s.blight != 0 ? 0.62f + 0.38f * (0.5f + 0.5f * std::cos(t * 12.566371f)) : 1.0f;
+    const float lw = std::max(1.0f, h * 0.09f);  // (the frame's black line)
+
+    // the health's colour: what ails him (Estilo Wilds' own, fading in 0.3 s), else mint; orange under a quarter
     const auto Of = [&](int k) { return k > 0 && k < kBlightCount ? Mix(kBlightBase[k], kBlightHigh[k], 0.45f) : kMint; };
     Rgb hcol = s.blight || s.blight_mix < 1 ? Mix(Of(s.blight_was), Of(s.blight), s.blight_mix) : kMint;
+    const float tipv = s.line_tip >= 0 ? s.line_tip : s.tip;
+    const bool critical = s.blight == 0 && s.health_max > 0 && tipv < 0.25f * s.health_max;
+    if (critical) hcol = kLineCritical;
     if (s.blight == kBlast && s.blight_mix >= 1) {  // (blast: white flashes, a couple a second)
         const float f = std::sin(t * 13.0f) * std::sin(t * 5.1f);
         if (f > 0.75f) hcol = Mix(hcol, kWhite, (f - 0.75f) * 4.0f);
     } else if (s.blight == kParalysis && s.blight_mix >= 1) {  // (paralysis: a twitching flicker)
         hcol = Mix(hcol, kWhite, 0.25f * std::max(0.0f, std::sin(t * 31.0f)));
     }
-    const float lw = std::max(1.0f, lh * 0.11f);  // (the frame's line)
-    const auto Bar = [&](float y, float h, float end, float fill, Rgb col, float red_to, bool full, float lit) {
-        const float sl = h * 0.5f, y0_ = y - h / 2, y1_ = y + h / 2;
-        const Vec bed[4] = {Vec(lx, y1_), Vec(lx + sl, y0_), Vec(end, y0_), Vec(end - sl, y1_)};
-        dl->AddConvexPolyFilled(bed, 4, C(Rgb{14, 14, 16}, 0.8f));
-        // the fills: the whole bar, cut on the slant at both ends
-        const auto Run = [&](float a, float b, Rgb c, float alpha) {
-            a = std::max(a, lx + sl), b = std::min(b, end);
-            if (b <= a) return;
-            const float cut = b > end - sl ? std::min(sl, b - (end - sl)) : 0.0f;
-            const Vec q[4] = {Vec(a <= lx + sl ? lx : a, y1_), Vec(a, y0_), Vec(b, y0_), Vec(b - cut, y1_)};
-            dl->AddConvexPolyFilled(q, 4, C(c, alpha));
-        };
-        Run(lx, fill, col, lit);
-        if (red_to > fill) Run(fill, red_to, kHurt, 0.95f);
-        dl->AddPolyline(bed, 4, C(kLineDark, 0.95f), lw, DrawFlags<DL>::closed);
-        const Rgb mark = full ? col : kLineDark;
-        const float mw = std::max(1.0f, h * 0.12f);
-        for (float k : {0.167f, 0.4f}) dl->AddLine(Vec(end + k * h + sl, y0_), Vec(end + k * h, y1_), C(mark, 0.95f), mw);
-        const float tx = end + 0.511f * h + sl * 0.5f, tw = h * 1.15f;
-        const Vec tri[3] = {Vec(tx, y1_), Vec(tx + tw / 2, y0_), Vec(tx + tw, y1_)};
-        dl->AddPolyline(tri, 3, C(mark, 0.95f), mw, DrawFlags<DL>::closed);
-        const Vec dot[3] = {Vec(tx + tw * 0.32f, y1_ - 0.067f * h), Vec(tx + tw / 2, y1_ - h * 0.42f),
-                            Vec(tx + tw * 0.68f, y1_ - 0.067f * h)};
-        dl->AddConvexPolyFilled(dot, 3, C(mark, 0.95f));
+    // anything ails him, or under a quarter: the health blinks, twice a second
+    const float blink = s.blight != 0 || critical ? 0.62f + 0.38f * (0.5f + 0.5f * std::cos(t * 12.566371f)) : 1.0f;
+
+    // one bar: `down` true for the health («\» ends, ▼), false for the stamina («/» ends, ▲). `part` is how much is
+    // filled (0 to 1), `back` how far its red or copper part reaches, `ahead` a heal's grey part
+    const auto Bar = [&](bool down, float top, float bot, float rail, float part, float back, float ahead, Rgb col,
+                         float lit, bool full) {
+        const float end = ax + R * std::clamp(rail, 0.05f, 1.0f);
+        const Vec o[4] = {Vec(Left(top), top), down ? Vec(end - sl, top) : Vec(end, top), down ? Vec(end, bot) : Vec(end - sl, bot),
+                          Vec(Left(bot), bot)};
+        const float a0 = std::min(o[0].x, o[3].x), span = std::max(1.0f, end - a0);
+        const float fx = full ? end + 1.0f : a0 + span * std::clamp(part, 0.0f, 1.0f);
+        Vec q[16];
+        // the dark bed, then the grey of a heal, the red (or copper) part, the fill
+        dl->AddConvexPolyFilled(o, 4, C(kEmptyDark, 0.88f));
+        if (ahead > part) {
+            const int n = ClipX(o, 4, fx, a0 + span * std::min(1.0f, ahead), q);
+            if (n > 2) dl->AddConvexPolyFilled(q, n, C(kHealGrey, 1.0f));
+        }
+        const float bx = a0 + span * std::clamp(back, 0.0f, 1.0f);
+        if (back > part) {
+            const int n = ClipX(o, 4, fx, bx, q);
+            if (n > 2) dl->AddConvexPolyFilled(q, n, down ? C(kHurt, 1.0f) : C(kCopperDeep, 1.0f));
+        }
+        {
+            const int n = ClipX(o, 4, a0 - 1.0f, fx, q);
+            if (n > 2) dl->AddConvexPolyFilled(q, n, C(col, lit));
+        }
+        dl->AddPolyline(o, 4, C(kBlack, 0.95f), lw, DrawFlags<DL>::closed);
+        // the light rim of what is not filled (copper on the stamina just spent), just inside the frame
+        if (!full) {
+            const float in = std::max(1.0f, h * 0.10f);
+            const Vec r[4] = {Vec(o[0].x + in, o[0].y + in), Vec(o[1].x - in, o[1].y + in), Vec(o[2].x - in, o[2].y - in),
+                              Vec(o[3].x + in, o[3].y - in)};
+            const float rw = std::max(1.0f, h * 0.075f);
+            const auto Rim = [&](float a, float b, Rgb c) {
+                const int n = ClipX(r, 4, a, b, q);
+                if (n > 2) dl->AddPolyline(q, n, C(c, 0.95f), rw, DrawFlags<DL>::closed);
+            };
+            if (!down && back > part) Rim(fx, bx, kRimCopper), Rim(bx, end, kRimLight);
+            else Rim(fx, end, kRimLight);
+        }
+        // the end: two strokes and the triangle with its dot, on the same slant, inside the bar's height
+        const Rgb mark = full ? kLineAmber : kRimLight;
+        const float gap = h * 0.18f, step = h * 0.35f, sw = h * 0.18f, mw = std::max(1.0f, h * 0.07f);
+        const float x1 = end - sl + gap;
+        for (int k = 0; k < 2; ++k) {
+            const float x = x1 + k * step;
+            const Vec st[4] = {down ? Vec(x, top) : Vec(x + sl, top), down ? Vec(x + sw, top) : Vec(x + sl + sw, top),
+                               down ? Vec(x + sw + sl, bot) : Vec(x + sw, bot), down ? Vec(x + sl, bot) : Vec(x, bot)};
+            dl->AddConvexPolyFilled(st, 4, C(mark, 1.0f));
+            dl->AddPolyline(st, 4, C(kBlack, 0.95f), mw, DrawFlags<DL>::closed);
+        }
+        const float tx = x1 + 2.0f * step + h * 0.06f;
+        const Vec tri[3] = {down ? Vec(tx, top) : Vec(tx, bot), down ? Vec(tx + 2.0f * sl, top) : Vec(tx + 2.0f * sl, bot),
+                            down ? Vec(tx + sl, bot) : Vec(tx + sl, top)};
+        dl->AddConvexPolyFilled(tri, 3, C(mark, 1.0f));
+        dl->AddPolyline(tri, 3, C(kBlack, 0.95f), mw, DrawFlags<DL>::closed);
+        const float cy = down ? top + h * 0.36f : bot - h * 0.36f, r = std::max(0.8f, h * 0.12f);
+        dl->AddCircleFilled(Vec(tx + sl, cy), r, C(kBlack, 1.0f), 10);
     };
-    const float on = hend - lx - 0.5f * lh;  // (the slanted ends' own width is not health)
-    const float tipv = s.line_tip >= 0 ? s.line_tip : s.tip;
+
+    // the health: its tip as a steady charge (line_tip), the red he can get back, the grey of a heal
+    const float hmax = std::max(1.0f, s.health_max);
     const bool hfull = s.health >= s.health_max - 0.5f && tipv >= s.health_max - 0.5f;
-    const float tip = hfull ? hend : lx + 0.5f * lh + OnRail(tipv, s.health_max) * on;
-    const float red = lx + 0.5f * lh + OnRail(std::max(s.red, tipv), s.health_max) * on;
-    Bar(ly, lh, hend, tip, hcol, hfull ? 0 : red, hfull, blink);
+    const float heal = s.healing && s.heal_target > tipv ? s.heal_target / hmax : 0.0f;
+    Bar(true, th, bh, s.rail_h, tipv / hmax, std::max(s.red, tipv) / hmax, heal, hcol, blink, hfull);
+    // the stamina, with the copper of what was just spent
+    const float smax = std::max(1.0f, s.stamina_max);
     const bool sfull = s.stamina >= s.stamina_max - 0.5f;
-    const float sfill = sfull ? send
-                              : lx + 0.5f * sh + std::clamp(s.stamina / std::max(1.0f, s.stamina_max), 0.0f, 1.0f) *
-                                                   (send - lx - 0.5f * sh);
-    Bar(sy, sh, send, sfill, kLineAmber, 0, sfull, 1.0f);
+    Bar(false, ts, bs, s.rail_s, s.stamina / smax, std::max(s.stamina_trail, s.stamina) / smax, 0.0f, kLineAmber, 1.0f, sfull);
 }
 
 template <class DL, class Vec, class Colour>

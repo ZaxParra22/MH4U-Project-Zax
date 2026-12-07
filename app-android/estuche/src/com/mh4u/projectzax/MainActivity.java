@@ -61,6 +61,8 @@ public final class MainActivity extends Activity {
         // (0.2.0-beta) a fresh install or its data cleared: the settings back from the backup, before anything reads them
         final boolean recuperados = ZaxRespaldoAjustes.recuperarSiHaceFalta(this);
         if (!recuperados) ZaxBaseDeFabrica.ponerSiHaceFalta(this);  // (171) the factory base, only on an app with no settings
+        ZaxMigraciones.aplicar(this);  // (0.0.5) what this version corrects in the settings already there, once
+        ZaxEspacio.limpiar(this);      // (0.0.5) what the app left behind, in the background
         super.onCreate(state);
         if (recuperados) android.widget.Toast.makeText(this, ZaxLang.t("Tus ajustes se recuperaron del respaldo (Documentos/MH4U-Project Zax/ajustes)."), android.widget.Toast.LENGTH_LONG).show();
         else ZaxRespaldoAjustes.respaldar(this);

@@ -5975,6 +5975,10 @@ int SetFreeAim(int way, int up) {
     return free_aim_state.load(std::memory_order_relaxed);
 }
 
+int FreeAimState() {
+    return free_aim_state.load(std::memory_order_relaxed);
+}
+
 void SetKickHeld(bool held) {
     kick_held.store(held, std::memory_order_relaxed);
 }

@@ -74,6 +74,7 @@ struct Estado {
     int menu_pedido = 0;          // counts the port menu's presses (the app opens it when it changes)
     bool antes[kAcciones]{};      // each action's input last time (edges)
     Uint64 camara_hasta = 0;      // the short L of «camera behind»
+    bool apunte_mando = false;    // (0.0.5) the right stick is turning the hunter with a bow or a bowgun out
     bool correr_on = false;
     bool rueda = false;           // the port's wheel is up: its input is held
     bool rueda_toma = false;      // the right stick went out with it up: the stick and that input are the wheel's
@@ -124,6 +125,32 @@ inline void Agregado(SDL_JoystickID id) {
                      static_cast<int>(SDL_GetGamepadType(p)));
         return;
     }
+}
+// (0.0.5, Zax: «me comentan que algunos botones no reconoce o no hace girar») A controller SDL knows no mapping for
+// arrives as a bare joystick and was never opened: none of its buttons did anything. It gets a mapping by its counts in
+// the usual order of such pads (face buttons, shoulders, select and start, stick clicks; left stick, right stick, then
+// the triggers; the D-pad on the first hat), which SDL then opens as any other (SDL_EVENT_GAMEPAD_ADDED). A button in
+// the wrong place is put right in «Estilo y botones» (Personalizado). Its name and counts go to the log.
+inline void JoystickAgregado(SDL_JoystickID id) {
+    if (SDL_IsGamepad(id)) return;
+    SDL_Joystick* j = SDL_OpenJoystick(id);
+    if (j == nullptr) return;
+    const int nb = SDL_GetNumJoystickButtons(j), na = SDL_GetNumJoystickAxes(j), nh = SDL_GetNumJoystickHats(j);
+    char guid[64] = {};
+    SDL_GUIDToString(SDL_GetJoystickGUID(j), guid, sizeof guid);
+    std::string nombre = SDL_GetJoystickName(j) ? SDL_GetJoystickName(j) : "Mando";
+    SDL_CloseJoystick(j);
+    for (char& ch : nombre) if (ch == ',') ch = ' ';
+    std::fprintf(stderr, "[Info] Mandos: «%s» sin mapeo (%d botones, %d ejes, %d crucetas): se le da uno\n", nombre.c_str(), nb, na, nh);
+    if (nb + na + nh == 0) return;
+    std::string m = std::string(guid) + "," + nombre;
+    static constexpr const char* kBotones[] = {"a", "b", "x", "y", "leftshoulder", "rightshoulder", "back", "start", "leftstick", "rightstick"};
+    for (int i = 0; i < nb && i < 10; ++i) m += std::string(",") + kBotones[i] + ":b" + std::to_string(i);
+    static constexpr const char* kEjes[] = {"leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger"};
+    for (int i = 0; i < na && i < 6; ++i) m += std::string(",") + kEjes[i] + ":a" + std::to_string(i);
+    if (nh > 0) m += ",dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8";
+    if (SDL_AddGamepadMapping(m.c_str()) < 0)
+        std::fprintf(stderr, "[Warning] Mandos: el mapeo de «%s» no se aceptó: %s\n", nombre.c_str(), SDL_GetError());
 }
 inline void Quitado(SDL_JoystickID id) {
     auto& e = E();
@@ -263,7 +290,20 @@ inline bool Leer(mh4n::InputState& in, bool& fijar) {
     if (!e.rueda) {
         const float sx = std::clamp(prx * c.cam_x / 100.f, -1.f, 1.f) * (c.inv_x ? -1 : 1);
         const float sy = std::clamp(pry * c.cam_y / 100.f, -1.f, 1.f) * (c.inv_y ? -1 : 1);
-        in.cstick_x = static_cast<s16>(std::lround(sx * 156)), in.cstick_y = static_cast<s16>(std::lround(-sy * 156));
+        // (0.0.5, Zax: «con el mando hay problemas de mover el arco… el comportamiento es único para los nuevos botones,
+        // clásicos de 3DS y para mando») the bow and the bowguns on the controller, its own way: out of the sight the
+        // right stick turns the hunter and the camera with him (the free aim, FreeAimStep), so the shot goes where the
+        // view looks; in the sight it moves the sight, the stick up aiming up (the game's own stick up lowers it)
+        const int apunte = en_caza ? Port::Hooks::FreeAimState() : 0;
+        if (apunte == 1 && std::abs(sx) + std::abs(sy) > .12f) {
+            Port::Hooks::SetFreeAim(static_cast<int>(std::lround(sx * 1000)), static_cast<int>(std::lround(-sy * 1000)));
+            e.apunte_mando = true;
+            in.cstick_x = in.cstick_y = 0;
+        } else {
+            if (e.apunte_mando) Port::Hooks::SetFreeAim(0), e.apunte_mando = false;
+            in.cstick_x = static_cast<s16>(std::lround(sx * 156));
+            in.cstick_y = static_cast<s16>(std::lround((apunte == 2 ? sy : -sy) * 156));
+        }
     }
     return true;
 }

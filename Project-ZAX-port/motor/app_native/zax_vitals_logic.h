@@ -95,6 +95,8 @@ struct State {
     // (0.2.0-beta «Línea», Zax: «más simple, como carga continua») the bar's tip moving at one steady speed to his
     // health, up or down; and the option zax_vitals_fx (bits: 1 sparks of a hit and a heal, 2 the stamina's, 4 rails grow)
     float line_tip = -1;
+    // (0.0.5, Estilo Rise) the stamina just spent: it trails behind and goes out at once (the bar's copper edge)
+    float stamina_trail = 0;
     int effects = 7;
     // (0.2.0-beta 132) Estilo Wilds drawn in the HUD's box (set by the drawing, never by Step): both rails fill it, the
     // health's at his maximum, the stamina's at the most it had this quest
@@ -162,7 +164,7 @@ inline void Step(State& s, const Input& in, float dt) {
         s = State{};
         s.live = true, s.quest = in.quest, s.alpha = alpha;
         s.health = s.tip = health, s.health_max = in.health_max, s.red = red;
-        s.stamina = in.stamina, s.stamina_max = s.stamina_most = in.stamina_max;
+        s.stamina = s.stamina_trail = in.stamina, s.stamina_max = s.stamina_most = in.stamina_max;
         s.rail_h = HealthRail(in.health_max), s.rail_s = StaminaRail(in.stamina_max);
     }
     s.alpha = std::min(1.0f, s.alpha + dt / kFade);
@@ -228,6 +230,10 @@ inline void Step(State& s, const Input& in, float dt) {
     const float rate = dt > 1e-5f ? (in.stamina - s.stamina) / kStaminaRail / dt : 0.0f;
     s.stamina_rate += (rate - s.stamina_rate) * std::min(1.0f, dt * 10.0f);
     s.stamina = in.stamina, s.stamina_max = in.stamina_max;
+    // (0.0.5) the copper trail: with the stamina at once when it rises, behind it when it falls, gone in about 0.4 s
+    if (s.stamina_trail <= s.stamina) s.stamina_trail = s.stamina;
+    else s.stamina_trail = std::max(s.stamina, s.stamina_trail - std::max((s.stamina_trail - s.stamina) * std::min(1.0f, dt * 7.0f),
+                                                                           dt * 0.05f * kStaminaRail));
     s.stamina_most = std::max(s.stamina_most, in.stamina_max);
 
     s.ailments = in.ailments, s.blights = in.blights;

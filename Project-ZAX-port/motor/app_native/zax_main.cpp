@@ -1524,6 +1524,9 @@ int main(int argc, char* argv[]) {
             case SDL_EVENT_GAMEPAD_ADDED:
                 zax_mandos::Agregado(e.gdevice.which);
                 break;
+            case SDL_EVENT_JOYSTICK_ADDED:  // (0.0.5) a pad SDL has no mapping for: it gets one (then GAMEPAD_ADDED)
+                zax_mandos::JoystickAgregado(e.jdevice.which);
+                break;
             case SDL_EVENT_GAMEPAD_REMOVED:
                 zax_mandos::Quitado(e.gdevice.which);
                 break;
