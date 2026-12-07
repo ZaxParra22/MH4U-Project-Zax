@@ -82,7 +82,7 @@ struct Bounds { u32 hash; float left, top, right, bottom; };
 constexpr Bounds eligible[] = {
 #include "zax_touch_groups.inc"
 };
-struct RoutedGroup { const Bounds* bounds; MenuTouch touch; bool first = false; };  // (153: first, a piece's: it wins)
+struct RoutedGroup { const Bounds* bounds; MenuTouch touch; bool first = false; bool last = false; };  // (153: first, a piece's: it wins; 0.0.5c: last, only when nothing else took the touch)
 std::vector<RoutedGroup> menu_groups;
 MenuTouch menu_input;
 // (171) the pieces whose touch is a button's press (TouchButton), and whether the touch screen is bare
@@ -1218,7 +1218,7 @@ bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route) {
     }
     bool found = false;
     for (const RoutedGroup& group : menu_groups) {
-        if (group.first) continue;
+        if (group.first || group.last) continue;
         float px, py;
         if (!group.touch.Map(x, y, px, py)) continue;
         const Bounds& rect = *group.bounds;
@@ -1228,6 +1228,15 @@ bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route) {
             return false;
         if(route && !found)*route=group.bounds->hash;
         sx = px; sy = py; found = true;
+    }
+    // (0.0.5c) the rest of the touch screen brought to the top one (the loose page, Frame): only where no piece took it
+    for (const RoutedGroup& group : menu_groups) {
+        if (found || !group.last) continue;
+        float px, py;
+        if (!group.touch.Map(x, y, px, py)) continue;
+        if (route) *route = group.bounds->hash;
+        sx = px, sy = py;
+        found = true;
     }
     return found;
 }
@@ -2119,6 +2128,60 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 input_groups.push_back(r);
             }
             now.insert(group);
+        }
+        // (0.0.5c, Zax's video and «traer todo esos recursos a la principal»: the panels' editor, their groups, the help's
+        // pages, the online state, the menu's side panel… stayed on the hidden touch screen, seen only with its picture
+        // on) every other group the game shows on its touch screen, out of a hunt, the title and the creation, comes to
+        // the top screen with the touch screen's piece: at its place («Pantalla inferior» on the placing screen, moved,
+        // sized or hidden there), over the game's other menus. A touch on it reaches the game where no piece takes it.
+        // Its dark backdrop (ui015_bg), the hunters' cards and the title's backdrop stay below.
+        {
+            static constexpr Bounds kLooseFrame{0, 0, 0, 320, 240};
+            static std::unordered_set<u32> told;  // (the log names each such group once: the next pieces are found by them)
+            bool routed = false;
+            for (u32 i = 0; !creating && !hunting && !title_menus && !loading && !panel_hidden && i < count; ++i) {
+                const u32 group = rd32(ctx, list + 4 * i);
+                if (group == 0 || topped.count(group) != 0 || now.count(group) != 0) continue;
+                const u32 hash = rd32(ctx, group);
+                if (hash == UI015_BG || hash == 0x2828480Eu || HunterCards(hash) || PanelRole(hash) >= 0) continue;
+                if (const int n = NameIndex(hash); n >= 0 && Table::kNames[n].block != 0xFFFF) continue;  // (the table's)
+                if (keyboard_open && IsPlate(hash)) continue;
+                const u32 flags = rd32(ctx, group + GROUP_FLAGS);
+                if (!(flags & GROUP_SHOWN)) continue;
+                Note& note = notes[group];
+                if (note.hash != hash) note = Note{hash};
+                const u32 view = (flags & VIEW_MASK) >> VIEW_SHIFT;
+                if (!note.view || view != note.written_view) note.game_view = view;
+                if (note.game_view != VIEW_TOUCH) continue;
+                if (told.size() < 64 && told.insert(hash).second)
+                    line += (line.empty() ? "" : "; ") + fmt::format("one screen: brought from the touch screen {:08X}", hash);
+                panel_seen = true;
+                if (view != VIEW_TOP) {
+                    wr32(ctx, group + GROUP_FLAGS, (flags & ~VIEW_MASK) | VIEW_TOP << VIEW_SHIFT);
+                    wr8(ctx, group + 0x42, 3);
+                }
+                note.view = true;
+                note.written_view = VIEW_TOP;
+                const u32 order = rd32(ctx, group + GROUP_ORDER);
+                const u32 priority = (order & PRIORITY_MASK) >> PRIORITY_SHIFT;
+                if (!note.priority || priority != note.written_priority) note.game_priority = priority;
+                const u32 target = std::min<u32>(note.game_priority + 100, 0xFF);
+                if (priority != target) {
+                    wr32(ctx, group + GROUP_ORDER, (order & ~PRIORITY_MASK) | target << PRIORITY_SHIFT);
+                    CallGame(ctx, FN_GROUP_CHANGED, group);
+                }
+                note.priority = true;
+                note.written_priority = target;
+                moves[group] = Move{panel.scale, panel.tx[1], panel.ty};
+                if (wide) cuts[group] = CutMove{panel.scale / kPanelScale, panel.tx[1]};
+                if (!routed) {
+                    RoutedGroup r{&kLooseFrame, {true, panel.scale, panel.tx[1], panel.ty}};
+                    r.last = true;
+                    input_groups.push_back(r);
+                    routed = true;
+                }
+                now.insert(group);
+            }
         }
         // the placing screen: the piece as a whole (the touch screen's frame where it is drawn)
         if (editing && panel_seen) {
