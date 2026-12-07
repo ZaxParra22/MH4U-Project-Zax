@@ -18,7 +18,7 @@
 
 **[Download MH4U-Project-Zax-0.0.5b.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
 
-**What's new in 0.0.5b:** <!--notes-en-->Corrección menor.<!--/notes-en-->
+**What's new in 0.0.5b:** <!--notes-en-->Minor fix.<!--/notes-en-->
 
 The official version is downloaded only from this repository, under **Releases**. Any other page, link or profile using this name is an impersonation.
 
@@ -182,7 +182,7 @@ Each entry is the licence text of something that goes inside the APK.
 
 **Android** disponible (0.0.5b) · **PC** próximamente · **Switch** próximamente
 
-**Novedades de la 0.0.5b:** <!--notes-es-->Minor fix.<!--/notes-es-->
+**Novedades de la 0.0.5b:** <!--notes-es-->Corrección menor.<!--/notes-es-->
 
 ### Descarga
 
