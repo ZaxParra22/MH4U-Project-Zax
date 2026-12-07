@@ -343,7 +343,11 @@ std::vector<Health> Healths() {
 }
 
 bool SetOption(const std::string& key, const std::string& value) {
-    if (key == "monster_health_bar" || key == "damage_numbers" || key == "lock_light" || key == "monsters_on_map") {
+    if (key == "monster_health_bar") {
+        // (0.0.1 · 226, Zax: «no se puede apagar la barra de vida del monstruo») the menu's switch is obeyed again: since
+        // 0.4.37 it was taken and ignored, so the bars could not be turned off. On unless the player turns it off.
+        options.health_bar = value.empty() || IsOn(value);
+    } else if (key == "damage_numbers" || key == "lock_light" || key == "monsters_on_map") {
         (void)value;  // (0.4.37/0.4.38: part of the port, always on; the key is still taken so an old setting is no error)
     } else if (key == "damage_number_burst") {
         options.burst = IsOn(value);

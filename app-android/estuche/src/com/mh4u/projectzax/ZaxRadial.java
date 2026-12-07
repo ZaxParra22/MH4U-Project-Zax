@@ -88,10 +88,12 @@ public final class ZaxRadial extends FrameLayout {
         int min=levelMin(),max=ZaxRender.read("max");
         if(min<2 || max<min)return;
         if(verdict>0)return;  // (0.4.41: it only goes down)
+        if(autoOverridden(c,ZaxGraphicsPreset.read(GRAPHICS))){learn.reset();return;}  // (226: the player's own settings)
         int now_level=recommendedQuality(c),next=Math.max(0,Math.min(ZaxGraphicsPreset.count()-1,now_level+verdict));
         if(next==now_level)return;
         ZaxGraphicsPreset.Snapshot goal=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(next,min,max),ZaxGraphicsPreset.read(GRAPHICS));
         if(ZaxGraphicsPreset.set(GRAPHICS,goal)){
+            rememberAuto(c);
             c.getSharedPreferences(QUALITY,0).edit().putInt("auto_level",next).apply();
             android.util.Log.i("MH4U-Zax","Calidad automática: "+ZaxGraphicsPreset.name(now_level)+" → "+ZaxGraphicsPreset.name(next)+
                   " (la resolución pasó la caza en su mínimo)");
@@ -137,8 +139,36 @@ public final class ZaxRadial extends FrameLayout {
         if(min<2 || max<min)return;      // the engine is still starting
         autoApplied=true;
         ZaxGraphicsPreset.Snapshot now=ZaxGraphicsPreset.read(GRAPHICS);
+        if(autoOverridden(c,now))return;
         ZaxGraphicsPreset.Snapshot goal=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(recommendedQuality(c),min,max),now);
         if(!goal.same(now))ZaxGraphicsPreset.set(GRAPHICS,goal);
+        rememberAuto(c);
+    }
+    /**
+     * (0.0.1 · 226, Zax: «se pone 30 regresa a sin límite, lo mismo en calidad o resoluciones») With «Automático» on, a
+     * limit, a resolution or any other graphics setting the player then changed by hand went back at the next session:
+     * the automatic level was written again over it. Now the automatic level remembers what it left; when the settings
+     * are no longer that, the player changed them, and «Automático» goes off (their settings stay, as they set them).
+     */
+    private static final String AUTO_MARK="auto_snapshot";
+    static void rememberAuto(android.content.Context c){
+        ZaxGraphicsPreset.Snapshot s=ZaxGraphicsPreset.read(GRAPHICS);
+        if(s.available())c.getSharedPreferences(QUALITY,0).edit().putString(AUTO_MARK,java.util.Arrays.toString(s.values)).apply();
+    }
+    static boolean autoOverridden(android.content.Context c,ZaxGraphicsPreset.Snapshot now){
+        if(!now.available())return false;
+        android.content.SharedPreferences prefs=c.getSharedPreferences(QUALITY,0);
+        String left=prefs.getString(AUTO_MARK,null);
+        boolean changed;
+        if(left!=null)changed=!left.equals(java.util.Arrays.toString(now.values));
+        else{  // (an automatic level set before 226 left no mark: changed when the settings are not that level)
+            int min=levelMin(),max=ZaxRender.read("max");
+            changed=min>=2 && max>=min && !ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(recommendedQuality(c),min,max),now).same(now);
+        }
+        if(!changed)return false;
+        prefs.edit().putBoolean("auto",false).remove(AUTO_MARK).apply();
+        android.util.Log.i("MH4U-Zax","Calidad automática apagada: el jugador cambió los ajustes gráficos (se quedan como los puso)");
+        return true;
     }
     private final ZaxJuego game;
     private final ZaxMenuTheme menuTheme;
@@ -1725,6 +1755,7 @@ public final class ZaxRadial extends FrameLayout {
             store.edit().putBoolean("auto",true).apply();
             ZaxGraphicsPreset.Snapshot wanted=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(recommended,min,max),before);
             if(!wanted.same(before) && ZaxGraphicsPreset.set(GRAPHICS,wanted))record(()->ZaxGraphicsPreset.set(GRAPHICS,before));
+            rememberAuto(game);
             renderEditor();
         });
         auto.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);auto.setBackground(surface(automatic));auto.setSelected(automatic);
@@ -1743,6 +1774,7 @@ public final class ZaxRadial extends FrameLayout {
             store.edit().remove("auto_level").putBoolean("auto",true).apply();
             ZaxGraphicsPreset.Snapshot wanted=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(hardwareQuality(game),min,max),before);
             if(!wanted.same(ZaxGraphicsPreset.read(GRAPHICS)) && ZaxGraphicsPreset.set(GRAPHICS,wanted))record(()->ZaxGraphicsPreset.set(GRAPHICS,before));
+            rememberAuto(game);
             learn.reset();
             renderEditor();
         });

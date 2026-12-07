@@ -81,7 +81,9 @@ final class ZaxGraphicsPreset {
      * Sin límite) stays: a level, chosen or automatic, never lowers it; its dynamic resolution still aims at 60.
      */
     static Snapshot keepRate(Snapshot goal,Snapshot now){
-        if(!now.available()||now.values[FPS]<=goal.values[FPS])return goal;
+        // (0.0.1 · 226, Zax: «se pone 30 regresa a sin límite») The player's limit, whatever it is, stays: a level never
+        // writes the frame limit (it put «Sin límite» back over a 30 or a 60 the player had chosen).
+        if(now.values[FPS]<0||now.values[FPS]==goal.values[FPS])return goal;
         int[] values=goal.values.clone();values[FPS]=now.values[FPS];
         return new Snapshot(values);
     }
