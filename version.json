@@ -1,10 +1,10 @@
 {
-  "code": 240,
-  "name": "0.0.5",
-  "notes_es": "MH4U-Project Zax 0.0.5 para Android (arm64). Es la app completa: se instala encima de la anterior o sola.",
-  "notes_en": "MH4U-Project Zax 0.0.5 for Android (arm64). A full app: install it over the previous one or on its own.",
-  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.5/MH4U-Project-Zax-0.0.5.apk",
-  "sha256": "c316f8239af56d112d8e4e49c7200b163fba2971c9baa752b8c7aeae719a3065",
-  "size": 50088551,
+  "code": 241,
+  "name": "0.0.5a",
+  "notes_es": "MH4U-Project Zax 0.0.5a para Android (arm64). Es la app completa: se instala encima de la anterior o sola.",
+  "notes_en": "MH4U-Project Zax 0.0.5a for Android (arm64). A full app: install it over the previous one or on its own.",
+  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.5a/MH4U-Project-Zax-0.0.5a.apk",
+  "sha256": "dd599bdcdae2254758c00b5dc21f9d79425317749c6b91b092732cb000bf838d",
+  "size": 50088549,
   "engine": "0.1.0"
 }
