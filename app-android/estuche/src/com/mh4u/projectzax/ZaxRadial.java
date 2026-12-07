@@ -131,8 +131,27 @@ public final class ZaxRadial extends FrameLayout {
             android.util.Log.i("MH4U-Zax","Nivel gráfico de inicio: "+ZaxGraphicsPreset.name(level)+(put?"":" (no se pudo poner entero)"));
         }
     }
+    /**
+     * (0.0.4, Zax: «una actualización para gamas en general… ni fps libres provocando inestabilidad») Once: a limit of
+     * «Sin límite» goes to 60 FPS. From 0.0.1 to 0.0.3 a new install's first level wrote «Sin límite» by itself, and on
+     * many phones that ran the game past what they hold (heat, uneven frames). The player can choose it again; it is not
+     * touched after this.
+     */
+    private static boolean fpsChecked;
+    private static void freeFpsOnce(android.content.Context c){
+        if(fpsChecked)return;
+        android.content.SharedPreferences prefs=c.getSharedPreferences(QUALITY,0);
+        if(prefs.getBoolean("fps_sin_limite_004",false)){fpsChecked=true;return;}
+        int now=GRAPHICS.read("fps_limit");
+        if(now<0)return;  // the engine is still starting
+        fpsChecked=true;
+        if(now>=UNLIMITED_FPS && GRAPHICS.write("fps_limit",ZaxGraphicsPreset.RATE))
+            android.util.Log.i("MH4U-Zax","Límite de FPS: «Sin límite» pasa a 60 FPS (una sola vez, 0.0.4)");
+        prefs.edit().putBoolean("fps_sin_limite_004",true).apply();
+    }
     /** Called by the game screen: in automatic mode the level for this phone is applied once per session. */
     static void applyAutoQuality(android.content.Context c){
+        freeFpsOnce(c);
         applyFirstLevel(c);
         if(autoApplied || !autoQuality(c))return;
         int min=levelMin(),max=ZaxRender.read("max");

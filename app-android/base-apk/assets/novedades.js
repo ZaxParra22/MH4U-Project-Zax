@@ -9,6 +9,7 @@
     // (0.0.4) what it changes since 0.0.3 (that version's sheet is in git history)
     items: [
       ["ajustes", "El rendimiento de la beta 142, de vuelta", "Un límite de FPS por encima de los Hz de tu pantalla (240 en una de 120 Hz) vuelve a quedarse en los Hz de la pantalla, como en la beta 142. Esos cuadros de más no se veían y calentaban el teléfono hasta bajarle el reloj a sus núcleos rápidos. «Sin límite» sigue igual."],
+      ["escudo", "FPS estables en todos los teléfonos", "Ningún nivel de calidad pone ya «Sin límite». Si lo tenías porque la app lo puso sola al instalar (de la 0.0.1 a la 0.0.3), pasa a 60 FPS una sola vez; puedes volver a elegir el límite que quieras."],
       ["ajustes", "Liberar FPS", "En Límite de FPS hay un interruptor nuevo, «Liberar FPS». Apagado (de fábrica) el límite no pasa de los Hz de la pantalla, como en la beta 142; activado, el juego hace todos los cuadros del límite, aunque la pantalla no los muestre."],
       ["boton", "Mando directo", "Cada pulsación del mando va al juego al instante, por su propio camino: ya no espera la vuelta de la pantalla. Antes podía esperar hasta 16 ms, casi un cuadro de retraso."],
       ["reloj", "Beber en marcha: caminar y correr otra vez", "El port reconoce si vas corriendo por la velocidad real del cazador, así que al beber camina o corre como tú lo mueves. La bebida dura lo mismo que en el juego."],

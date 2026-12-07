@@ -53,7 +53,9 @@ final class ZaxGraphicsPreset {
     static Snapshot target(int i,int min,int max){
         int[] values=new int[KEYS.length];
         values[0]=SHADOWS[i];values[1]=SHADOW_STRENGTH;values[2]=SHADOW_PROCEDURAL;
-        values[FPS]=FREE;
+        // (0.0.4, Zax: «ni fps libres provocando inestabilidad») a level never asks for «Sin límite»: 60, the 142's
+        // rule; a higher limit the player chose stays (keepRate keeps the player's limit)
+        values[FPS]=RATE;
         values[4]=i>=1?1:0;
         values[5]=1;
         values[6]=DEFINITION[i];
