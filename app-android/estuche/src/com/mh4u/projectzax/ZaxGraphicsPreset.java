@@ -18,29 +18,41 @@ import java.util.Arrays;
  * «Muy bajo» up), the upscale's sharpness (80 in «Muy bajo») and the frame limit: «Sin límite» in all of them.
  */
 final class ZaxGraphicsPreset {
-    private static final String[] NAMES={"Extremadamente bajo","Muy bajo","Bajo","Medio","Alto","Máximo"};
+    // (0.0.5b, Zax: «para dispositivos de gama baja… 1x con 130 %… ideas para preset y automático»; «sí»; «aplícalo en
+    // teléfonos de baja gama, solo 30 fps») Eight levels in quarter steps of the 3D (the engine draws in quarters: ×1 · 130 %
+    // gives what ×1 · 125 % gives, 500×300), each written as the multiplier and its percentage the resolution page shows.
+    // The two levels for phones of 2 to 3 GB (Mínimo, Ahorro) hold 30 FPS as part of the level: a weak phone keeps an even
+    // 30 better than an uneven 60. From «Bajo» up the frame limit stays the player's (60 the first time).
+    private static final String[] NAMES={"Mínimo","Ahorro","Bajo","Bajo +","Medio","Alto","Muy alto","Máximo"};
     private static final String[] KEYS={"shadows","shadow_strength","shadow_edges",
             "fps_limit","antialiasing","smooth_scale","sharpness","base","percent",
             "dynamic","dynamic_fps","dynamic_max","dynamic_min"};
     // (dynamic_max is written before dynamic_min: see set())
     private static final int SHADOW_KEYS=3, BASE=7, PERCENT=8, DYNAMIC=9, TARGET=10, HIGH=11, LOW=12;
-    static final int RATE=60, FREE=1000;  // (FREE: «Sin límite», the engine's kFpsUnlimited)
-    // (171) the shadows: off in the two lowest levels; from «Bajo» up at 50 (the game's own) with procedural edges (4)
-    private static final int[] SHADOWS={0,0,1,1,1,1};
+    static final int RATE=60, LOW_RATE=30, FREE=1000;  // (FREE: «Sin límite», the engine's kFpsUnlimited)
+    // shadows off in the three lowest; from «Bajo +» up at 50 (the game's own) with procedural edges (4)
+    private static final int[] SHADOWS={0,0,0,1,1,1,1,1};
     private static final int SHADOW_STRENGTH=50, SHADOW_PROCEDURAL=4;
-    // 3D scale in quarters (4 = the console's resolution): the preferred one and the floor dynamic resolution may use.
-    // The top level stops at 4x: beyond it a phone only loses frames, and dynamic resolution would need too long
-    // to come down from the engine's own ceiling (up to 10x).
-    private static final int[] RENDER={4,6,8,8,12,12}, FLOOR={4,4,4,6,8,8};  // (171: ×1, ×1.5, ×2, ×2, ×3, ×3)
-    // Crisp upscale: how much of each pixel's edge stays sharp. Lower scales need more of it.
-    private static final int[] DEFINITION={85,80,75,70,60,55};
+    // the 3D: the multiplier in quarters (4 = ×1, the console's) and its percentage
+    private static final int[] MULTIPLIER={4,4,4,4,8,8,12,12}, PERCENTAGE={100,125,150,175,100,125,100,125};
+    // edge smoothing from «Ahorro» up; the crisp upscale's sharpness, more for the lower scales
+    private static final int[] SMOOTHING={0,1,1,1,1,1,1,1}, DEFINITION={85,85,80,75,70,65,60,55};
+    // the levels that hold 30 FPS (the phones of 2 to 3 GB)
+    private static final boolean[] HALF_RATE={true,true,false,false,false,false,false,false};
+    static boolean holdsLowRate(int i){return i>=0 && i<HALF_RATE.length && HALF_RATE[i];}
+    /** «×1 · 125 %», as the level's row shows it. */
+    static String scaleLabel(int i){return "×"+(MULTIPLIER[i]/4)+" · "+PERCENTAGE[i]+" %";}
+    /** The memory a level is for, as its row shows it. */
+    static String memoryLabel(int i){return new String[]{"2 GB","2–3 GB","3 GB","4 GB","6 GB","8 GB","12 GB","16 GB"}[i];}
     interface Settings {
         int read(String key);
         boolean write(String key,int value);
     }
     static final class Snapshot {
         final int[] values;
-        Snapshot(int[] values){this.values=values;}
+        final boolean ownRate;  // (0.0.5b) the frame limit is the level's own (Mínimo, Ahorro: 30 FPS)
+        Snapshot(int[] values){this(values,false);}
+        Snapshot(int[] values,boolean ownRate){this.values=values;this.ownRate=ownRate;}
         boolean available(){for(int value:values)if(value<0)return false;return true;}
         boolean same(Snapshot other){return Arrays.equals(values,other.values);}
     }
@@ -53,20 +65,22 @@ final class ZaxGraphicsPreset {
     static Snapshot target(int i,int min,int max){
         int[] values=new int[KEYS.length];
         values[0]=SHADOWS[i];values[1]=SHADOW_STRENGTH;values[2]=SHADOW_PROCEDURAL;
-        // (0.0.4, Zax: «ni fps libres provocando inestabilidad») a level never asks for «Sin límite»: 60, the 142's
-        // rule; a higher limit the player chose stays (keepRate keeps the player's limit)
-        values[FPS]=RATE;
-        values[4]=i>=1?1:0;
+        // (0.0.4, Zax: «ni fps libres provocando inestabilidad») a level never asks for «Sin límite»: 60, or 30 in the two
+        // levels for weak phones (0.0.5b); from «Bajo» up a limit the player chose stays (keepRate keeps it)
+        values[FPS]=HALF_RATE[i]?LOW_RATE:RATE;
+        values[4]=SMOOTHING[i];
         values[5]=1;
         values[6]=DEFINITION[i];
-        values[PERCENT]=100;
-        values[BASE]=Math.max(min,Math.min(max,RENDER[i]));
+        values[BASE]=Math.max(min,Math.min(max,MULTIPLIER[i]));
+        values[PERCENT]=PERCENTAGE[i];
         values[DYNAMIC]=0;  // (135: the level's scale as it is; the dynamic resolution only by its own switch)
-        values[TARGET]=RATE;
-        values[HIGH]=values[BASE];
-        values[LOW]=Math.max(min,Math.min(values[HIGH],FLOOR[i]));
-        return new Snapshot(values);
+        values[TARGET]=values[FPS];
+        values[HIGH]=Math.max(min,Math.min(max,quarters(values[BASE],values[PERCENT])));
+        values[LOW]=Math.max(min,Math.min(values[HIGH],4));
+        return new Snapshot(values,HALF_RATE[i]);
     }
+    /** The quarters the engine draws for a multiplier and its percentage (zax_render_settings.h's rounding). */
+    static int quarters(int base,int percent){return (base*percent+50)/100;}
     /**
      * (0.4.40) The level's own settings with the player's effects kept as they are (shadows, glow, heat haze and the
      * blurs: the first six keys). The automatic level uses it: it looks after the resolution and the rate, and no longer
@@ -84,27 +98,38 @@ final class ZaxGraphicsPreset {
      */
     private static final boolean[] OWN=new boolean[KEYS.length];
     static{for(int i=4;i<=PERCENT;i++)OWN[i]=true;}  // antialiasing, smooth_scale, sharpness, base, percent
+    private static boolean own(Snapshot level,int i){return OWN[i] || (i==FPS && level.ownRate);}
     static Snapshot keepRate(Snapshot goal,Snapshot now){
         int[] values=goal.values.clone();
-        for(int i=0;i<values.length;i++)if(!OWN[i] && now.values[i]>=0)values[i]=now.values[i];
-        return new Snapshot(values);
+        for(int i=0;i<values.length;i++)if(!own(goal,i) && now.values[i]>=0)values[i]=now.values[i];
+        return new Snapshot(values,goal.ownRate);
     }
     /** (229) The level's own part of a snapshot, to tell whether the player changed the level itself. */
     static String levelPart(Snapshot s){
+        // (0.0.5b) the 3D as the quarters drawn (×1 · 150 % and ×1.5 · 100 % are one picture), and the frame limit: a
+        // limit the player changes under «Automático» is theirs (226)
         StringBuilder b=new StringBuilder();
-        for(int i=0;i<KEYS.length;i++)if(OWN[i])b.append(s.values[i]).append(',');
+        for(int i=4;i<BASE;i++)b.append(s.values[i]).append(',');
+        b.append(quarters(s.values[BASE],s.values[PERCENT])).append(',').append(s.values[FPS]);
         return b.toString();
     }
+    /** (0.0.5b) The level's part of `now` is `level`'s: the 3D compared as the quarters drawn. */
+    private static boolean matches(Snapshot level,Snapshot now){
+        for(int i=0;i<KEYS.length;i++){
+            if(i==BASE || i==PERCENT || !own(level,i))continue;
+            if(level.values[i]!=now.values[i])return false;
+        }
+        return quarters(level.values[BASE],level.values[PERCENT])==quarters(now.values[BASE],now.values[PERCENT]);
+    }
     /** (0.4.40) The 3D multiplier a level asks for (quarters), as its row shows it. */
-    static int scale(int i,int min,int max){return target(i,min,max).values[BASE];}
+    static int scale(int i,int min,int max){return target(i,min,max).values[HIGH];}
     static int selected(Snapshot snapshot,int min,int max){return selected(snapshot,min,max,false);}
     /** (0.4.40) `ownEffects`: the player's effects are not the level's (the automatic level keeps them). */
     static int selected(Snapshot snapshot,int min,int max,boolean ownEffects){
         if(!snapshot.available() || min<2 || max<min)return -1;
-        for(int i=0;i<count();i++){
-            Snapshot level=target(i,min,max);
-            if(snapshot.same(ownEffects?keepEffects(level,snapshot):keepRate(level,snapshot)))return i;
-        }
+        // (0.0.5b) by what the level sets, the 3D as the quarters drawn: a scale written as ×1.5 (the levels before 0.0.5b)
+        // still reads as «Bajo» (×1 · 150 %)
+        for(int i=0;i<count();i++)if(matches(target(i,min,max),snapshot))return i;
         return -1;
     }
     static boolean set(Settings settings,Snapshot goal){
@@ -134,42 +159,47 @@ final class ZaxGraphicsPreset {
     // (0.4.41) As in 0.4.39 again: 0.4.40 also raised it by Android's media performance class, which put phones on levels
     // they could not hold (Zax 24/11: frame drops).
     static int recommend(long memoryBytes,int cores,int maxQuarters){
+        // (0.0.5b) by the memory the system reports (a phone sold as 2 GB reports about 1.8, one of 8 about 7.3)
         double gib=memoryBytes/(1024.0*1024*1024);
         int level;
-        if(gib<3.2 || cores<=4)level=0;
-        else if(gib<4.5)level=1;
-        else if(gib<6.5)level=2;
-        else if(gib<9)level=3;
-        else if(gib<13)level=4;
-        else level=5;
-        if(maxQuarters>0 && maxQuarters<12)level=Math.min(level,3);
-        if(maxQuarters>0 && maxQuarters<8)level=Math.min(level,1);
+        if(gib<2.4)level=0;        // 2 GB
+        else if(gib<3.0)level=1;   // 2–3 GB
+        else if(gib<3.7)level=2;   // 3 GB
+        else if(gib<4.6)level=3;   // 4 GB
+        else if(gib<6.6)level=4;   // 6 GB
+        else if(gib<9.5)level=5;   // 8 GB
+        else if(gib<13.5)level=6;  // 12 GB
+        else level=7;              // 16 GB
+        if(cores<=4)level=Math.min(level,1);
+        // the engine's own ceiling (lower on weaker GPUs)
+        if(maxQuarters>0 && maxQuarters<12)level=Math.min(level,5);
+        if(maxQuarters>0 && maxQuarters<8)level=Math.min(level,3);
         return level;
     }
 
     /**
-     * (0.4.40) The automatic level learns from the hunts themselves. Every level asks dynamic resolution for 60 FPS:
-     * the 3D scale goes down to its floor while the phone cannot hold them. Over three minutes of hunting (a sample
-     * every two seconds), the scale at its floor most of the time: the level is too much for this phone (one down).
-     * (0.4.41) It only goes down: 0.4.40 also went one up when the scale stayed at its top, and a level that held for
-     * three minutes did not hold later (the phone warm, a busier area): frame drops.
+     * (0.0.5b) «Automático» measures the real frames of the hunts (the FPS counter's figure, ZaxPerf), no longer the
+     * dynamic resolution (off since 135, so the old one never lowered anything). A sample every two seconds of hunting;
+     * after three minutes, if a quarter of them or more were under 90 % of the limit, the level is too much for this phone:
+     * one step down. At most one step a session, never up by itself; nothing changes while playing in between.
      */
     static final class Learn {
         static final long SAMPLE_MS=2000;
         static final int WINDOW=90;                 // samples: three minutes
-        static final int FLOOR_SHARE=60;
-        private int samples, atFloor;
-        /** One sample: the active scale and the dynamic range (quarters). -1 one level down, 0 nothing (yet). */
-        int feed(int actual,int low,int high){
-            if(actual<2 || low<2 || high<=low)return 0;  // (a level with no range to read: nothing to learn)
+        static final int SHORT_SHARE=25;
+        private int samples, shortOnes;
+        /** One sample: the frames a second now and the limit. -1 one level down, 0 nothing (yet). */
+        int feed(float fps,int limit){
+            if(fps<=1f || limit<=0)return 0;        // (no reading: a load, a menu of the app's)
+            int goal=limit>=FREE?RATE:Math.min(limit,120);
             ++samples;
-            if(actual<=low)++atFloor;
+            if(fps<goal*0.9f)++shortOnes;
             if(samples<WINDOW)return 0;
-            int verdict=atFloor*100>=samples*FLOOR_SHARE?-1:0;
-            samples=atFloor=0;
+            int verdict=shortOnes*100>=samples*SHORT_SHARE?-1:0;
+            samples=shortOnes=0;
             return verdict;
         }
-        void reset(){samples=atFloor=0;}
+        void reset(){samples=shortOnes=0;}
     }
     private ZaxGraphicsPreset(){}
 }

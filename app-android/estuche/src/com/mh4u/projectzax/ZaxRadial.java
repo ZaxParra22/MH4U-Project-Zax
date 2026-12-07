@@ -69,35 +69,79 @@ public final class ZaxRadial extends FrameLayout {
     }
     private static android.content.SharedPreferences qualityPrefs(android.content.Context c){
         android.content.SharedPreferences prefs=c.getSharedPreferences(QUALITY,0);
-        if(prefs.getInt("auto_level_v",0)<2)prefs.edit().remove("auto_level").putInt("auto_level_v",2).apply();
+        // (0.0.5b) the eight levels: a level learned among the six of before is another one now, forgotten once
+        if(prefs.getInt("auto_level_v",0)<3)prefs.edit().remove("auto_level").putInt("auto_level_v",3).apply();
         return prefs;
     }
     private static final ZaxGraphicsPreset.Learn learn=new ZaxGraphicsPreset.Learn();
     private static long learnAt;
+    private static boolean steppedThisSession;
     /**
-     * (0.4.40) Called by the game screen as it polls; `hunting`: a hunt is played (not a menu). In automatic mode the
-     * level follows what the phone really holds in its hunts (ZaxGraphicsPreset.Learn), kept for the next sessions.
+     * (0.4.40, 0.0.5b) Called by the game screen as it polls; `hunting`: a hunt is played (not a menu). With «Automático»
+     * on, the real frames of the hunts are measured (ZaxGraphicsPreset.Learn): a level the phone does not hold goes one
+     * step down, once a session at most, with a notice at the top that can undo it. «Deshacer» puts the level back and
+     * stops the measuring on this phone («Volver a medir este teléfono» starts it again).
      */
     static void learnAutoQuality(android.content.Context c,boolean hunting){
-        if(!autoApplied || !autoQuality(c)){learn.reset();return;}
+        if(!autoApplied || !autoQuality(c) || steppedThisSession){learn.reset();return;}
+        if(qualityPrefs(c).getBoolean("auto_hold",false)){learn.reset();return;}
         long now=android.os.SystemClock.uptimeMillis();
         if(!hunting || now-learnAt<ZaxGraphicsPreset.Learn.SAMPLE_MS)return;
         learnAt=now;
-        int verdict=learn.feed(ZaxRender.read("actual"),ZaxRender.read("dynamic_min"),ZaxRender.read("dynamic_max"));
-        if(verdict==0)return;
+        int verdict=learn.feed(ZaxPerf.fpsNow(),GRAPHICS.read("fps_limit"));
+        if(verdict>=0)return;  // (it never goes up by itself)
         int min=levelMin(),max=ZaxRender.read("max");
         if(min<2 || max<min)return;
-        if(verdict>0)return;  // (0.4.41: it only goes down)
-        if(autoOverridden(c,ZaxGraphicsPreset.read(GRAPHICS))){learn.reset();return;}  // (226: the player's own settings)
-        int now_level=recommendedQuality(c),next=Math.max(0,Math.min(ZaxGraphicsPreset.count()-1,now_level+verdict));
-        if(next==now_level)return;
-        ZaxGraphicsPreset.Snapshot goal=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(next,min,max),ZaxGraphicsPreset.read(GRAPHICS));
-        if(ZaxGraphicsPreset.set(GRAPHICS,goal)){
+        ZaxGraphicsPreset.Snapshot before=ZaxGraphicsPreset.read(GRAPHICS);
+        if(autoOverridden(c,before)){learn.reset();return;}  // (226: the player's own settings)
+        int now_level=recommendedQuality(c),next=now_level-1;
+        if(next<0)return;
+        ZaxGraphicsPreset.Snapshot goal=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(next,min,max),before);
+        if(goal.same(before) || !ZaxGraphicsPreset.set(GRAPHICS,goal))return;
+        steppedThisSession=true;
+        rememberAuto(c);
+        c.getSharedPreferences(QUALITY,0).edit().putInt("auto_level",next).apply();
+        int rate=GRAPHICS.read("fps_limit");
+        android.util.Log.i("MH4U-Zax","Calidad automática: "+ZaxGraphicsPreset.name(now_level)+" → "+ZaxGraphicsPreset.name(next)+
+              " (3 minutos de caza bajo el límite de "+rate+" FPS)");
+        if(c instanceof android.app.Activity)qualityNotice((android.app.Activity)c,next,rate>=ZaxGraphicsPreset.FREE?ZaxGraphicsPreset.RATE:rate,()->{
+            ZaxGraphicsPreset.set(GRAPHICS,before);
+            c.getSharedPreferences(QUALITY,0).edit().putInt("auto_level",now_level).putBoolean("auto_hold",true).apply();
             rememberAuto(c);
-            c.getSharedPreferences(QUALITY,0).edit().putInt("auto_level",next).apply();
-            android.util.Log.i("MH4U-Zax","Calidad automática: "+ZaxGraphicsPreset.name(now_level)+" → "+ZaxGraphicsPreset.name(next)+
-                  " (la resolución pasó la caza en su mínimo)");
-        }
+            android.util.Log.i("MH4U-Zax","Calidad automática: deshecho, vuelve a "+ZaxGraphicsPreset.name(now_level)+" y deja de medir");
+        });
+    }
+    /**
+     * (0.0.5b, the proposal Zax approved) The automatic level's change, once, as one line at the top like the viewer's:
+     * a white card with the level and the reason, and «Deshacer». It goes by itself after ten seconds.
+     */
+    private static void qualityNotice(android.app.Activity a,int level,int rate,Runnable undo){
+        android.widget.FrameLayout host=a.findViewById(android.R.id.content);
+        if(host==null)return;
+        float d=a.getResources().getDisplayMetrics().density;
+        LinearLayout card=new LinearLayout(a);
+        card.setOrientation(LinearLayout.HORIZONTAL);card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding((int)(16*d),(int)(10*d),(int)(10*d),(int)(10*d));
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xfff2f2f2);bg.setCornerRadius(12*d);card.setBackground(bg);card.setElevation(8*d);
+        LinearLayout words=new LinearLayout(a);words.setOrientation(LinearLayout.VERTICAL);
+        TextView title=new TextView(a);
+        title.setText(ZaxLang.t("Calidad: ")+ZaxGraphicsPreset.scaleLabel(level)+ZaxLang.t(" para sostener ")+rate+" FPS");
+        title.setTextColor(0xff111111);title.setTextSize(15);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        TextView why=new TextView(a);why.setText(ZaxLang.t("Medido en 3 minutos de caza"));why.setTextColor(0xff555555);why.setTextSize(12);
+        words.addView(title);words.addView(why);
+        card.addView(words,new LinearLayout.LayoutParams(0,WRAP,1));
+        Button back=new Button(a);back.setText(ZaxLang.t("Deshacer"));back.setAllCaps(false);back.setTextColor(0xffffffff);
+        android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
+        pill.setColor(0xff000000);pill.setCornerRadius(8*d);back.setBackground(pill);
+        back.setPadding((int)(14*d),0,(int)(14*d),0);back.setMinHeight(0);back.setMinimumHeight(0);
+        card.addView(back,new LinearLayout.LayoutParams(WRAP,(int)(36*d)));
+        android.widget.FrameLayout.LayoutParams at=new android.widget.FrameLayout.LayoutParams((int)(420*d),WRAP,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        at.topMargin=(int)(12*d);
+        host.addView(card,at);
+        Runnable close=()->{if(card.getParent()!=null)host.removeView(card);};
+        back.setOnClickListener(v->{undo.run();close.run();});
+        card.postDelayed(close,10000);
     }
     /**
      * (0.2.0-beta 135, Zax: «que los ajustes se reflejen según el usuario lo haga») The automatic level only when the player
@@ -169,7 +213,7 @@ public final class ZaxRadial extends FrameLayout {
      * the automatic level was written again over it. Now the automatic level remembers what it left; when the settings
      * are no longer that, the player changed them, and «Automático» goes off (their settings stay, as they set them).
      */
-    private static final String AUTO_MARK="auto_snapshot";
+    private static final String AUTO_MARK="auto_snapshot_055b";  // (0.0.5b: the mark's form changed with the levels)
     static void rememberAuto(android.content.Context c){
         ZaxGraphicsPreset.Snapshot s=ZaxGraphicsPreset.read(GRAPHICS);
         if(s.available())c.getSharedPreferences(QUALITY,0).edit().putString(AUTO_MARK,ZaxGraphicsPreset.levelPart(s)).apply();
@@ -179,11 +223,10 @@ public final class ZaxRadial extends FrameLayout {
         android.content.SharedPreferences prefs=c.getSharedPreferences(QUALITY,0);
         String left=prefs.getString(AUTO_MARK,null);
         boolean changed;
-        if(left!=null)changed=!left.equals(ZaxGraphicsPreset.levelPart(now));
-        else{  // (an automatic level set before 226 left no mark: changed when the settings are not that level)
-            int min=levelMin(),max=ZaxRender.read("max");
-            changed=min>=2 && max>=min && !ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(recommendedQuality(c),min,max),now).same(now);
-        }
+        // (0.0.5b) no mark of this form yet (an automatic level set before the eight levels): not the player's change; the
+        // automatic level is written again and leaves its mark
+        if(left==null)return false;
+        changed=!left.equals(ZaxGraphicsPreset.levelPart(now));
         if(!changed)return false;
         prefs.edit().putBoolean("auto",false).remove(AUTO_MARK).apply();
         android.util.Log.i("MH4U-Zax","Calidad automática apagada: el jugador cambió los ajustes gráficos (se quedan como los puso)");
@@ -1789,16 +1832,20 @@ public final class ZaxRadial extends FrameLayout {
         editContents.addView(auto,new LinearLayout.LayoutParams(MATCH,dp(40)));
         for(int i=0;i<ZaxGraphicsPreset.count();i++){
             final int index=i;boolean mark=i==selected && !automatic;
-            Button option=action(ZaxGraphicsPreset.name(i),mark?"confirm":"graphics",()->{  // (0.4.43: the name alone, Zax)
+            // (0.0.5b, the proposal Zax approved) each row: the name, the 3D as multiplier and percentage, the memory it is
+            // for, and 30 FPS in the two levels for weak phones
+            String row=ZaxLang.t(ZaxGraphicsPreset.name(i))+"   "+ZaxGraphicsPreset.scaleLabel(i)+" · "+ZaxGraphicsPreset.memoryLabel(i)+
+                    (ZaxGraphicsPreset.holdsLowRate(i)?" · 30 FPS":"")+(i==recommended?ZaxLang.t(" · recomendado"):"");
+            Button option=action(row,mark?"confirm":"graphics",()->{
                 store.edit().putBoolean("auto",false).apply();change.accept(index);
             });
             option.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);option.setBackground(surface(mark));
             option.setSelected(mark);editContents.addView(option,new LinearLayout.LayoutParams(MATCH,dp(40)));
         }
         // (0.2.0-beta 135, Zax: «que los ajustes se reflejen según el usuario lo haga») each level's scale as it is
-        editContents.addView(text("Cada nivel dibuja el 3D a su propia escala, tal cual: nada la baja por su cuenta. La resolución dinámica solo se enciende con su interruptor (Resolución dinámica). Automático solo cuando lo eliges tú.",14,DIM));
+        editContents.addView(text("Los niveles no tocan tus efectos. Mínimo y Ahorro, para teléfonos de 2 a 3 GB, van a 30 FPS fijos; desde Bajo se queda tu límite de FPS. Automático elige el nivel por el teléfono y mide tus cacerías: si en 3 minutos no sostiene el límite, baja un paso (uno por sesión como mucho, nunca sube solo) y lo avisa arriba con Deshacer. Si cambias un ajuste a mano, Automático se apaga y queda tu ajuste.",14,DIM));
         if(learned)tool("Volver a medir este teléfono","graphics",()->{
-            store.edit().remove("auto_level").putBoolean("auto",true).apply();
+            store.edit().remove("auto_level").remove("auto_hold").putBoolean("auto",true).apply();
             ZaxGraphicsPreset.Snapshot wanted=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(hardwareQuality(game),min,max),before);
             if(!wanted.same(ZaxGraphicsPreset.read(GRAPHICS)) && ZaxGraphicsPreset.set(GRAPHICS,wanted))record(()->ZaxGraphicsPreset.set(GRAPHICS,before));
             rememberAuto(game);

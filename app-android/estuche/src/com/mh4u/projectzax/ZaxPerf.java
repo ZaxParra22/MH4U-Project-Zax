@@ -17,6 +17,12 @@ import java.util.Locale;
 /** Always-expanded Android frame meter. The HUD editor uses the same footprint. */
 public final class ZaxPerf extends View {
     private static native void nativeRead(float[] values);
+    /** (0.0.5b) The frames a second of the last half second, 0 with nothing recent (a load): «Automático» measures with it. */
+    static float fpsNow() {
+        float[] values = new float[68];
+        try { nativeRead(values); } catch (Throwable unlinked) { return 0f; }
+        return values[0];
+    }
     private final FrameLayout host;
     private final SharedPreferences prefs;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
