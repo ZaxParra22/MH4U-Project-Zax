@@ -25,8 +25,25 @@ public final class ZaxInstalacion extends BroadcastReceiver {
     private static final String ACCION = "com.mh4u.projectzax.INSTALACION";
     /** The launcher's page while it is open (MainActivity): what the installer said, as the page's event. */
     static volatile ZaxOficial.Respuesta oyente;
+    /** (0.0.4) The copy being installed, and whether Android's installer screen was already offered for it. */
+    private static volatile File ultimo;
+    private static volatile boolean clasico;
 
     static void instalar(Context c, File apk) throws IOException {
+        ultimo = apk;
+        clasico = false;
+        // (0.0.4) without «install unknown apps» for this app, some systems end the session without asking: its setting
+        // is opened first, and the page says to come back and tap again
+        if (Build.VERSION.SDK_INT >= 26 && !c.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                c.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException noScreen) {
+                android.util.Log.w("ZaxInstalacion", "the unknown apps setting could not be opened", noScreen);
+            }
+            decir("permiso", "instalacion");
+            return;
+        }
         PackageInstaller instalador = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         p.setAppPackageName(c.getPackageName());
@@ -68,6 +85,20 @@ public final class ZaxInstalacion extends BroadcastReceiver {
             return;
         }
         android.util.Log.w("ZaxInstalacion", "installer: " + estado + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+        // (0.0.4, a Xiaomi: «Instalación cancelada» without having been asked) once a copy, the session that ended or
+        // failed is followed by Android's own installer screen with the same checked file, which those systems honour
+        if (!clasico && ultimo != null && ultimo.isFile() && estado != PackageInstaller.STATUS_FAILURE_STORAGE) {
+            clasico = true;
+            try {
+                Intent ver = new Intent(Intent.ACTION_VIEW).setDataAndType(ZaxApkProvider.uri(ultimo), "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(ver);
+                decir("pantalla", "instalacion");
+                return;
+            } catch (RuntimeException noInstaller) {
+                android.util.Log.w("ZaxInstalacion", "Android's installer screen could not be opened", noInstaller);
+            }
+        }
         decir(estado == PackageInstaller.STATUS_FAILURE_ABORTED ? "cancelada" : "fallo", "instalacion");
     }
 

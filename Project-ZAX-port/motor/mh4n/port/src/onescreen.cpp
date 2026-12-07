@@ -2279,15 +2279,19 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         for (const auto& [key, b] : edit_blocks) user_blocks.push_back(b);
         // (171, a measure: Zax marked the quest board's «Aceptar» and «Atrás» as pieces he cannot move) what the placing
         // screen is offered, said when it changes: each block's key and where its frame is
+        // (0.0.4, a player's log: a line a frame while a block was dragged) said when the blocks offered change, not
+        // when one of them moves
         static std::string offered;
         std::vector<const UserBlock*> sorted;
         for (const UserBlock& b : user_blocks) sorted.push_back(&b);
         std::sort(sorted.begin(), sorted.end(), [](const UserBlock* a, const UserBlock* b) { return a->key < b->key; });
-        std::string now_offered;
-        for (const UserBlock* b : sorted)
+        std::string now_offered, now_keys;
+        for (const UserBlock* b : sorted) {
             now_offered += fmt::format(" {:08X}@{:.0f},{:.0f}-{:.0f},{:.0f}", b->key, b->left, b->top, b->right, b->bottom);
-        if (now_offered != offered) {
-            offered = now_offered;
+            now_keys += fmt::format(" {:08X}", b->key);
+        }
+        if (now_keys != offered) {
+            offered = now_keys;
             line += (line.empty() ? "" : "; ") + ("one screen: the placing screen's blocks:" + now_offered);
         }
     }

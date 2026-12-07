@@ -309,6 +309,8 @@
     "Solo desde el repositorio oficial de GitHub.": "Only from the official GitHub repository.",
     "Se descarga desde el repositorio oficial de GitHub.": "It is downloaded from the official GitHub repository.",
     "Instalando…": "Installing…", "Instalación cancelada.": "Installation cancelled.",
+    "Activa «Permitir de esta fuente» para MH4U-Project Zax y vuelve a tocar Actualizar.": "Turn on «Allow from this source» for MH4U-Project Zax and tap Update again.",
+    "Toca «Instalar» en la pantalla de Android.": "Tap «Install» on Android's screen.",
     "Confirma la instalación cuando Android la pida.": "Confirm the installation when Android asks.",
     "No se pudo actualizar desde la app. Descárgala en GitHub.": "It could not be updated from the app. Download it on GitHub.",
     // (0.0.1) Zax's message, once, before the official notice (entrada.js)
@@ -354,6 +356,8 @@
     "El rendimiento de la última beta": "The performance of the last beta",
     "El motor es el de la última beta (172), con el mismo dibujado, el mismo reparto de hilos y el mismo ritmo, y el límite de FPS que elijas se cumple como en ella.": "The engine is the last beta's (172), with the same drawing, the same threads and the same pace, and the FPS limit you choose is kept as in it.",
     "En Límite de FPS hay un interruptor nuevo, «Liberar FPS». Encendido (de fábrica, como en la última beta) el juego hace todos los cuadros del límite; apagado, el límite no pasa de los Hz de la pantalla, con menos calor y batería.": "In FPS limit there is a new switch, «Free FPS». On (the default, as in the last beta) the game makes every frame of the limit; off, the limit does not go past the screen's Hz, with less heat and battery.",
+    "Actualizar también en Xiaomi": "Updating on Xiaomi too",
+    "En teléfonos que cortaban la instalación sin preguntar (Xiaomi y otros), la app abre la pantalla de instalación de Android con la versión ya bajada y comprobada. Si falta el permiso de instalar apps, abre su ajuste y luego basta volver a tocar Actualizar.": "On phones that ended the install without asking (Xiaomi and others), the app opens Android's install screen with the version already downloaded and checked. If the permission to install apps is missing, it opens its setting, and then you just tap Update again.",
     "Liberar FPS": "Free FPS",
     "En Límite de FPS hay un interruptor nuevo, «Liberar FPS». Apagado (de fábrica) el límite no pasa de los Hz de la pantalla, como en la beta 142; activado, el juego hace todos los cuadros del límite, aunque la pantalla no los muestre.": "In FPS limit there is a new switch, «Free FPS». Off (the default) the limit does not go past the screen's Hz, as in beta 142; on, the game makes every frame of the limit, even if the screen does not show them.",
     "Beber en marcha: caminar y correr otra vez": "Drink on the move: walking and running again",

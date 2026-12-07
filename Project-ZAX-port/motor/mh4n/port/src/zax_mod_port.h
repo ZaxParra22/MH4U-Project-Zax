@@ -97,7 +97,8 @@ bool TalkAsks(RCtx* ctx, bool talking) {
     const bool line_end = !mapped || (word & 0x80000000u) != 0 || kind == COMMAND_PAGE_END || kind == COMMAND_MESSAGE_END;
     const u32 plates = OneScreen::AnswerPlates(ctx);
     const bool asks = (plates & 0x100) != 0 || (moved && !line_end && now - since >= 1'500'000'000ull);
-    if (!told && now - since >= 500'000'000ull && lines < 160) {
+    // (0.0.4) the measure is done (0.0.1: TalkAsks): a few lines a session, no more (a player's log was full of them)
+    if (!told && now - since >= 500'000'000ull && lines < 6) {
         told = true, ++lines;
         std::string drawn;
         for (int i = 0; i < talk_drawn_count; ++i)

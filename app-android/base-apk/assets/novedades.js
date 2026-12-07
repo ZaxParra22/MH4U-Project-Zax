@@ -16,6 +16,7 @@
       ["gema", "Menú radial: solo lo que asignas", "La rueda ya no se llena sola con los primeros objetos de la bolsa: muestra solo los objetos que tú le pones. Vacía, no enseña nada."],
       ["escudo", "Espada y escudo: botones de combate", "Sin la opción de beber: Corte vertical, Corte ascendente, Corte lateral y Guardia. Tras un corte se encienden Tajo giratorio y Golpe de escudo; manteniendo el lateral, Tajo cargado con su carga. En guardia, Envainar queda apagado."],
       ["sala", "Micro y chat donde quieras", "En una sala, mantén el dedo sobre el aviso del micro o sobre el botón de chat y arrástralo: se queda donde lo dejes. Un toque sigue silenciando el micro o abriendo el chat."],
+      ["escudo", "Actualizar también en Xiaomi", "En teléfonos que cortaban la instalación sin preguntar (Xiaomi y otros), la app abre la pantalla de instalación de Android con la versión ya bajada y comprobada. Si falta el permiso de instalar apps, abre su ajuste y luego basta volver a tocar Actualizar."],
       ["pantalla", "Colocar los menús, en su sitio", "«Colocar los menús del juego» está en HUD › Distribución, junto a «Editar elementos del juego» y «Mostrar pantalla inferior». Antes caía en Sistema › Otros."],
     ],
   };

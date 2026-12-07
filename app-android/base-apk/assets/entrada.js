@@ -116,7 +116,9 @@
   // la pastilla mientras hay una versión nueva esperando
   function espera() {
     estado = 'nueva'; punto.hidden = false;
-    rotulo.textContent = puede() ? 'Actualizar a ' + (nueva.nombre || 'la versión nueva') : 'Descargar en GitHub';
+    // (0.0.4) the same name as the one installed (a test copy): its code tells them apart
+    const nombre = (nueva.nombre || 'la versión nueva') + (version && nueva.nombre === version && nueva.nueva ? ' (' + nueva.nueva + ')' : '');
+    rotulo.textContent = puede() ? 'Actualizar a ' + nombre : 'Descargar en GitHub';
   }
   function fallo() {
     nueva.apk = false; espera();
@@ -165,6 +167,13 @@
       estado = 'instalando';
       rotulo.textContent = 'Instalando…';
       nota.textContent = 'Confirma la instalación cuando Android la pida.';
+    } else if (e.estado === 'permiso') {
+      // (0.0.4) Android needs «install unknown apps» for this app: its setting is open; back here, a tap installs
+      if (nueva) { espera(); nota.textContent = 'Activa «Permitir de esta fuente» para MH4U-Project Zax y vuelve a tocar Actualizar.'; }
+    } else if (e.estado === 'pantalla') {
+      estado = 'instalando';
+      rotulo.textContent = 'Instalando…';
+      nota.textContent = 'Toca «Instalar» en la pantalla de Android.';
     } else if (e.estado === 'cancelada') {
       if (nueva) { espera(); nota.textContent = 'Instalación cancelada.'; }
     } else if (e.estado === 'fallo') {
