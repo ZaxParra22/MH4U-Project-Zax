@@ -71,7 +71,7 @@ def cover(version, engine, face):
     image.save(path, optimize=True)
 
 
-NUMBER = r'\d+(?:\.\d+)+'
+NUMBER = r'\d+(?:\.\d+)+[a-z]?'  # (0.0.5a: a letter after the numbers is a version too)
 README_RULES = (
     (r'(Available · )' + NUMBER, r'\g<1>{v}'),
     (r'(Android: available, )' + NUMBER, r'\g<1>{v}'),

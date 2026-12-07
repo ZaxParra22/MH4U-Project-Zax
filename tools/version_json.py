@@ -25,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPOSITORY = os.environ.get('GITHUB_REPOSITORY') or 'ZaxParra22/MH4U-Project-Zax'
 PACKAGE = 'com.mh4u.projectzax'
 ENGINE = '0.1.0'                     # Motor Zax's version when nothing else says it
-NUMBER = r'\d+(?:\.\d+)+'
+NUMBER = r'\d+(?:\.\d+)+[a-z]?'  # (0.0.5a: a letter after the numbers is a version too)
 LONGEST = 160                        # the app shows this much of a note
 TONGUES = {'en': 'en', 'english': 'en', 'es': 'es', 'español': 'es', 'espanol': 'es', 'spanish': 'es'}
 
