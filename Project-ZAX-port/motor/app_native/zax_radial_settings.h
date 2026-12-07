@@ -47,8 +47,10 @@ constexpr Setting settings[] = {
     {"log_detail", Kind::LogDetail, "Detailed", 0, 0, 1},
     // (135) the wait for a stalled player of the port (the engine's net_sync: live, off unless set)
     {"net_sync", Kind::GameSwitch, "net_sync", 0, 0, 1},
-    {"drink_walk", Kind::GameSwitch, "qol_drink_walk", 0, 0, 1},
-    {"drink_legs", Kind::GameSwitch, "qol_drink_legs", 0, 0, 1},
+    // (0.0.4) on unless turned off, as the engine has it (hooks.cpp: qol_drink_walk = qol_drink_legs = true): with no
+    // line in mh4u.ini the menu read «off» while the hunter walked as he drank
+    {"drink_walk", Kind::GameSwitch, "qol_drink_walk", 1, 0, 1},
+    {"drink_legs", Kind::GameSwitch, "qol_drink_legs", 1, 0, 1},
     {"lock_light", Kind::GameSwitch, "lock_light", 0, 0, 1},
     {"monster_focus", Kind::GameSwitch, "monster_focus", 0, 0, 1},
     // (171, Zax: «la barra de vida de los monstruos… en funciones adicionales, y con su interruptor») on unless turned

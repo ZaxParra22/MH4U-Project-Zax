@@ -78,7 +78,10 @@ public:
                 // (0.0.4, Zax: «la animación de beber corriendo está rota»; his log: «pace 14.58, 5.48 with R») R held
                 // is not running by itself (weapon out, no stamina, a slope): a frame with R counts as the run only when
                 // it is clearly faster than the walk already seen; otherwise it is the walk
-                const int i = f.run && (!known_[0] || pace > pace_[0] * kRunAbove) ? 1 : 0;
+                // (0.0.4) the run is told by its speed against the walk (learned, or the hunter's usual walk until
+                // then), with R or not: a sprint by the touch controls' lock taught the walk as the run's speed
+                const float walk = known_[0] ? pace_[0] : kSeedWalk;
+                const int i = pace > walk * kRunAbove ? 1 : 0;
                 pace_[i] = known_[i] ? pace_[i] + (pace - pace_[i]) * kLearn : pace;
                 known_[i] = true;
                 if (steady_ > kSteadyFrames) {  // (he has had time to turn to it: he goes where it points)
@@ -114,14 +117,13 @@ public:
         if (!f.pad || drink_.gave_up) {
             return out;
         }
-        int i = f.run ? 1 : 0;
-        if (!known_[i]) {
-            i = 1 - i;
-        }
-        if (!known_[i]) {
-            return out;
-        }
-        const float step = pace_[i] * f.delta;
+        // (0.0.4, players: «no funciona, solo hay la acción de consumir») a full install, or a drink before the hunter
+        // has walked in this session, has no pace learned yet: the hunter's usual walk and run (seen in Zax's own log:
+        // 5.5 and 14.6) until his own are seen
+        const int i = f.run ? 1 : 0;
+        const float pace = known_[i] ? pace_[i] : known_[1 - i] && i == 0 ? pace_[1] / (kSeedRun / kSeedWalk)
+                                                : known_[1 - i] ? pace_[0] * (kSeedRun / kSeedWalk) : (i ? kSeedRun : kSeedWalk);
+        const float step = pace * f.delta;
         const float turn = static_cast<float>(Direction(f.heading)) * (kTwoPi / 65536.0f);
         out.x = f.x + std::sin(turn) * step;
         out.z = f.z + std::cos(turn) * step;
@@ -143,7 +145,7 @@ public:
         undone_run_ = steady_ = 0;
     }
 
-    /// A pace is known: a drink with the pad pushed takes steps.
+    /// A pace is known (else the usual one is taken: a drink with the pad pushed always takes steps).
     bool Ready() const { return known_[0] || known_[1]; }
     /// The pace learned (place units a frame at 60 frames a second), 0 when not yet: the pad alone, or with R.
     float Pace(bool run) const { return known_[run ? 1 : 0] ? pace_[run ? 1 : 0] : 0.0f; }
@@ -210,7 +212,8 @@ private:
 
     bool seen_ = false, wrote_ = false, drinking_ = false;
     bool known_[2] = {false, false};
-    static constexpr float kRunAbove = 1.3f;  // (0.0.4) how much faster than the walk a frame must be to be the run
+    static constexpr float kRunAbove = 1.3f;
+    static constexpr float kSeedWalk = 5.5f, kSeedRun = 14.6f;  // (0.0.4) the usual walk and run, until his own are seen  // (0.0.4) how much faster than the walk a frame must be to be the run
     float pace_[2] = {0, 0};
     float last_x_ = 0, last_z_ = 0, from_x_ = 0, from_z_ = 0, to_x_ = 0, to_z_ = 0, first_y_ = 0;
     int undone_run_ = 0, steady_ = 0;
