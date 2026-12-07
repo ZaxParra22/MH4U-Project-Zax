@@ -1,10 +1,10 @@
 {
-  "code": 237,
+  "code": 238,
   "name": "0.0.4",
   "notes_es": "Tercera actualización de MH4U-Project Zax, para Android (arm64). Es la app completa: se instala encima de la anterior o sola.",
   "notes_en": "Third update of MH4U-Project Zax, for Android (arm64). A full app: install it over the previous one or on its own.",
   "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.4/MH4U-Project-Zax-0.0.4.apk",
-  "sha256": "3b053af49e588cabe4ecf9521bc42518d1224672c4d98adfe913fa43dc18101a",
-  "size": 50080357,
+  "sha256": "ddbfb0fe72c6cb9461c29bc9807a162f74a94d420ad2b9868a4bf5380e8ad7a7",
+  "size": 50080356,
   "engine": "0.1.0"
 }
