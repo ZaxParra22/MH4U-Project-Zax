@@ -169,7 +169,7 @@
       nota.textContent = 'Confirma la instalación cuando Android la pida.';
     } else if (e.estado === 'permiso') {
       // (0.0.4) Android needs «install unknown apps» for this app: its setting is open; back here, a tap installs
-      if (nueva) { espera(); nota.textContent = 'Activa «Permitir de esta fuente» para MH4U-Project Zax y vuelve a tocar Actualizar.'; }
+      if (nueva) { espera(); nota.textContent = 'Activa «Permitir de esta fuente» para MH4U-Project Zax y vuelve: la instalación sigue sola.'; }
     } else if (e.estado === 'pantalla') {
       estado = 'instalando';
       rotulo.textContent = 'Instalando…';

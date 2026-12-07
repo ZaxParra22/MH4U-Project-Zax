@@ -176,6 +176,7 @@ final class ZaxOficial {
                 ZaxInstalacion.instalar(c, apk);
             } catch (Exception e) {
                 android.util.Log.w("ZaxOficial", "update: " + motivo, e);
+                ZaxInstalacion.anotar(c, "update stopped at " + motivo + ": " + e);
                 try { respuesta.decir(estado("fallo").put("motivo", motivo)); } catch (Exception ignored) {}
             } finally {
                 trabajando = false;

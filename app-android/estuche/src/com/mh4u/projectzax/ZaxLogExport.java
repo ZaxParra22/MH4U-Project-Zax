@@ -29,7 +29,7 @@ final class ZaxLogExport {
     // (0.4.74: with the last build's; 0.4.75: and a Java stop of the game's process, ZaxCrashNote)
     // (0.2.0-beta, Zax: the registro pasted was cut before the crash's note) the Java crashes and warnings first, then this
     // session's log; the older ones last and shorter (what a paste in a chat keeps is its beginning)
-    private static final String[] NAMES = {ZaxCrashNote.FILE, "log.txt", ZaxRecompilador.REGISTRO, "log_prev.txt", "log_prev2.txt"};
+    private static final String[] NAMES = {ZaxCrashNote.FILE, "log.txt", ZaxInstalacion.REGISTRO, ZaxRecompilador.REGISTRO, "log_prev.txt", "log_prev2.txt"};
     private static final int TAIL = 48 << 10;
     static final String COPIED = "Registro copiado: pégalo donde quieras.";
     static final String NONE_YET = "Aún no hay registro: juega un momento y vuelve a probar.";

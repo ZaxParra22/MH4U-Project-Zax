@@ -309,7 +309,7 @@
     "Solo desde el repositorio oficial de GitHub.": "Only from the official GitHub repository.",
     "Se descarga desde el repositorio oficial de GitHub.": "It is downloaded from the official GitHub repository.",
     "Instalando…": "Installing…", "Instalación cancelada.": "Installation cancelled.",
-    "Activa «Permitir de esta fuente» para MH4U-Project Zax y vuelve a tocar Actualizar.": "Turn on «Allow from this source» for MH4U-Project Zax and tap Update again.",
+    "Activa «Permitir de esta fuente» para MH4U-Project Zax y vuelve: la instalación sigue sola.": "Turn on «Allow from this source» for MH4U-Project Zax and come back: the installation carries on by itself.",
     "Toca «Instalar» en la pantalla de Android.": "Tap «Install» on Android's screen.",
     "Confirma la instalación cuando Android la pida.": "Confirm the installation when Android asks.",
     "No se pudo actualizar desde la app. Descárgala en GitHub.": "It could not be updated from the app. Download it on GitHub.",

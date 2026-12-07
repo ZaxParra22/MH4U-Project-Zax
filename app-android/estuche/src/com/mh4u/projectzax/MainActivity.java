@@ -926,6 +926,11 @@ public final class MainActivity extends Activity {
         String json=data.toString().replace("\u2028","\\u2028").replace("\u2029","\\u2029");
         view.evaluateJavascript("window.estucheEvento && window.estucheEvento("+json+")",null);
     }
+    // (0.0.4 · 239) back from «install unknown apps» with it on: the waiting update installs without a second tap
+    @Override protected void onResume() {
+        super.onResume();
+        ZaxInstalacion.reanudar(this);
+    }
     @Override public void onBackPressed() {
         view.evaluateJavascript("typeof window.estucheAtras === 'function' && window.estucheAtras() === true",
                 value -> { if (!"true".equals(value) && !destroyed) finish(); });
