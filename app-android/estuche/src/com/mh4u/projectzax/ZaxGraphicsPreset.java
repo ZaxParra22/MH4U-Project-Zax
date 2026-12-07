@@ -70,22 +70,28 @@ final class ZaxGraphicsPreset {
      * blurs: the first six keys). The automatic level uses it: it looks after the resolution and the rate, and no longer
      * turns off, at each session, an effect the player chose (it did: the glow and the shadows went back each time).
      */
-    static Snapshot keepEffects(Snapshot goal,Snapshot now){
-        int[] values=keepRate(goal,now).values.clone();
-        if(now.available())System.arraycopy(now.values,0,values,0,SHADOW_KEYS);  // (171: the shadows; no other effect is a level's)
-        return new Snapshot(values);
-    }
+    static Snapshot keepEffects(Snapshot goal,Snapshot now){return keepRate(goal,now);}
     private static final int FPS=3;  // (KEYS: fps_limit)
     /**
-     * (0.4.48, Zax: «quiero nativos ... hasta ilimitado») A frame-rate limit the player raised above the level's (90, 120,
-     * Sin límite) stays: a level, chosen or automatic, never lowers it; its dynamic resolution still aims at 60.
+     * (0.0.2 · 229, Zax: «los preset de calidad no responden bien, ninguno se ajusta, se queda Custom… asígnalos sin
+     * tocar los efectos») A level is only its picture: the edge smoothing, the smooth upscale, its sharpness and the 3D
+     * scale (base and 100 %). Everything else the player has stays as it is and is not looked at to say which level it
+     * is: the shadows (an effect), the frame limit, the dynamic resolution's switch and its range. Before, a shadow, a
+     * frame limit or a dynamic range the player had set made every level read «Custom», and a write the engine refused
+     * on any of those keys stopped the level half-way.
      */
+    private static final boolean[] OWN=new boolean[KEYS.length];
+    static{for(int i=4;i<=PERCENT;i++)OWN[i]=true;}  // antialiasing, smooth_scale, sharpness, base, percent
     static Snapshot keepRate(Snapshot goal,Snapshot now){
-        // (0.0.1 · 226, Zax: «se pone 30 regresa a sin límite») The player's limit, whatever it is, stays: a level never
-        // writes the frame limit (it put «Sin límite» back over a 30 or a 60 the player had chosen).
-        if(now.values[FPS]<0||now.values[FPS]==goal.values[FPS])return goal;
-        int[] values=goal.values.clone();values[FPS]=now.values[FPS];
+        int[] values=goal.values.clone();
+        for(int i=0;i<values.length;i++)if(!OWN[i] && now.values[i]>=0)values[i]=now.values[i];
         return new Snapshot(values);
+    }
+    /** (229) The level's own part of a snapshot, to tell whether the player changed the level itself. */
+    static String levelPart(Snapshot s){
+        StringBuilder b=new StringBuilder();
+        for(int i=0;i<KEYS.length;i++)if(OWN[i])b.append(s.values[i]).append(',');
+        return b.toString();
     }
     /** (0.4.40) The 3D multiplier a level asks for (quarters), as its row shows it. */
     static int scale(int i,int min,int max){return target(i,min,max).values[BASE];}
@@ -106,12 +112,17 @@ final class ZaxGraphicsPreset {
         // the new maximum) are written in that order, as KEYS lists them.
         int floor=settings.read("min");
         boolean range=settings.read("dynamic_min")!=goal.values[LOW] || settings.read("dynamic_max")!=goal.values[HIGH];
-        if(range && floor>=2 && settings.read("dynamic_min")!=floor && !settings.write("dynamic_min",floor))return false;
+        if(range && floor>=2 && settings.read("dynamic_min")!=floor)settings.write("dynamic_min",floor);
+        // (229) every key is tried: one the engine refuses no longer leaves the rest of the level unwritten
+        boolean all=true;
         for(int i=0;i<KEYS.length;i++){
             if(settings.read(KEYS[i])==goal.values[i])continue;
-            if(!settings.write(KEYS[i],goal.values[i]) || settings.read(KEYS[i])!=goal.values[i])return false;
+            if(!settings.write(KEYS[i],goal.values[i]) || settings.read(KEYS[i])!=goal.values[i]){
+                all=false;
+                android.util.Log.w("MH4U-Zax","Calidad: el motor no aceptó "+KEYS[i]+"="+goal.values[i]+" (queda "+settings.read(KEYS[i])+")");
+            }
         }
-        return true;
+        return all;
     }
 
     /**

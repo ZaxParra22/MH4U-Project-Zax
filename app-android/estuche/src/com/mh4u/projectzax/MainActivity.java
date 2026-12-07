@@ -192,6 +192,10 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public boolean shadersListos() { return ZaxShaderMark.ready(MainActivity.this); }
+        // (0.0.2 · 229, Zax: «que vuelva a precargar y se genere nuevos los que falta») the shaders the game met since the
+        // last whole preload: the button offers them, and a run builds them (the ones already built load from the cache)
+        @JavascriptInterface public long shadersNuevos() { return ZaxShaderMark.missing(MainActivity.this); }
+        @JavascriptInterface public boolean shadersHechos() { return ZaxShaderMark.listSize(MainActivity.this) > 0 && ZaxShaderMark.missing(MainActivity.this) < ZaxShaderMark.listSize(MainActivity.this); }
         // (0.2.0-beta 137, Zax: «la lista grande de shaders») the player's own bigger list (keys.bin with vertex.bin, and
         // spirv.bin if there is one) from another of their devices, into the engine's folder; «Precargar shaders» then
         // compiles all of it

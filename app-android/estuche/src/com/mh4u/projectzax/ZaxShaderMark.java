@@ -58,16 +58,48 @@ public final class ZaxShaderMark {
         return bytes;
     }
 
-    /** The list was compiled alone by this version on this system and the driver's cache it left is still there. */
-    public static boolean ready(Context c) {
-        Map<String, String> mark = read(new File(folder(c), MARK));
+    /** A whole preload by this version on this system, whose driver's cache is still there. */
+    private static boolean markGood(Context c, Map<String, String> mark) {
         if (!version(c).equals(mark.get("version")) || !Build.FINGERPRINT.equals(mark.get("sistema"))) return false;
         long blob = number(mark.get("blob"));
         return blob > 0 && driverBytes(c) >= blob;
     }
 
+    /** (0.0.2 · 229, Zax: «que vuelva a precargar y se genere nuevos los que falta») The keys in the game's list now
+     *  (keys.bin, which every session's new pipelines join: its count is the u32 at byte 28, little-endian), 0 without it. */
+    static long listSize(Context c) {
+        File keys = new File(folder(c), "keys.bin");
+        if (!keys.isFile() || keys.length() < 40) return 0;
+        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(keys, "r")) {
+            byte[] magic = new byte[8];
+            f.readFully(magic);
+            f.seek(28);
+            int b0 = f.read(), b1 = f.read(), b2 = f.read(), b3 = f.read();
+            if ((b0 | b1 | b2 | b3) < 0) return 0;
+            return (b0 | (b1 << 8) | (b2 << 16) | ((long) b3 << 24)) & 0xffffffffL;
+        } catch (IOException unreadable) { return 0; }
+    }
+
+    /** The shaders the game met since the last whole preload (all of the list without a good one). */
+    public static long missing(Context c) {
+        Map<String, String> mark = read(new File(folder(c), MARK));
+        long now = listSize(c);
+        if (!markGood(c, mark)) return now;
+        return Math.max(0, now - number(mark.get("claves")));
+    }
+
+    /** The list was compiled alone by this version on this system, the driver's cache it left is still there, and the
+     *  game has met no new shader since. */
+    public static boolean ready(Context c) {
+        Map<String, String> mark = read(new File(folder(c), MARK));
+        return markGood(c, mark) && listSize(c) <= number(mark.get("claves"));
+    }
+
     /** Before a run: the last one's result is forgotten (a run that dies leaves none). */
     public static void begin(Context c) {
+        // (229) the keys the last whole preload had, to say afterwards how many of this run's are new
+        Map<String, String> mark = read(new File(folder(c), MARK));
+        c.getSharedPreferences("zax-shaders", 0).edit().putLong("antes", markGood(c, mark) ? number(mark.get("claves")) : 0).apply();
         File last = new File(folder(c), LAST);
         if (last.exists() && !last.delete()) android.util.Log.w("ZaxShaderMark", "the last result could not be removed");
     }
@@ -80,10 +112,13 @@ public final class ZaxShaderMark {
         Map<String, String> last = read(new File(folder(c), LAST));
         long done = number(last.get("hechas")), total = number(last.get("claves")), seconds = number(last.get("segundos"));
         switch ((int) number(last.get("resultado"))) {
-            case 1:
+            case 1: {
+                long before = c.getSharedPreferences("zax-shaders", 0).getLong("antes", 0), fresh = before > 0 ? Math.max(0, total - before) : 0;
+                String nuevos = before <= 0 ? "" : fresh == 0 ? " (ninguno nuevo)" : " (" + count(fresh) + (fresh == 1 ? " nuevo)" : " nuevos)");
                 return ready(c)
-                    ? "Shaders precargados: " + count(done) + " en " + clock(seconds) + ". Al pulsar Jugar ya no se compilan."
+                    ? "Shaders precargados: " + count(done) + nuevos + " en " + clock(seconds) + ". Al pulsar Jugar ya no se compilan."
                     : "Shaders compilados (" + count(done) + "), pero el controlador gráfico de este teléfono no guardó su caché: al jugar se compilarán igual.";
+            }
             case 2:
                 return "Precarga detenida: " + count(done) + " de " + count(total) + ". Lo compilado queda guardado; púlsalo otra vez para seguir.";
             case 3:

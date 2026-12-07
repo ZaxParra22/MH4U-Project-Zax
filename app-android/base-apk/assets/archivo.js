@@ -135,7 +135,10 @@
     $('play').hidden=busy||kit?.instalacionLista?.()!==true;
     // (0.4.53) «Precargar shaders»: junto a Jugar; compila la lista de shaders sin iniciar el juego
     $('shaders').hidden=$('play').hidden||typeof kit?.precargarShaders!=='function';
-    if(!$('shaders').hidden)$('shaders').textContent=kit?.shadersListos?.()===true?'Shaders precargados ✓':'Precargar shaders';
+    // (0.0.2 · 229, Zax: «que vuelva a precargar y se genere nuevos los que falta») hecho: «Precargar otra vez ✓»; con
+    // shaders que el juego encontró desde la última precarga, cuántos faltan; el botón siempre vuelve a precargar
+    if(!$('shaders').hidden){const listos=kit?.shadersListos?.()===true,nuevos=Number(kit?.shadersNuevos?.()||0),hechos=kit?.shadersHechos?.()===true;
+      $('shaders').textContent=listos?'Precargar otra vez ✓':hechos&&nuevos>0?'Precargar '+nuevos+(nuevos===1?' nuevo':' nuevos'):'Precargar shaders';}
     $('shadersList').hidden=$('shaders').hidden||typeof kit?.importarListaShaders!=='function';  // (137)
     $('shadersExport').hidden=$('shaders').hidden||typeof kit?.exportarShaders!=='function'||kit?.shadersExportables?.()!==true;  // (148: projectzax-shaders.zip)
     if(!$('shaders').hidden&&kit?.shadersListos?.()!==true)kit?.ofrecerPrecarga?.();  // (137: once, after installing)

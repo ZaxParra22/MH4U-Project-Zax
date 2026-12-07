@@ -339,6 +339,11 @@
     "Espera un momento: el motor todavía se está preparando. Vuelve a tocar «Precargar shaders» en unos segundos.": "Wait a moment: the engine is still getting ready. Tap «Preload shaders» again in a few seconds.",
     "Precargar shaders funciona otra vez": "Preload shaders works again",
     "Al terminar, el lanzador dice cuántos shaders quedaron listos y el botón pasa a «Shaders precargados ✓». Antes leía otra carpeta y siempre decía que no terminó.": "When it ends, the launcher says how many shaders are ready and the button becomes «Shaders preloaded ✓». It used to read another folder and always said it had not finished.",
+    "Niveles de calidad que sí se aplican": "Quality levels that really apply",
+    "Cada nivel pone solo la imagen: su escala 3D, el suavizado de bordes, el escalado suave y su nitidez. Tus efectos (sombras incluidas), tu límite de FPS y la resolución dinámica se quedan como los tienes, y el nivel ya no sale como «Custom» por ellos.": "Each level sets only the picture: its 3D scale, edge smoothing, smooth scaling and its sharpness. Your effects (shadows included), your FPS limit and dynamic resolution stay as you have them, and the level no longer shows as «Custom» because of them.",
+    "Precargar otra vez y solo lo nuevo": "Preload again, only what is new",
+    "Cuando ya están precargados, el botón dice «Precargar otra vez ✓». Si al jugar aparecieron shaders nuevos, dice cuántos faltan («Precargar 12 nuevos») y al tocarlo se generan solo esos; los de antes salen de la caché en segundos.": "Once they are preloaded, the button says «Preload again ✓». If new shaders came up while playing, it says how many are missing («Preload 12 new») and tapping it generates only those; the earlier ones come from the cache in seconds.",
+    'Precargar otra vez ✓': 'Preload again ✓',
     "Árbol de armas: cruceta, Confirmar y Volver": "Weapon tree: pad, Confirm and Back",
     "En la Herrería, con el árbol de armas en pantalla, salen a la derecha la cruceta, Confirmar, Volver y los dos botones de página para cambiar la hoja del arma. Todo con una mano.": "At the Smithy, with the weapon tree on screen, the pad, Confirm, Back and the two page buttons that change the weapon's sheet show on the right. All with one hand.",
     "Los niveles no tocan tus FPS": "Levels leave your FPS alone",
@@ -409,7 +414,8 @@
                   [/^La recompilación se detuvo en «([^»]*)»\. Lo que ya hizo se guarda\.$/, 'The recompilation stopped at «$1». What it already did is kept.'],
                   [/^Biblioteca y \.id guardados en «([^»]*)»\.( Los anteriores quedaron en «anteriores»\.)?$/, (m, c, a) => 'Library and .id saved in «' + c + '».' + (a ? ' The previous ones are in «anteriores».' : '')],
                   // (0.0.1 · 225) the two files «Recompilar» makes, in the list of the game's files: their note had no English
-                  [/ \(lo genera «Recompilar»\)$/, ' (made by «Recompile»)']];
+                  [/ \(lo genera «Recompilar»\)$/, ' (made by «Recompile»)'],
+                  [/^Precargar (\d+) nuevos?$/, (m, n) => 'Preload ' + n + ' new']];
   const ATTRS = ['aria-label', 'placeholder', 'title'];
   const KEY = 'zax-idioma';
   let lang = 'es';

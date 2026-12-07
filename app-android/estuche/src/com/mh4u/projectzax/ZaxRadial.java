@@ -124,7 +124,7 @@ public final class ZaxRadial extends FrameLayout {
         int min=levelMin(),max=ZaxRender.read("max");
         if(min<2 || max<min)return;      // the engine is still starting
         int level=hardwareQuality(c);
-        boolean put=ZaxGraphicsPreset.set(GRAPHICS,ZaxGraphicsPreset.target(level,min,max));
+        boolean put=ZaxGraphicsPreset.set(GRAPHICS,ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(level,min,max),ZaxGraphicsPreset.read(GRAPHICS)));  // (229: never the effects)
         if(put || ++firstLevelTries>=5){  // (a setting that will not take: left as it is, not asked for ever)
             firstLevelChecked=true;
             prefs.edit().putBoolean("first_level",false).apply();
@@ -153,14 +153,14 @@ public final class ZaxRadial extends FrameLayout {
     private static final String AUTO_MARK="auto_snapshot";
     static void rememberAuto(android.content.Context c){
         ZaxGraphicsPreset.Snapshot s=ZaxGraphicsPreset.read(GRAPHICS);
-        if(s.available())c.getSharedPreferences(QUALITY,0).edit().putString(AUTO_MARK,java.util.Arrays.toString(s.values)).apply();
+        if(s.available())c.getSharedPreferences(QUALITY,0).edit().putString(AUTO_MARK,ZaxGraphicsPreset.levelPart(s)).apply();
     }
     static boolean autoOverridden(android.content.Context c,ZaxGraphicsPreset.Snapshot now){
         if(!now.available())return false;
         android.content.SharedPreferences prefs=c.getSharedPreferences(QUALITY,0);
         String left=prefs.getString(AUTO_MARK,null);
         boolean changed;
-        if(left!=null)changed=!left.equals(java.util.Arrays.toString(now.values));
+        if(left!=null)changed=!left.equals(ZaxGraphicsPreset.levelPart(now));
         else{  // (an automatic level set before 226 left no mark: changed when the settings are not that level)
             int min=levelMin(),max=ZaxRender.read("max");
             changed=min>=2 && max>=min && !ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(recommendedQuality(c),min,max),now).same(now);
