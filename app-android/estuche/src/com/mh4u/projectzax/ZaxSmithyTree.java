@@ -117,10 +117,16 @@ final class ZaxSmithyTree {
         if (host == null) { android.util.Log.w(TAG, "sin sitio para el árbol"); return; }
         screen = new ZaxTreeScreen(game, type, serial);
         shown = serial;
-        host.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+        // (0.0.2) under the port's controls, so their pad, Confirmar, Volver and page keys show over the tree
+        int below = -1;
+        for (int i = 0; i < host.getChildCount(); i++) if (host.getChildAt(i) instanceof ZaxMotorControls) { below = i; break; }
+        host.addView(screen, below, new FrameLayout.LayoutParams(-1, -1));
         android.util.Log.i(TAG, "árbol puesto: clase " + type + ", número " + serial + ", en " + host.getClass().getSimpleName()
             + " con " + host.getChildCount() + " vistas, " + host.getWidth() + "x" + host.getHeight());
     }
+
+    /** (0.0.2) The tree is on the screen: the controls show its keys. */
+    static boolean up() { return screen != null && screen.getParent() != null; }
 
     private static void remove() {
         if (screen == null) return;

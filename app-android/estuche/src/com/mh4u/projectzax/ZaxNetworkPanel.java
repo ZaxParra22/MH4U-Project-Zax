@@ -93,17 +93,29 @@ final class ZaxNetworkPanel {
     private final Set<String> open = new HashSet<>();  // (the servers whose rooms show)
     // (137, the online as approved: docs/propuestas/2026-12-01-online-*.png) four sections on the left, their list in the
     // middle and, for Salas and Amigos, a column at the right
-    private static final String[] SECTIONS = {"Servidores", "Salas", "Amigos", "Bandeja"};
-    private static final String[] SECTION_ICONS = {"hub", "sala", "personas", "campana"};
-    private final TextView[] navItems = new TextView[4];
-    private final LinearLayout[] sections = new LinearLayout[4];
+    // (0.0.2, Zax: «muy complejo y amontonado… lo quiero dinámico y separado en grupos»; docs/propuestas/
+    // 171-en-linea-simple-propuesta.png and 171-invitacion-propuesta.png) the groups across the top, «Pegar invitación»
+    // first: Salas (the port's first, with their orange border), Crear sala, Unirse (a code or an address), Amigos,
+    // Bandeja, and the servers and the technical part last
+    private static final String[] SECTIONS = {"Salas", "Crear sala", "Unirse", "Amigos", "Bandeja", "Servidores"};
+    private static final String[] SECTION_ICONS = {"sala", "mas", "rayo", "personas", "campana", "hub"};
+    private static final int SALAS = 0, CREAR = 1, UNIRSE = 2, AMIGOS = 3, BANDEJA = 4, SERVIDORES = 5;
+    static final int ORANGE = 0xffff8a00;
+    private final TextView[] navItems = new TextView[6];
+    private final LinearLayout[] sections = new LinearLayout[6];
+    private LinearLayout clipBanner;            // (0.0.2) an invitation on the clipboard, at the top
+    private ZaxInvitacion.Datos clipInvite;
+    private ZaxInvitacion.Datos pendingInvite;  // (0.0.2) a pasted invitation waiting for the lists to have its room
+    private long pendingUntil;
+    private int roomsFilter;                    // (0.0.2) Salas: 0 all, 1 the port's, 2 public, 3 other 3DS, 4 friends, 5 local
+    private EditText joinField, joinPass;
     private LinearLayout side;
     private View sideScroll;
     private int section;
     private int roomsTab;           // Salas: 0 active, 1 friends', 2 mine
     private String chosenRoom = ""; // Salas: the room shown at the right (its address)
     private JSONObject last;        // the last state read
-    private String roomsKey = "", friendsKey = "", inboxKey = "";
+    private String roomsKey = "", friendsKey = "", inboxKey = "", createKey = "";
 
     private ZaxNetworkPanel(ZaxJuego a) {
         activity = a;
@@ -116,7 +128,7 @@ final class ZaxNetworkPanel {
         // (137, Zax: «que no tengan todo lleno de negro»: no page of black; each row its own band, the texts with a shadow)
         body.setBackground(new ZaxPageFade());  // (138: painted whole, as before, see-through, soft at top and bottom)
 
-        LinearLayout head = row(body);
+        final LinearLayout head = row(body);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = text("// En línea", 19, INK);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -137,14 +149,28 @@ final class ZaxNetworkPanel {
         turnOn.setVisibility(View.GONE);
         body.addView(turnOn, margins(-2, -2, 0, dp(6), 0, dp(6)));
 
-        // (137) the columns: the sections, the list, the detail
+        // (0.0.2) an invitation already copied: its room and «Entrar», above everything
+        clipBanner = new LinearLayout(a);
+        clipBanner.setOrientation(LinearLayout.HORIZONTAL);
+        clipBanner.setGravity(Gravity.CENTER_VERTICAL);
+        clipBanner.setVisibility(View.GONE);
+        body.addView(clipBanner, margins(-1, -2, 0, dp(2), 0, dp(4)));
+        // (0.0.2) the groups across the top, «Pegar invitación» first; the list and the detail under them
+        android.widget.HorizontalScrollView navScroll = new android.widget.HorizontalScrollView(a);
+        navScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout nav = new LinearLayout(a);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setPadding(0, dp(2), 0, dp(6));
+        navScroll.addView(nav);
+        body.addView(navScroll, new LinearLayout.LayoutParams(-1, -2));
+        TextView paste = whiteButton("Pegar invitación");
+        paste.setCompoundDrawablesRelativeWithIntrinsicBounds(ZaxRedIconos.icono("sala", 0xff000000, dp(18), false), null, null, null);
+        paste.setCompoundDrawablePadding(dp(6));
+        paste.setOnClickListener(v -> pasteInvitation());
+        nav.addView(paste, margins(-2, -2, 0, 0, dp(8), 0));
         LinearLayout columns = new LinearLayout(a);
         columns.setOrientation(LinearLayout.HORIZONTAL);
         body.addView(columns, new LinearLayout.LayoutParams(-1, 0, 1));
-        LinearLayout nav = new LinearLayout(a);
-        nav.setOrientation(LinearLayout.VERTICAL);
-        nav.setPadding(0, dp(4), dp(8), 0);
-        columns.addView(nav, new LinearLayout.LayoutParams(dp(150), -1));
         ScrollView scroll = new ScrollView(a);
         columns.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         content = new LinearLayout(a);
@@ -159,21 +185,19 @@ final class ZaxNetworkPanel {
         columns.addView(sideView, new LinearLayout.LayoutParams(dp(250), -1));
         onlineOnly = new LinearLayout(a);
         onlineOnly.setOrientation(LinearLayout.VERTICAL);
-        content.addView(onlineOnly);
-        sections[0] = onlineOnly;
-        for (int i = 1; i < 4; i++) {
-            sections[i] = new LinearLayout(a);
+        for (int i = 0; i < 6; i++) {
+            sections[i] = i == SERVIDORES ? onlineOnly : new LinearLayout(a);
             sections[i].setOrientation(LinearLayout.VERTICAL);
             sections[i].setVisibility(View.GONE);
             content.addView(sections[i]);
         }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 6; i++) {
             final int index = i;
-            TextView item = text(SECTIONS[i], 15, SECONDARY);
-            item.setPadding(dp(10), dp(9), dp(10), dp(9));
-            item.setCompoundDrawablePadding(dp(8));
+            TextView item = text(SECTIONS[i], 14, SECONDARY);
+            item.setPadding(dp(12), dp(8), dp(12), dp(8));
+            item.setCompoundDrawablePadding(dp(6));
             item.setOnClickListener(v -> choose(index));
-            nav.addView(item, margins(-1, -2, 0, 0, 0, dp(4)));
+            nav.addView(item, margins(-2, -2, 0, 0, dp(6), 0));
             navItems[i] = item;
         }
 
@@ -211,9 +235,12 @@ final class ZaxNetworkPanel {
         onlineOnly.addView(leave);
 
         // the player's name and the switches
-        LinearLayout nameRow = row(onlineOnly);
+        // (0.0.2) the nickname at the top, beside the network's switch: every group needs it
+        LinearLayout nameRow = new LinearLayout(a);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        nameRow.addView(text("Tu nombre", 13, SECONDARY));
+        head.addView(nameRow, head.getChildCount() - 1, margins(dp(260), -2, 0, 0, dp(10), 0));
+        nameRow.addView(text("Apodo", 13, SECONDARY));
         nick = new EditText(a);
         nick.setSingleLine();
         nick.setTextSize(14);
@@ -294,7 +321,8 @@ final class ZaxNetworkPanel {
         dialog.show();
         View screen = activity.getWindow().getDecorView();
         win.setLayout(Math.min(screen.getWidth(), Math.max(dp(560), Math.round(screen.getWidth() * .94f))), screen.getHeight() - dp(12));  // (137: three columns)
-        choose(activity.getSharedPreferences("zax-red", 0).getInt("section", 0));
+        choose(activity.getSharedPreferences("zax-red", 0).getInt("grupo", SALAS));
+        body.postDelayed(this::readClipboard, 300);  // (0.0.2: once the window has the focus, which the clipboard asks)
         body.requestFocus();
         observe(true);
         body.post(poll);
@@ -345,7 +373,7 @@ final class ZaxNetworkPanel {
             hostSlots.setText(String.valueOf(d.getInt("slots")));
             initialized = true;
         }
-        onlineOnly.setVisibility(on ? View.VISIBLE : View.GONE);
+        onlineOnly.setVisibility(on && section == SERVIDORES ? View.VISIBLE : View.GONE);
         offNote.setVisibility(on ? View.GONE : View.VISIBLE);
         if (turnOn != null) turnOn.setVisibility(on ? View.GONE : View.VISIBLE);
         // where the phone is
@@ -420,6 +448,8 @@ final class ZaxNetworkPanel {
         // (137) the other sections and the left column's count
         last = d;
         ZaxAmigos.watch(activity, d);
+        retryInvitation();
+        if (clipInvite != null) showClipBanner();
         renderSection(false);
         paintNav();
     }
@@ -612,21 +642,22 @@ final class ZaxNetworkPanel {
     // ---- (137) the sections --------------------------------------------------------------------------------------------
 
     private void choose(int index) {
-        section = Math.max(0, Math.min(3, index));
-        activity.getSharedPreferences("zax-red", 0).edit().putInt("section", section).apply();
-        for (int i = 0; i < 4; i++) sections[i].setVisibility(i == section ? View.VISIBLE : View.GONE);
-        if (section == 3) ZaxAmigos.markRead(activity);
-        sideScroll.setVisibility(section == 1 || section == 2 ? View.VISIBLE : View.GONE);
+        section = Math.max(0, Math.min(5, index));
+        activity.getSharedPreferences("zax-red", 0).edit().putInt("grupo", section).apply();
+        for (int i = 0; i < 6; i++) sections[i].setVisibility(i == section ? View.VISIBLE : View.GONE);
+        if (section == SERVIDORES && !online.isChecked()) onlineOnly.setVisibility(View.GONE);
+        if (section == BANDEJA) ZaxAmigos.markRead(activity);
+        sideScroll.setVisibility(section == SALAS || section == AMIGOS ? View.VISIBLE : View.GONE);
         renderSection(true);
         paintNav();
     }
 
     private void paintNav() {
         int unread = ZaxAmigos.unread(activity);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 6; i++) {
             boolean on = i == section;
             TextView t = navItems[i];
-            t.setText(i == 3 && unread > 0 ? ZaxLang.t(SECTIONS[i]) + "   " + unread : ZaxLang.t(SECTIONS[i]));
+            t.setText(i == BANDEJA && unread > 0 ? ZaxLang.t(SECTIONS[i]) + "   " + unread : ZaxLang.t(SECTIONS[i]));
             t.setTextColor(on ? 0xff000000 : SECONDARY);
             t.setTypeface(Typeface.DEFAULT, on ? Typeface.BOLD : Typeface.NORMAL);
             t.setCompoundDrawablesRelativeWithIntrinsicBounds(ZaxRedIconos.icono(SECTION_ICONS[i], on ? 0xff000000 : SECONDARY, dp(18), false), null, null, null);
@@ -644,17 +675,24 @@ final class ZaxNetworkPanel {
     private void renderSection(boolean force) {
         if (last == null) return;
         try {
-            if (section == 1) {
-                String key = String.valueOf(last.optJSONArray("servers")) + last.optJSONArray("hubservers") + roomsTab + chosenRoom
-                    + last.optBoolean("hosting") + last.optString("room") + ZaxAmigos.friends(activity);
+            if (section == SALAS) {
+                String key = String.valueOf(last.optJSONArray("servers")) + last.optJSONArray("hubservers") + last.optJSONArray("rooms")
+                    + roomsFilter + chosenRoom + last.optBoolean("hosting") + last.optString("room") + last.optJSONArray("members")
+                    + last.optInt("state") + ZaxAmigos.friends(activity);
                 if (force || !key.equals(roomsKey)) { roomsKey = key; renderRooms(); }
-            } else if (section == 2) {
+            } else if (section == CREAR) {
+                String key = "c" + last.optBoolean("hosting") + last.optString("room") + last.optJSONArray("members") + last.optInt("state")
+                    + last.optInt("roomslots") + last.optJSONArray("hubservers") + last.optString("invite");
+                if (force || !key.equals(createKey)) { createKey = key; renderCreate(); }
+            } else if (section == UNIRSE) {
+                if (force) renderJoin();
+            } else if (section == AMIGOS) {
                 String key = String.valueOf(last.optJSONArray("servers")) + last.optJSONArray("members") + ZaxAmigos.friends(activity)
                     + ZaxAmigos.inbox(activity) + nick.getText();
                 if (force || !key.equals(friendsKey)) { friendsKey = key; renderFriends(); }
-            } else if (section == 3) {
+            } else if (section == BANDEJA) {
                 String key = String.valueOf(ZaxAmigos.inbox(activity));
-                if (force || !key.equals(inboxKey)) { inboxKey = key; renderInbox(sections[3], 60); }
+                if (force || !key.equals(inboxKey)) { inboxKey = key; renderInbox(sections[BANDEJA], 60); }
             }
         } catch (JSONException e) {
             status.setText("No se pudo leer el estado de la red.");
@@ -718,112 +756,512 @@ final class ZaxNetworkPanel {
         if (!sub.isEmpty()) parent.addView(text(sub, 12, FAINT));
     }
 
-    // Salas: every listed room in one list (active, with friends, mine), the chosen one's people at the right
-    private void renderRooms() throws JSONException {
-        LinearLayout l = sections[1];
-        l.removeAllViews();
-        heading(l, "Salas", "Las salas de todos los servidores, con su gente y su ping.");
-        LinearLayout bar = row(l);
-        bar.setPadding(0, dp(8), 0, dp(6));
-        TextView create = whiteButton("+ Crear sala");
-        create.setOnClickListener(v -> createRoom());
-        bar.addView(create);
-        String[] tabs = {"Activas", "De amigos", "Mis salas"};
-        for (int i = 0; i < 3; i++) {
-            final int index = i;
-            TextView t = i == roomsTab ? whiteButton(tabs[i]) : pill(tabs[i]);
-            t.setOnClickListener(v -> { roomsTab = index; roomsKey = ""; renderSection(true); });
-            bar.addView(t, margins(-2, -2, dp(8), 0, 0, 0));
-        }
+    // ---- (0.0.2) Salas: every room in one list, the port's first with their orange border ----------------------------
+
+    /** One room of any list, ready to show and to join. */
+    private static final class Room {
+        String name = "", host = "", game = "", addr = "", server = "";
+        int people, slots, ping = -1, hubIndex = -1, friends;
+        boolean port, local, publicMh, lock, ok = true;
+        JSONArray players;
+    }
+
+    private java.util.List<Room> allRooms() throws JSONException {
+        java.util.List<Room> list = new java.util.ArrayList<>();
         java.util.List<String> friends = ZaxAmigos.friends(activity);
-        JSONObject chosen = null;
-        int shown = 0;
-        if (roomsTab == 2) {
-            if (last.optBoolean("hosting")) {
-                LinearLayout c = box(l, true);
-                c.addView(icon("sala", INK, 26, false));
-                JSONArray inside = last.optJSONArray("members");
-                names(c, last.optString("room"), "Tu sala está abierta · " + (inside == null ? 0 : inside.length()) + " dentro");
-                shown++;
+        JSONArray hubServers = last.optJSONArray("hubservers");
+        for (int s = 0; hubServers != null && s < hubServers.length(); s++) {
+            JSONObject server = hubServers.getJSONObject(s);
+            if (!server.optBoolean("up")) continue;
+            JSONArray hubs = server.getJSONArray("hubs");
+            for (int k = 0; k < hubs.length(); k++) {
+                JSONObject h = hubs.getJSONObject(k);
+                Room r = new Room();
+                r.port = true; r.name = h.optString("name"); r.host = h.optString("host");
+                r.people = h.optInt("people"); r.slots = h.optInt("slots"); r.lock = h.optBoolean("lock");
+                r.ping = server.optInt("ping", -1); r.server = server.getString("id"); r.hubIndex = k;
+                for (String f : friends) if (f.equalsIgnoreCase(r.host)) r.friends++;
+                list.add(r);
             }
-            if (shown == 0) l.addView(text("No tienes una sala abierta. «Crear sala» abre una en este teléfono.", 13, SECONDARY));
-        } else {
-            JSONArray servers = last.optJSONArray("servers");
-            for (int s = 0; servers != null && s < servers.length(); s++) {
-                JSONObject server = servers.getJSONObject(s);
-                JSONArray rooms = server.getJSONArray("rooms");
-                int ping = server.optInt("ping", -1);
-                for (int r = 0; r < rooms.length(); r++) {
-                    final JSONObject room = rooms.getJSONObject(r);
-                    JSONArray players = room.optJSONArray("players");
-                    int withFriends = 0;
-                    for (int k = 0; players != null && k < players.length(); k++)
-                        for (String f : friends) if (f.equalsIgnoreCase(players.optString(k))) withFriends++;
-                    if (roomsTab == 1 && withFriends == 0) continue;
-                    if (roomsTab == 0 && room.optInt("people") == 0 && withFriends == 0) continue;
-                    final String addr = room.getString("addr");
-                    boolean isChosen = addr.equals(chosenRoom);
-                    if (isChosen) chosen = room;
-                    LinearLayout c = box(l, isChosen);
-                    c.addView(icon(room.optBoolean("lock") ? "candado" : "sala", INK, 24, false));
-                    int people = room.optInt("people"), slots = room.optInt("slots");
-                    String sub = people + (slots > 0 ? "/" + slots : "") + " cazadores" + (withFriends > 0 ? " · " + withFriends + (withFriends == 1 ? " amigo" : " amigos") + " dentro" : "")
-                        + (room.optInt("ours") > 0 ? " · " + room.optInt("ours") + " con tu juego" : "");
-                    names(c, room.getString("name"), sub);
-                    c.addView(pingText(ping), margins(-2, -2, 0, 0, dp(8), 0));
-                    boolean full = slots > 0 && people >= slots;
-                    TextView state = text(full ? "Llena" : !room.optBoolean("ok") ? "Otro juego" : withFriends > 0 ? "Amigos" : "Abierta", 12,
-                        full || !room.optBoolean("ok") ? ZaxRedIconos.ROJO : ZaxRedIconos.VERDE);
-                    c.addView(state);
-                    c.setOnClickListener(v -> { chosenRoom = addr; roomsKey = ""; renderSection(true); });
-                    shown++;
-                }
-            }
-            if (shown == 0)
-                l.addView(text(roomsTab == 1 ? "Ninguno de tus amigos está en una sala de las listas ahora." : "No hay salas con gente ahora. Puedes crear la tuya.", 13, SECONDARY));
         }
-        // the right column
+        JSONArray lan = last.optJSONArray("rooms");
+        for (int i = 0; lan != null && i < lan.length(); i++) {
+            JSONObject h = lan.getJSONObject(i);
+            Room r = new Room();
+            r.port = true; r.local = true; r.name = h.optString("name"); r.addr = h.optString("addr");
+            r.people = h.optInt("count"); r.slots = h.optInt("slots"); r.lock = h.optBoolean("lock");
+            list.add(r);
+        }
+        JSONArray servers = last.optJSONArray("servers");
+        for (int s = 0; servers != null && s < servers.length(); s++) {
+            JSONObject server = servers.getJSONObject(s);
+            JSONArray rooms = server.getJSONArray("rooms");
+            boolean mh = server.optBoolean("mh", true);
+            for (int k = 0; k < rooms.length(); k++) {
+                JSONObject room = rooms.getJSONObject(k);
+                Room r = new Room();
+                r.publicMh = mh; r.name = room.optString("name"); r.addr = room.optString("addr");
+                r.people = room.optInt("people"); r.slots = room.optInt("slots"); r.lock = room.optBoolean("lock");
+                r.ok = room.optBoolean("ok", true); r.game = room.optString("game"); r.ping = server.optInt("ping", -1);
+                r.players = room.optJSONArray("players");
+                for (int p = 0; r.players != null && p < r.players.length(); p++)
+                    for (String f : friends) if (f.equalsIgnoreCase(r.players.optString(p))) r.friends++;
+                list.add(r);
+            }
+        }
+        return list;
+    }
+
+    private boolean passes(Room r, int filter) {
+        switch (filter) {
+            case 1: return r.port;
+            case 2: return !r.port && r.publicMh && (r.people > 0 || r.friends > 0);
+            case 3: return !r.port && !r.publicMh && r.people > 0;
+            case 4: return r.friends > 0;
+            case 5: return r.local;
+            default: return r.port || ((r.people > 0 || r.friends > 0) && r.publicMh);
+        }
+    }
+
+    private void renderRooms() throws JSONException {
+        LinearLayout l = sections[SALAS];
+        l.removeAllViews();
+        currentRoomCard(l);
+        java.util.List<Room> rooms = allRooms();
+        String[] names = {"Todas", "Del port", "Públicas", "Otras de 3DS", "Amigos", "Local"};
+        String[] namesEn = {"All", "Port", "Public", "Other 3DS", "Friends", "Local"};
+        android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(activity);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(activity);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setGravity(Gravity.CENTER_VERTICAL);
+        chips.setPadding(0, dp(4), 0, dp(6));
+        chipScroll.addView(chips);
+        l.addView(chipScroll);
+        for (int i = 0; i < names.length; i++) {
+            int count = 0;
+            for (Room r : rooms) if (passes(r, i)) count++;
+            final int index = i;
+            String label = (ZaxLang.english() ? namesEn[i] : names[i]) + " · " + count;
+            TextView c = i == roomsFilter ? whiteButton(label) : pill(label);
+            c.setOnClickListener(v -> { roomsFilter = index; roomsKey = ""; renderSection(true); });
+            chips.addView(c, margins(-2, -2, 0, 0, dp(6), 0));
+        }
+        TextView again = pill("Actualizar");
+        again.setOnClickListener(v -> { send(11, 0, ""); send(3, 0, ""); });
+        chips.addView(again, margins(-2, -2, dp(6), 0, 0, 0));
+        // the port's first (then by ping), then the public lists' rooms with people
+        java.util.List<Room> shown = new java.util.ArrayList<>();
+        for (Room r : rooms) if (passes(r, roomsFilter)) shown.add(r);
+        java.util.Collections.sort(shown, (x, y) -> x.port != y.port ? (x.port ? -1 : 1)
+            : x.friends != y.friends ? y.friends - x.friends
+            : (x.ping < 0 ? 99999 : x.ping) - (y.ping < 0 ? 99999 : y.ping));
+        Room chosen = null;
+        for (Room r : shown) {
+            String id = r.port ? "hub:" + r.server + "#" + r.host + "#" + r.addr : r.addr;
+            if (id.equals(chosenRoom)) chosen = r;
+            roomCard(l, r, id.equals(chosenRoom), () -> { chosenRoom = id; roomsKey = ""; renderSection(true); });
+        }
+        if (shown.isEmpty()) {
+            l.addView(text(!online.isChecked() ? "La red está apagada: enciéndela arriba para ver las salas."
+                : !last.optBoolean("fresh") ? "Buscando salas…"
+                : roomsFilter == 1 ? "Ningún jugador del port tiene una sala abierta ahora. Crea la tuya en «Crear sala»."
+                : roomsFilter == 4 ? "Ninguno de tus amigos está en una sala de las listas ahora."
+                : roomsFilter == 5 ? "Ninguna sala en tu Wi-Fi. Toca «Actualizar» para buscar otra vez."
+                : "No hay salas con gente ahora. Puedes crear la tuya en «Crear sala».", 13, SECONDARY));
+        }
+        // the right column: who is in the chosen room
         side.removeAllViews();
-        if (chosen == null) {
-            side.addView(text("Toca una sala para ver quién está y entrar.", 13, FAINT));
-            return;
-        }
-        final JSONObject room = chosen;
-        heading(side, room.getString("name"), room.optInt("people") + (room.optInt("slots") > 0 ? " de " + room.optInt("slots") : "") + " cazadores");
-        JSONArray players = room.optJSONArray("players");
-        for (int k = 0; players != null && k < players.length(); k++) {
-            final String who = players.getString(k);
+        if (chosen == null) { side.addView(text("Toca una sala para ver quién está.", 13, FAINT)); return; }
+        heading(side, chosen.name, chosen.people + (chosen.slots > 0 ? (ZaxLang.english() ? " of " : " de ") + chosen.slots : "") + (ZaxLang.english() ? " hunters" : " cazadores"));
+        if (chosen.port && !chosen.host.isEmpty()) side.addView(text((ZaxLang.english() ? "Host: " : "Anfitrión: ") + chosen.host, 13, INK));
+        for (int k = 0; chosen.players != null && k < chosen.players.length(); k++) {
+            final String who = chosen.players.getString(k);
             LinearLayout r = row(side);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(0, dp(6), 0, dp(6));
             boolean friend = ZaxAmigos.isFriend(activity, who);
-            TextView n = text(who + (friend ? "  · amigo" : ""), 14, friend ? ZaxRedIconos.VERDE : INK);
-            r.addView(n, new LinearLayout.LayoutParams(0, -2, 1));
+            r.addView(text(who + (friend ? "  · amigo" : ""), 14, friend ? ZaxRedIconos.VERDE : INK), new LinearLayout.LayoutParams(0, -2, 1));
             if (!friend && !who.equalsIgnoreCase(nick.getText().toString().trim())) {
                 TextView add = pill("Añadir");
                 add.setOnClickListener(v -> requestFriend(who));
                 r.addView(add);
             }
         }
-        boolean full = room.optInt("slots") > 0 && room.optInt("people") >= room.optInt("slots");
-        if (!room.optBoolean("ok")) {  // (171) it can be entered; this says what to expect there
-            String game = room.optString("game");
+        if (!chosen.ok) {
+            String game = chosen.game;
             side.addView(text("Sala de otro juego" + (game.isEmpty() ? "" : ": " + game) + ". Ahí solo te encuentras con quien también juegue el tuyo.", 12, FAINT));
         }
-        if (!full) {
-            TextView enter = whiteButton("Entrar");
-            final String addr = room.getString("addr");
-            enter.setOnClickListener(v -> { if (room.optBoolean("lock")) askPassword(addr); else send(9, 0, addr); });
-            side.addView(enter, margins(-2, -2, 0, dp(10), 0, 0));
+    }
+
+    /** A room's card: the port's with an orange border and its label, the public ones with theirs. */
+    private void roomCard(LinearLayout parent, Room r, boolean chosen, Runnable choose) {
+        LinearLayout c = new LinearLayout(activity);
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xd9000000, 0x99000000});
+        g.setCornerRadius(dp(12));
+        g.setStroke(dp(chosen ? 3 : 2), r.port ? ORANGE : chosen ? INK : 0xff555555);
+        c.setBackground(g);
+        c.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout t = new LinearLayout(activity);
+        t.setOrientation(LinearLayout.VERTICAL);
+        TextView tag = text(r.port ? (r.local ? "SALA DE UN USUARIO DEL PORT · TU WI-FI" : "SALA DE UN USUARIO DEL PORT")
+            : r.publicMh ? "SALA PÚBLICA" : "SALA PÚBLICA · OTRO JUEGO", 10, r.port ? 0xff000000 : INK);
+        tag.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        tag.setShadowLayer(0, 0, 0, 0);
+        tag.setPadding(dp(6), dp(1), dp(6), dp(1));
+        GradientDrawable tg = new GradientDrawable();
+        tg.setCornerRadius(dp(4));
+        tg.setColor(r.port ? ORANGE : 0xff666666);
+        tag.setBackground(tg);
+        LinearLayout tagRow = row(t);
+        tagRow.addView(tag);
+        TextView n = text(r.name.isEmpty() ? "Sala" : r.name, 15, INK);
+        n.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        n.setSingleLine();
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        t.addView(n);
+        String sub = (r.port && !r.host.isEmpty() ? (ZaxLang.english() ? "Host " : "Anfitrión ") + r.host + " · " : "")
+            + r.people + (r.slots > 0 ? "/" + r.slots : "") + (ZaxLang.english() ? " hunters" : " cazadores")
+            + (r.friends > 0 ? " · " + r.friends + (ZaxLang.english() ? (r.friends == 1 ? " friend" : " friends") : (r.friends == 1 ? " amigo" : " amigos")) : "")
+            + (r.lock ? (ZaxLang.english() ? " · password" : " · con contraseña") : "")
+            + (r.ping >= 0 ? " · " + r.ping + " ms" : "")
+            + (!r.ok && !r.game.isEmpty() ? " · " + r.game : "");
+        TextView sd = text(sub, 12, FAINT);
+        sd.setSingleLine();
+        sd.setEllipsize(TextUtils.TruncateAt.END);
+        t.addView(sd);
+        c.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        boolean full = r.slots > 0 && r.people >= r.slots;
+        boolean blocked = r.port && !r.local && r.lock;   // (the port's servers take no password from here yet)
+        TextView action;
+        if (full || blocked) {
+            action = pill(full ? "Llena" : "Con contraseña");
+            action.setTextColor(FAINT);
+        } else {
+            action = r.port ? orangeButton("Entrar") : whiteButton("Entrar");
+            action.setOnClickListener(v -> enter(r));
         }
+        c.addView(action, margins(dp(96), -2, dp(8), 0, 0, 0));
+        c.setOnClickListener(v -> choose.run());
+        parent.addView(c, margins(-1, -2, 0, dp(4), 0, dp(4)));
+    }
+
+    private void enter(Room r) {
+        if (r.port && !r.local) send(10, r.hubIndex, r.server);
+        else if (r.local) { if (r.lock) askPassword(r.addr); else join(r.addr, ""); }
+        else if (r.lock) askPassword(r.addr);
+        else send(9, 0, r.addr);
+    }
+
+    // ---- (0.0.2) the room you are in, or your open room: its invitation ------------------------------------------------
+
+    private boolean inRoom() { int st = last == null ? 0 : last.optInt("state"); return st == 2 || st == 3; }
+
+    /** The invitation to the room this phone is in or has open, or null. */
+    private ZaxInvitacion.Datos myInvitation() throws JSONException {
+        if (last == null || (!inRoom() && !last.optBoolean("hosting"))) return null;
+        ZaxInvitacion.Datos d = new ZaxInvitacion.Datos();
+        d.sala = last.optString("room");
+        String me = nick.getText().toString().trim();
+        boolean hosting = last.optBoolean("hosting");
+        JSONArray hubServers = last.optJSONArray("hubservers");
+        for (int s = 0; hubServers != null && s < hubServers.length() && d.servidor.isEmpty(); s++) {
+            JSONObject server = hubServers.getJSONObject(s);
+            JSONArray hubs = server.getJSONArray("hubs");
+            for (int k = 0; k < hubs.length(); k++) {
+                JSONObject h = hubs.getJSONObject(k);
+                boolean mine = hosting ? h.optString("host").equalsIgnoreCase(me) : h.optString("name").equals(d.sala);
+                if (mine) { d.servidor = server.getString("id"); d.anfitrion = h.optString("host"); break; }
+            }
+        }
+        if (d.servidor.isEmpty() && !hosting) {
+            JSONArray servers = last.optJSONArray("servers");
+            for (int s = 0; servers != null && s < servers.length() && d.publica.isEmpty(); s++) {
+                JSONArray rooms = servers.getJSONObject(s).getJSONArray("rooms");
+                for (int k = 0; k < rooms.length(); k++)
+                    if (rooms.getJSONObject(k).optString("name").equals(d.sala)) { d.publica = rooms.getJSONObject(k).optString("addr"); break; }
+            }
+        }
+        if (d.servidor.isEmpty() && d.publica.isEmpty()) d.directa = last.optString("invite");
+        return d.vacia() ? null : d;
+    }
+
+    private int vacancies() {
+        if (last == null) return -1;
+        JSONArray members = last.optJSONArray("members");
+        int inside = members == null ? 1 : Math.max(1, members.length());
+        int slots = last.optBoolean("hosting") ? last.optInt("slots") : last.optInt("roomslots");
+        return slots > 0 ? Math.max(0, slots - inside) : -1;
+    }
+
+    private void currentRoomCard(LinearLayout parent) throws JSONException {
+        boolean hosting = last != null && last.optBoolean("hosting");
+        if (!hosting && !inRoom()) return;
+        LinearLayout c = new LinearLayout(activity);
+        c.setOrientation(LinearLayout.VERTICAL);
+        int free = vacancies();
+        boolean canInvite = free != 0;
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xcc000000);
+        g.setCornerRadius(dp(12));
+        g.setStroke(dp(2), canInvite ? ORANGE : 0xff666666);
+        c.setBackground(g);
+        c.setPadding(dp(12), dp(10), dp(12), dp(10));
+        TextView tag = text(hosting ? "TU SALA ESTÁ ABIERTA" : "ESTÁS EN ESTA SALA", 10, canInvite ? 0xff000000 : INK);
+        tag.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        tag.setShadowLayer(0, 0, 0, 0);
+        tag.setPadding(dp(6), dp(1), dp(6), dp(1));
+        GradientDrawable tg = new GradientDrawable();
+        tg.setCornerRadius(dp(4));
+        tg.setColor(canInvite ? ORANGE : 0xff666666);
+        tag.setBackground(tg);
+        row(c).addView(tag);
+        TextView n = text(last.optString("room"), 17, INK);
+        n.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        c.addView(n);
+        JSONArray members = last.optJSONArray("members");
+        int slots = hosting ? last.optInt("slots") : last.optInt("roomslots");
+        c.addView(text((members == null ? 1 : Math.max(1, members.length())) + (slots > 0 ? "/" + slots : "") + (ZaxLang.english() ? " hunters" : " cazadores"), 12, FAINT));
+        TextView left = text(free < 0 ? "" : free == 0 ? (ZaxLang.english() ? "No places left" : "Sin vacantes")
+            : ZaxLang.english() ? (free == 1 ? "1 place left" : free + " places left") : (free == 1 ? "Queda 1 vacante" : "Quedan " + free + " vacantes"), 14, INK);
+        left.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        c.addView(left, margins(-2, -2, 0, dp(4), 0, dp(6)));
+        final ZaxInvitacion.Datos invite = myInvitation();
+        if (canInvite && invite != null) {
+            TextView code = text(ZaxInvitacion.codigo(invite), 15, INK);
+            code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            code.setTextIsSelectable(true);
+            c.addView(code, margins(-2, -2, 0, 0, 0, dp(6)));
+            TextView copy = orangeButton("Copiar invitación");
+            copy.setGravity(Gravity.CENTER);
+            copy.setOnClickListener(v -> copyInvitation(invite));
+            c.addView(copy, margins(-1, -2, 0, 0, 0, dp(6)));
+            LinearLayout two = row(c);
+            TextView share = pill("Compartir…");
+            share.setOnClickListener(v -> shareInvitation(invite));
+            two.addView(share, margins(0, -2, 0, 0, dp(6), 0, 1));
+            TextView friend = pill("Invitar a un amigo");
+            friend.setOnClickListener(v -> choose(AMIGOS));
+            two.addView(friend, margins(0, -2, dp(6), 0, 0, 0, 1));
+        } else if (!canInvite) {
+            c.addView(text("Sala llena: no se puede invitar", 13, FAINT));
+        } else {
+            c.addView(text("La invitación sale en cuanto la sala aparece en los servidores.", 12, FAINT));
+        }
+        TextView close = pill(hosting ? "Cerrar la sala" : "Salir de la sala");
+        close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(v -> send(4, 0, ""));
+        c.addView(close, margins(-1, -2, 0, dp(8), 0, 0));
+        parent.addView(c, margins(-1, -2, 0, dp(2), 0, dp(8)));
+    }
+
+    private void copyInvitation(ZaxInvitacion.Datos d) {
+        ClipboardManager manager = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (manager == null) return;
+        manager.setPrimaryClip(ClipData.newPlainText("MH4U-Project Zax", ZaxInvitacion.mensaje(d, vacancies())));
+        status.setText(ZaxLang.t("Invitación copiada: pégala en WhatsApp, Discord o donde quieras."));
+    }
+
+    private void shareInvitation(ZaxInvitacion.Datos d) {
+        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(android.content.Intent.EXTRA_TEXT, ZaxInvitacion.mensaje(d, vacancies()));
+        try { activity.startActivity(android.content.Intent.createChooser(send, ZaxLang.t("Compartir invitación"))); }
+        catch (RuntimeException e) { copyInvitation(d); }
+    }
+
+    // ---- (0.0.2) Crear sala: one step, no ports ------------------------------------------------------------------------
+
+    private int createSlots = 4;
+    private void renderCreate() throws JSONException {
+        LinearLayout l = sections[CREAR];
+        l.removeAllViews();
+        if ((last != null && last.optBoolean("hosting")) || inRoom()) { currentRoomCard(l); return; }
+        heading(l, "Crear sala", "Se abre en este teléfono y sale en «Salas › Del port» para todos los jugadores del port.");
+        l.addView(text("Plazas", 13, SECONDARY), margins(-2, -2, 0, dp(10), 0, dp(4)));
+        LinearLayout slots = row(l);
+        for (int n = 2; n <= 4; n++) {
+            final int value = n;
+            TextView b = n == createSlots ? whiteButton(String.valueOf(n)) : pill(String.valueOf(n));
+            b.setMinWidth(dp(56));
+            b.setGravity(Gravity.CENTER);
+            b.setOnClickListener(v -> { createSlots = value; renderCreate0(); });
+            slots.addView(b, margins(-2, -2, 0, 0, dp(8), 0));
+        }
+        EditText pass = field(l, "Contraseña (opcional)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, 128);
+        pass.setText(hostPass.getText());
+        TextView create = orangeButton("Crear sala");
+        create.setGravity(Gravity.CENTER);
+        create.setOnClickListener(v -> {
+            hostSlots.setText(String.valueOf(createSlots));
+            hostPass.setText(pass.getText());
+            host();
+        });
+        l.addView(create, margins(-1, -2, 0, dp(12), 0, dp(6)));
+        l.addView(text("Con tu sala abierta salen aquí su código para invitar, «Copiar invitación» y «Compartir…». Quien la vea en «Salas» entra con un toque.", 12, FAINT));
+        l.addView(text("El puerto y la sala por tu dirección siguen en «Servidores › Opciones avanzadas».", 12, FAINT));
+    }
+    private void renderCreate0() { try { renderCreate(); } catch (JSONException ignored) {} }
+
+    // ---- (0.0.2) Unirse: a code or an address in one field --------------------------------------------------------------
+
+    private void renderJoin() {
+        LinearLayout l = sections[UNIRSE];
+        String kept = joinField == null ? "" : joinField.getText().toString();
+        l.removeAllViews();
+        heading(l, "Unirse", "Escribe o pega el código de invitación de un amigo, o la dirección de una sala.");
+        joinField = field(l, "Código de invitación o dirección (ZAX-… · 190.12.34.56)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 600);
+        joinField.setText(kept);
+        joinPass = field(l, "Contraseña (solo si la sala la tiene)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, 128);
+        LinearLayout two = row(l);
+        two.setPadding(0, dp(8), 0, 0);
+        TextView paste = pill("Pegar");
+        paste.setGravity(Gravity.CENTER);
+        paste.setOnClickListener(v -> { String c = clipboardText(); if (c != null) joinField.setText(c.trim()); });
+        two.addView(paste, margins(0, -2, 0, 0, dp(8), 0, 1));
+        TextView enter = orangeButton("Entrar");
+        enter.setGravity(Gravity.CENTER);
+        enter.setOnClickListener(v -> joinTyped());
+        two.addView(enter, margins(0, -2, 0, 0, 0, 0, 1));
+        l.addView(text("El mismo campo acepta el mensaje entero que te mandaron: la app saca el código sola.", 12, FAINT));
+    }
+
+    private void joinTyped() {
+        String typed = joinField == null ? "" : joinField.getText().toString();
+        ZaxInvitacion.Datos d = ZaxInvitacion.leer(typed);
+        if (d != null) { followInvitation(d); return; }
+        String addr = ZaxInvitacion.direccion(typed);
+        if (addr.isEmpty()) { joinField.setError(ZaxLang.t("No es un código de invitación ni una dirección.")); return; }
+        join(addr, joinPass == null ? "" : joinPass.getText().toString());
+    }
+
+    // ---- (0.0.2) «Pegar invitación» and the clipboard ------------------------------------------------------------------
+
+    private String clipboardText() {
+        try {
+            ClipboardManager manager = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (manager == null || !manager.hasPrimaryClip() || manager.getPrimaryClip() == null || manager.getPrimaryClip().getItemCount() == 0) return null;
+            CharSequence t = manager.getPrimaryClip().getItemAt(0).coerceToText(activity);
+            return t == null ? null : t.toString();
+        } catch (RuntimeException e) { return null; }
+    }
+
+    private void readClipboard() {
+        if (!dialog.isShowing()) return;
+        clipInvite = ZaxInvitacion.leer(clipboardText());
+        showClipBanner();
+    }
+
+    private void showClipBanner() {
+        clipBanner.removeAllViews();
+        if (clipInvite == null) { clipBanner.setVisibility(View.GONE); return; }
+        clipBanner.setVisibility(View.VISIBLE);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xcc000000);
+        g.setCornerRadius(dp(12));
+        g.setStroke(dp(2), ORANGE);
+        clipBanner.setBackground(g);
+        clipBanner.setPadding(dp(12), dp(6), dp(12), dp(6));
+        LinearLayout t = new LinearLayout(activity);
+        t.setOrientation(LinearLayout.VERTICAL);
+        TextView tag = text("INVITACIÓN EN EL PORTAPAPELES", 10, 0xff000000);
+        tag.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        tag.setShadowLayer(0, 0, 0, 0);
+        tag.setPadding(dp(6), dp(1), dp(6), dp(1));
+        GradientDrawable tg = new GradientDrawable();
+        tg.setCornerRadius(dp(4));
+        tg.setColor(ORANGE);
+        tag.setBackground(tg);
+        row(t).addView(tag);
+        Room r = findInvited(clipInvite);
+        String who = clipInvite.anfitrion.isEmpty() ? "" : (ZaxLang.english() ? " by " : " de ") + clipInvite.anfitrion;
+        TextView n = text((ZaxLang.english() ? "Room «" : "Sala «") + (clipInvite.sala.isEmpty() ? "MH4U" : clipInvite.sala) + "»" + who
+            + (r != null ? " · " + r.people + (r.slots > 0 ? "/" + r.slots : "") + (ZaxLang.english() ? " hunters" : " cazadores") : ""), 14, INK);
+        n.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        n.setSingleLine();
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        t.addView(n);
+        clipBanner.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView enter = orangeButton("Entrar");
+        enter.setOnClickListener(v -> followInvitation(clipInvite));
+        clipBanner.addView(enter);
+        TextView no = pill("✕");
+        no.setOnClickListener(v -> { clipInvite = null; showClipBanner(); });
+        clipBanner.addView(no, margins(-2, -2, dp(8), 0, 0, 0));
+    }
+
+    private void pasteInvitation() {
+        String text = clipboardText();
+        ZaxInvitacion.Datos d = ZaxInvitacion.leer(text);
+        if (d != null) { clipInvite = d; showClipBanner(); followInvitation(d); return; }
+        choose(UNIRSE);
+        if (joinField != null && text != null && !ZaxInvitacion.direccion(text).isEmpty()) joinField.setText(text.trim());
+        else status.setText(ZaxLang.t("No hay una invitación copiada. Copia el mensaje que te mandaron y vuelve a tocar «Pegar invitación»."));
+    }
+
+    /** The room an invitation points to, in the lists read now, or null (not listed yet, or gone). */
+    private Room findInvited(ZaxInvitacion.Datos d) {
+        if (last == null) return null;
+        try {
+            for (Room r : allRooms()) {
+                if (!d.servidor.isEmpty() && r.port && !r.local && r.server.equals(d.servidor) && r.host.equalsIgnoreCase(d.anfitrion)) return r;
+                if (!d.publica.isEmpty() && !r.port && r.addr.equals(d.publica)) return r;
+            }
+        } catch (JSONException ignored) {}
+        return null;
+    }
+
+    private void followInvitation(ZaxInvitacion.Datos d) {
+        if (!online.isChecked()) { online.setChecked(true); }
+        if (!d.servidor.isEmpty() || !d.publica.isEmpty()) {
+            Room r = findInvited(d);
+            if (r == null) {
+                if (!d.directa.isEmpty()) { join(d.directa, ""); return; }
+                pendingInvite = d;
+                pendingUntil = android.os.SystemClock.uptimeMillis() + 20000;
+                status.setText(ZaxLang.t("Buscando la sala de la invitación…"));
+                send(11, 0, "");
+                return;
+            }
+            if (r.slots > 0 && r.people >= r.slots) { status.setText(ZaxLang.t("La sala de la invitación está llena.")); return; }
+            if (r.port && r.lock) { status.setText(ZaxLang.t("La sala de la invitación tiene contraseña: pídesela a quien te invitó y entra desde «Unirse».")); return; }
+            enter(r);
+            return;
+        }
+        join(d.directa, "");
+    }
+
+    private void retryInvitation() {
+        if (pendingInvite == null) return;
+        if (android.os.SystemClock.uptimeMillis() > pendingUntil) {
+            pendingInvite = null;
+            status.setText(ZaxLang.t("No se encontró la sala de la invitación: puede que se haya cerrado."));
+            return;
+        }
+        if (findInvited(pendingInvite) != null) { ZaxInvitacion.Datos d = pendingInvite; pendingInvite = null; followInvitation(d); }
+    }
+
+    private TextView orangeButton(String label) {
+        TextView b = text(label, 14, 0xff000000);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setShadowLayer(0, 0, 0, 0);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(ORANGE);
+        g.setCornerRadius(dp(10));
+        b.setBackground(g);
+        return b;
     }
 
     // Amigos: the friends, where each one is, their requests; the inbox's last notices at the right
     private void renderFriends() throws JSONException {
-        LinearLayout l = sections[2];
+        LinearLayout l = sections[AMIGOS];
         l.removeAllViews();
         String me = nick.getText().toString().trim();
-        heading(l, "Amigos", "Tu apodo: " + (me.isEmpty() ? "sin escribir (en Servidores)" : me) + ". Tus amigos te encuentran por él.");
+        heading(l, "Amigos", "Tu apodo: " + (me.isEmpty() ? "sin escribir (arriba)" : me) + ". Tus amigos te encuentran por él.");
         LinearLayout bar = row(l);
         bar.setPadding(0, dp(8), 0, dp(6));
         TextView add = whiteButton("+ Añadir por apodo");
@@ -880,7 +1318,7 @@ final class ZaxNetworkPanel {
 
     // Bandeja: requests (accept or not), messages (answer), a friend's room (enter)
     private void renderInbox(LinearLayout l, int most) {
-        if (l == sections[3]) {
+        if (l == sections[BANDEJA]) {
             l.removeAllViews();
             heading(l, "Bandeja", "Solicitudes, mensajes y dónde están tus amigos.");
         }
@@ -1078,7 +1516,7 @@ final class ZaxNetworkPanel {
         EditText e = new EditText(activity);
         e.setSingleLine();
         e.setInputType(type);
-        e.setHint(hint);
+        e.setHint(ZaxLang.t(hint));
         e.setTextSize(14);
         e.setTextColor(INK);
         e.setHintTextColor(FAINT);

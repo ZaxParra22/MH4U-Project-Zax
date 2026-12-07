@@ -586,6 +586,7 @@ public final class ZaxMotorControls extends FrameLayout {
         pulseBits=L|X;submit();
         postDelayed(()->{if(ticket==pulseGeneration){pulseBits=0;submit();}},110);
     }
+    private boolean treeUp;   // (0.0.2) the Smithy's weapon tree is on the screen
     private Key padUp,padDown,padLeft,padRight;  // (0.2.0-beta) the menus' pad, over Confirmar and Volver
     private View rankZone;           // (0.4.60) over its rank's switch («X Bajo»): a tap is X
     private boolean modFastTalk;
@@ -796,6 +797,11 @@ public final class ZaxMotorControls extends FrameLayout {
                 }
                 // (0.4.57) the weapon tree is the Smithy's own screen: up when a class is chosen in «Crear arma»
                 ZaxSmithyTree.poll((ZaxJuego)getContext(),modTree);
+                // (0.0.2, Zax: «quiero el pad direccional aquí con el botón de confirmar y volver», «las crucetas de R L
+                // falta», chose docs/propuestas option B) while the tree is up: the menus' pad, Confirmar, Volver and the two
+                // page keys over it, all on the right; the keys are the game's own, which the Smithy reads (zax_smithy_tree.h Keys)
+                boolean tree=ZaxSmithyTree.up();
+                if(tree!=treeUp){treeUp=tree;refresh();}
                 if(modPoll%4==0)pollHorn();
                 checkPosture();
                 updateItemZones();
@@ -1297,7 +1303,7 @@ public final class ZaxMotorControls extends FrameLayout {
                         (worldFlags&ZaxWorldActions.LOADING)==0;
                 if(editor==null)visible=!boardKeys && !combat && !lobby && (worldFlags&ZaxWorldActions.CINEMATIC)==0 &&
                         (worldFlags&ZaxWorldActions.DIALOG)==0 && ((worldFlags&ZaxWorldActions.BOX)!=0 || start);
-                if(editor==null)k.setContentDescription(start?(k==boxLeft?"Página o pestaña anterior":"Página o pestaña siguiente"):k.label);
+                if(editor==null)k.setContentDescription(start||treeUp?(k==boxLeft?"Página o pestaña anterior":"Página o pestaña siguiente"):k.label);
                 else if(boardEdit)visible=false;
             }
             if(k==fastTalk){
@@ -1319,6 +1325,9 @@ public final class ZaxMotorControls extends FrameLayout {
                 else if(editor==null)visible=k==kick?field && sheathed && lastWeapon>=0:k==wheel?field:lobby;
             }
             if(editor==null && (worldFlags&ZaxWorldActions.PLATES)!=0 && (k.id.equals("confirmar")||k.id.equals("volver")))visible=false;
+            if(editor==null && treeUp && (worldFlags&ZaxWorldActions.CINEMATIC)==0)   // (0.0.2) the weapon tree's keys
+                visible=k==padUp||k==padDown||k==padLeft||k==padRight||k==boxLeft||k==boxRight||clasicas.contains(k)||
+                        k.id.equals("confirmar")||k.id.equals("volver")||k.id.equals("ajustes");
             if(editor==null && keyboard!=null && keyboard.showing())
                 visible=k.id.equals("ajustes");  // (162, Zax: «cuando aparezca el teclado, que el icono de ajustes no desaparezca»)
             else if(editor==null && (worldFlags&ZaxWorldActions.CINEMATIC)!=0)
@@ -1347,7 +1356,10 @@ public final class ZaxMotorControls extends FrameLayout {
         // «Fijar» key is gone for good: the game's own target camera panel, on the top screen, is the one to touch
         // (171, Zax, 6-12: «lo puedes traer de nuevo») back: shown as the keys' loop above left it (in the hunt)
         boolean freeTouch=editor==null && !clean && (worldFlags&ZaxWorldActions.CINEMATIC)==0 && !(keyboard!=null && keyboard.showing());
-        moveArea.setVisibility(freeTouch?VISIBLE:GONE);
+        moveArea.setVisibility(freeTouch && !treeUp?VISIBLE:GONE);
+        // (0.0.2) with the weapon tree up the keys are drawn over it, and a finger off them goes to the tree under them
+        // (and off the tree, to the game): the relay to the game, which took every finger, steps aside meanwhile
+        gameSurface.setVisibility(treeUp && editor==null?GONE:VISIBLE);
 
         updatePosture();positionStick();
         if(clean){   // (171) with the buttons hidden: nothing of ours on the screen but the gear
