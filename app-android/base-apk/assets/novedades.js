@@ -5,9 +5,10 @@
 // Los iconos son propios, de trazo blanco sobre el negro del tema.
 (() => {
   const NOVEDADES = {
-    version: '0.0.5', actualizacion: '0.0.5', fecha: '7-12-2026',  // (the public version: no beta, no build number)
+    version: '0.0.5a', actualizacion: '0.0.5a', fecha: '7-12-2026',  // (the public version: no beta, no build number)
     // (0.0.5) what it changes since 0.0.4 (that version's sheet is in git history)
     items: [
+      ["pantalla", "Pad direccional", "Corrección menor."],
       ["rayo", "Más fluida en todos los teléfonos", "La app ya no va marcada como «depurable». Android dejaba de optimizarla y revisaba cada paso entre la app y el motor, varias veces en cada cuadro; ahora corre como una app normal."],
       ["vida", "Vida «Estilo Rise», nueva", "Cada barra mide tu máximo real y crece al comer. Las dos con el mismo grosor y marco negro fino; empiezan en «>» junto al reloj; lo que falta se ve oscuro con un filo claro. Al final, el corte, dos rayas y el triángulo, amarillos con la barra llena."],
       ["boton", "Mando: arco y ballestas", "Con el arco o una ballesta fuera, la palanca derecha gira al cazador y la cámara con él, así el disparo va a donde miras. En la mira, la palanca arriba apunta arriba."],

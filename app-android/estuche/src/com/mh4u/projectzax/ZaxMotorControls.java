@@ -1286,8 +1286,12 @@ public final class ZaxMotorControls extends FrameLayout {
                 // (0.0.1, Zax: «ese caravanero con pad izquierda y derecha, encargada de gremio no nada de pad») and only
                 // while the engine says the talk asks (ZaxWorldActions.ASKS): 172 took any talk left waiting 1.5 s for
                 // a question, and the two keys came up over anyone's lines
+                // (0.0.5a, Zax, with the supply box of a quest: «quitarlo, recuerda que es por respuesta táctil») while an
+                // item box's grid is on the screen (ZaxWorldActions.BOX) the finger picks in it: no pad over it. Its
+                // yes / no takes that flag down, so the pad still comes up there
                 if(editor==null)visible=!boardKeys && !combat && !lobby && (worldFlags&ZaxWorldActions.CINEMATIC)==0 &&
                         (worldFlags&ZaxWorldActions.FRONT)==0 && (worldFlags&ZaxWorldActions.LOADING)==0 &&
+                        (worldFlags&ZaxWorldActions.BOX)==0 &&
                         ((worldFlags&ZaxWorldActions.DIALOG)==0 || (worldFlags&ZaxWorldActions.PROMPT)!=0 ||
                          ((k==padLeft||k==padRight) && (worldFlags&ZaxWorldActions.ASKS)!=0));
                 else if(boardEdit)visible=false;

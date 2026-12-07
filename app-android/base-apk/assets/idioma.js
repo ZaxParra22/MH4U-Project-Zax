@@ -354,6 +354,8 @@
     "Micro y chat donde quieras": "Mic and chat wherever you want",
     "En una sala, mantén el dedo sobre el aviso del micro o sobre el botón de chat y arrástralo: se queda donde lo dejes. Un toque sigue silenciando el micro o abriendo el chat.": "In a room, hold your finger on the mic notice or on the chat button and drag it: it stays where you leave it. A tap still mutes the mic or opens the chat.",
     // (0.0.5) the news
+    "Pad direccional": "D-pad",
+    "Corrección menor.": "Minor fix.",
     "Más fluida en todos los teléfonos": "Smoother on every phone",
     "La app ya no va marcada como «depurable». Android dejaba de optimizarla y revisaba cada paso entre la app y el motor, varias veces en cada cuadro; ahora corre como una app normal.": "The app is no longer marked «debuggable». Android stopped optimising it and checked every step between the app and the engine, several times a frame; now it runs as a normal app.",
     "Vida «Estilo Rise», nueva": "«Rise style» health, new",
@@ -456,7 +458,7 @@
                   [/^Huellas \(SHA-256\):/, 'Fingerprints (SHA-256):'],
                   [/^MH4U-Project Zax (\S+) · actualización (\d+) · /, 'MH4U-Project Zax $1 · update $2 · '],  // (older sheets)
                   // (0.2.0-beta 138, Zax: «en inglés y español, no te olvides de nada»)
-                  [/^Novedades de la ([\d.]+)$/, 'News in $1'],
+                  [/^Novedades de la ([\d.]+[a-z]?)$/, 'News in $1'],
                   // (0.2.0-beta 171) the update's line under the brand
                   [/^Versión instalada: /, 'Installed version: '],
                   [/^Actualizar a la versión nueva$/, 'Update to the new version'], [/^Actualizar a /, 'Update to '],

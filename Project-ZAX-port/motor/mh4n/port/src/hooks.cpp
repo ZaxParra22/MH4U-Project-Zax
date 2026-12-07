@@ -3993,6 +3993,10 @@ void UpdateGameState(RCtx* ctx) {
         }
     }
     if (s.place==GameState::PLACE_TOWN && s.menu==1 && box_frame_at && frames-box_frame_at<=1) context |= 512;
+    // (0.0.5a, Zax, with the town's arrival seen from the sky and the menu pad over it: «en cinemáticas también está
+    // presente, quitarlo») a scene's own camera on the screen (the one the game's Skip goes with) and no talk in it is a
+    // cinematic for the app (32): «Saltar» and the gear alone. Before, only a scene the game lets skip, or a film, said so.
+    if (scene_camera_frame && frames - scene_camera_frame <= 2 && (context & 2) == 0) context |= 32;
     // Only inspect inventory/list cursors while the game routes HID to a menu.
     if (s.menu == 1 && (s.place == GameState::PLACE_TOWN || s.place == GameState::PLACE_QUEST) &&
         (context & 2) == 0) context |= 0x1000;
