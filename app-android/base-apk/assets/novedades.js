@@ -15,6 +15,7 @@
       ["reloj", "Beber en marcha: caminar y correr otra vez", "Camina o corre al beber desde el primer trago, también en una instalación nueva: antes esperaba a verte caminar en esa sesión y solo se veía la acción de consumir. Reconoce la carrera por la velocidad real del cazador. La bebida dura lo mismo que en el juego."],
       ["gema", "Menú radial: solo lo que asignas", "La rueda ya no se llena sola con los primeros objetos de la bolsa: muestra solo los objetos que tú le pones. Vacía, no enseña nada."],
       ["escudo", "Espada y escudo: botones de combate", "Sin la opción de beber: Corte vertical, Corte ascendente, Corte lateral y Guardia. Tras un corte se encienden Tajo giratorio y Golpe de escudo; manteniendo el lateral, Tajo cargado con su carga. En guardia, Envainar queda apagado."],
+      ["sala", "Micro y chat donde quieras", "En una sala, mantén el dedo sobre el aviso del micro o sobre el botón de chat y arrástralo: se queda donde lo dejes. Un toque sigue silenciando el micro o abriendo el chat."],
       ["pantalla", "Colocar los menús, en su sitio", "«Colocar los menús del juego» está en HUD › Distribución, junto a «Editar elementos del juego» y «Mostrar pantalla inferior». Antes caía en Sistema › Otros."],
     ],
   };

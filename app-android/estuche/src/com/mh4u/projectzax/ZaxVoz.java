@@ -184,7 +184,8 @@ public final class ZaxVoz {
         private final Path path = new Path();
         private final RectF micBox = new RectF(), meter = new RectF(), box = new RectF(), arc = new RectF(), hit = new RectF();
         private final List<Peer> peers = new ArrayList<>();
-        private boolean room, on, talking, mute, shown, pressed;
+        private boolean room, on, talking, mute, shown, pressed, moving;
+        private float downX, downY;
         private int level;
         private Mic mic, stopping;  // (the one closing: a new one opens only once it let go of the microphone)
         private boolean micFailedSaid;
@@ -262,12 +263,23 @@ public final class ZaxVoz {
             // «Micro abierto» under the FPS counter, or at the top left under the line of notices
             float x = w * .012f, y = h * .08f;
             if (ZaxPerf.area(game, meter) && meter.left < w * .5f && meter.top < h * .3f) { x = meter.left; y = meter.bottom + dp(4); }
+            // (0.0.4, Zax: «el botón de chat de voz se pueda mover, como también el de mensaje») held, it moves with the
+            // finger, as the chat's button does; its place is kept (a share of the screen, so any phone keeps it in sight)
+            android.content.SharedPreferences sp = game.getSharedPreferences("zax-red", 0);
+            float px = sp.getFloat("voz_x", -1f), py = sp.getFloat("voz_y", -1f);
+            if (px >= 0 && py >= 0) { x = px * w; y = py * h; }
             String label = ZaxLang.t(mute ? "Micro silenciado" : "Micro abierto");
             int tint = mute ? SALMON : GREEN;
             float waves = !mute && talking ? dp(22) : 0;
             float chipW = dp(8 + 18 + 6) + ink.measureText(label) + waves + dp(12), chipH = dp(30);
+            x = Math.max(dp(4), Math.min(w - chipW - dp(4), x));
+            y = Math.max(dp(4), Math.min(h - chipH - dp(4), y));
             micBox.set(x, y, x + chipW, y + chipH);
             chip(c, micBox, pressed ? 0xcc000000 : BACK);
+            if (moving) {  // (being moved: a white rim, as the chat's button)
+                ink.setStyle(Paint.Style.STROKE); ink.setStrokeWidth(dp(1.5f)); ink.setColor(0xffffffff);
+                c.drawRoundRect(micBox, chipH / 2, chipH / 2, ink); ink.setStyle(Paint.Style.FILL);
+            }
             micIcon(c, x + dp(8 + 9), y + chipH / 2, dp(9), tint, mute);
             ink.setColor(tint);
             float tx = x + dp(8 + 18 + 6);
@@ -333,26 +345,52 @@ public final class ZaxVoz {
                 hit.inset(-dp(8), -dp(8));
                 if (!hit.contains(e.getX(), e.getY())) return false;  // (the rest goes to the game and its controls)
                 pressed = true;
+                moving = false;
+                downX = e.getX(); downY = e.getY();
+                postDelayed(hold, 450);
                 invalidate();
                 return true;
             }
             if (!pressed) return false;
+            if (a == MotionEvent.ACTION_MOVE) {
+                if (moving && getWidth() > 0 && getHeight() > 0) {
+                    float nx = micBox.left + (e.getX() - downX), ny = micBox.top + (e.getY() - downY);
+                    downX = e.getX(); downY = e.getY();
+                    game.getSharedPreferences("zax-red", 0).edit().putFloat("voz_x", Math.max(0f, nx / getWidth()))
+                        .putFloat("voz_y", Math.max(0f, ny / getHeight())).apply();
+                    invalidate();
+                } else if (Math.hypot(e.getX() - downX, e.getY() - downY) > dp(12)) {
+                    removeCallbacks(hold);
+                }
+                return true;
+            }
             if (a == MotionEvent.ACTION_UP) {
+                removeCallbacks(hold);
+                boolean was = moving;
                 pressed = false;
+                moving = false;
                 hit.set(micBox);
                 hit.inset(-dp(12), -dp(12));
-                if (hit.contains(e.getX(), e.getY())) {
+                if (!was && hit.contains(e.getX(), e.getY())) {
                     performClick();
                     setMuted(game, !muted(game));
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                 }
                 invalidate();
             } else if (a == MotionEvent.ACTION_CANCEL) {
+                removeCallbacks(hold);
                 pressed = false;
+                moving = false;
                 invalidate();
             }
             return true;
         }
+        private final Runnable hold = () -> {  // (held: it moves with the finger)
+            if (!pressed) return;
+            moving = true;
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            invalidate();
+        };
         @Override public boolean performClick() { super.performClick(); return true; }
     }
 }
