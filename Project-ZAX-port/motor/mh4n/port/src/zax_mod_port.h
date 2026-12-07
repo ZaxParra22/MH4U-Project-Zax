@@ -96,7 +96,15 @@ bool TalkAsks(RCtx* ctx, bool talking) {
     }
     const bool line_end = !mapped || (word & 0x80000000u) != 0 || kind == COMMAND_PAGE_END || kind == COMMAND_MESSAGE_END;
     const u32 plates = OneScreen::AnswerPlates(ctx);
-    const bool asks = (plates & 0x100) != 0 || (moved && !line_end && now - since >= 1'500'000'000ull);
+    // (0.0.5b, Zax's log of 0.0.5b: the Caravaneer's «Sí / No» waits on the message's end, 0x16, as any line does; its
+    // commands are records of four words, the kind and its argument: «01 1D7 · 40000005 · 01 1D8 · 16») A line's end
+    // needs nothing more; a question's end names its choice: the end's own argument. A question = the message's end
+    // with an argument, left waiting 1.5 s (the player reading it).
+    u32 end_arg = 0;
+    if (mapped && kind == COMMAND_MESSAGE_END && P().GuestMapped(command, 16))
+        end_arg = rd32(ctx, command + 4) | rd32(ctx, command + 8);
+    const bool asks = (plates & 0x100) != 0 || (moved && !line_end && now - since >= 1'500'000'000ull) ||
+                      (end_arg != 0 && now - since >= 1'500'000'000ull);
     // (0.0.4) the measure is done (0.0.1: TalkAsks): a few lines a session, no more (a player's log was full of them).
     // (0.0.5a, Zax, with the Caravaneer's «¿Te quieres unir a la caravana? Sí / No» and no pad under it) the waits of
     // 1.5 s and more, the ones a question makes, up to twelve a session: the start's own talks used up the six of 0.0.4
@@ -111,6 +119,10 @@ bool TalkAsks(RCtx* ctx, bool talking) {
         std::string before;
         if (mapped && command >= 48 && P().GuestMapped(command - 48, 48))
             for (u32 a = command - 48; a < command; a += 4) before += fmt::format(" {:08X}", rd32(ctx, a));
+        // (and the record it waits on with the one after: the end's argument, and what follows it)
+        before += " |";
+        if (mapped && P().GuestMapped(command, 32))
+            for (u32 a = command; a < command + 32; a += 4) before += fmt::format(" {:08X}", rd32(ctx, a));
         LogInfo("talk: waits at {} (word {:08X}, moved {}), ui006 bound {} kinds {:08X}, plates drawn {}, asks {}; before{}; drew{}",
                 !mapped ? std::string("no command") : fmt::format("kind {:02X}", kind), word, moved ? 1 : 0, plates >> 9 & 1,
                 OneScreen::PromptKinds(ctx), talk_plate_at != 0 && frames - talk_plate_at <= 2 ? 1 : 0, asks ? 1 : 0,
