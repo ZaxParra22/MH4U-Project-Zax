@@ -225,7 +225,7 @@ final class ZaxMenuTree {
             {"Chat","room_chat","Chat de la sala","Chat de voz","Esperar al jugador que se traba"}}},
         {"HUD","hud","hud",new String[][]{
             {"Indicadores","indicators","Contador de FPS","Hora","Batería","Temperatura de batería","Posición del bloque","Anclar a los bordes"},
-            {"Distribución","layout","Editar elementos del juego","Mostrar pantalla inferior"},
+            {"Distribución","layout","Editar elementos del juego","Colocar los menús del juego","Mostrar pantalla inferior"},  // (0.0.4: the menus' placing screen in HUD, not lost in Sistema › Otros)
             {"Botones","buttons","Ajustar los botones"}}},  // (171: the shortcut to the button editor)
         {"Pantalla","screen","screen",new String[][]{
             {"Imagen","colour","Brillo","Calibrar imagen","Contraste","Saturación"},

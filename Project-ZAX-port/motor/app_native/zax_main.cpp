@@ -1731,7 +1731,10 @@ int main(int argc, char* argv[]) {
                     const int n = zax_pantallas_esperas(pantallas, 2, esperas, 3);
                     pollfd fds[4] = {{g_despertador, POLLIN, 0}};
                     for (int i = 0; i < n; ++i) fds[1 + i] = pollfd{esperas[i], POLLIN, 0};
-                    if (poll(fds, static_cast<nfds_t>(1 + n), reciente ? 4 : 16) > 0 && (fds[0].revents & POLLIN) != 0) {
+                    // (0.0.4, Zax: «hay input lag con control o mando») with a controller connected the wait is at most
+                    // 2 ms: its presses are only seen when the loop turns, and up to 16 ms asleep was a frame of lag
+                    const int espera = zax_mandos::Conectado() ? 2 : reciente ? 4 : 16;
+                    if (poll(fds, static_cast<nfds_t>(1 + n), espera) > 0 && (fds[0].revents & POLLIN) != 0) {
                         uint64_t cuenta = 0;
                         (void)!read(g_despertador, &cuenta, sizeof cuenta);
                     }

@@ -72,7 +72,8 @@ public final class ZaxJuego extends SDLActivity {
         }
         ZaxMotorControls.attach(this);
         ZaxPerf.attach(this);
-        ZaxCaza.attach(this);  // (APK 103) the hunt's aids of the alpha: the monsters' bars and the hits' damage
+        // (0.0.4) ZaxCaza no longer attached: the engine draws the monsters' bars and the damage itself (hunt_aids.cpp), and
+        // this view asked a reader the engine no longer has (a dead layer over the whole game)
         ZaxVoz.attach(this);        // (el chat de voz de la sala: sus botones sobre el juego)
         ZaxChatBoton.attach(this);  // (135: el botón de chat sobre el juego, solo en una sala con más gente)
         ZaxShaderLoad.attach(this); // (la pantalla de carga de shaders, por encima de todo)

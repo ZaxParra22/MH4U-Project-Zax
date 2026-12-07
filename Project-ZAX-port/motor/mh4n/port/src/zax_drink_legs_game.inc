@@ -147,6 +147,7 @@ struct LegsKept {
 LegsKept drink_legs_kept[4];
 int drink_legs_kept_next = 0;
 float drink_legs_x = 0, drink_legs_z = 0;          // his place at the last frame (whether he really covers ground)
+float drink_legs_walk_speed = 0.0f;  // (0.0.4) his walking speed, to tell the run from R held while walking
 bool drink_legs_placed = false;
 u64 drink_legs_strode_at = 0;                      // the last frame he covered ground by the game's own walking
 bool drink_legs_drank = false;                     // he was drinking at the last frame
@@ -368,6 +369,7 @@ void QolDrinkLegs(RCtx* ctx, u32 hunter, const ZaxDrinkWalk::Frame& f, bool step
         drink_legs_found = {};
         drink_legs_tries = 0;
         drink_legs_loops.Forget();
+        drink_legs_walk_speed = 0.0f;
         drink_legs_loops.Seed(false, LEGS_SEED_WALK, 1.0f);  // (171: the first drink walks; his own walk takes over)
         drink_legs_loops.Seed(true, LEGS_SEED_RUN, 1.0f);
         drink_legs_placed = false;
@@ -384,14 +386,20 @@ void QolDrinkLegs(RCtx* ctx, u32 hunter, const ZaxDrinkWalk::Frame& f, bool step
     bool counted = false;
     if (f.hunting && f.walking && f.pad && !f.drinking && drink_legs_placed && f.delta >= 0.05f && f.delta <= 8.0f) {
         const float dx = f.x - drink_legs_x, dz = f.z - drink_legs_z;
-        if (std::sqrt(dx * dx + dz * dz) / f.delta >= LEGS_WALKING_PACE) {
+        const float speed = std::sqrt(dx * dx + dz * dz) / f.delta;
+        if (speed >= LEGS_WALKING_PACE) {
+            // (0.0.4, Zax: «la animación de beber corriendo está rota»; his log: «with R held with 0x0004», the walk)
+            // R held while he only walks (weapon out, no stamina) taught the walk as the run: the run's motion is
+            // learned only from frames clearly faster than his walk
+            const bool run = f.run && (drink_legs_walk_speed <= 0.0f || speed > drink_legs_walk_speed * 1.3f);
+            if (!run) drink_legs_walk_speed = drink_legs_walk_speed <= 0.0f ? speed : drink_legs_walk_speed + (speed - drink_legs_walk_speed) * 0.1f;
             drink_legs_strode_at = frames;
             // (the frame his walk is at now is the one this update shows: kept with the two before it)
             drink_legs_strides[2] = drink_legs_strides[1];
             drink_legs_strides[1] = drink_legs_strides[0];
             drink_legs_strides[0] = {frames, static_cast<u16>(rd16(ctx, first + MOTION_NUMBER)), ReadF32(ctx, first + MOTION_FRAME),
                                      ReadF32(ctx, first + MOTION_PACE)};
-            counted = drink_legs_loops.Watch(f.run, static_cast<std::uint16_t>(rd16(ctx, first + MOTION_NUMBER)),
+            counted = drink_legs_loops.Watch(run, static_cast<std::uint16_t>(rd16(ctx, first + MOTION_NUMBER)),
                                              rd32(ctx, first + MOTION_ATTRIBUTES), ReadF32(ctx, first + MOTION_PACE),
                                              ReadF32(ctx, first + MOTION_LAST), f.delta);
         }

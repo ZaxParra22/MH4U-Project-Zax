@@ -677,7 +677,12 @@ float RefreshRate() {
         return options.refresh_rate;
     }
     if (options.fps_cap <= 60.0f) return 0.0f;
-    if (options.steady && options.fps_cap < 1000.0f) {
+    // (0.0.4, Zax: «nuestro rendimiento bajó bastante… recupera el rendimiento que teníamos en la beta 142») back to the
+    // 142's rule, with or without the even pace: a numbered limit past the screen's rate is the screen's own rate. The
+    // frames past it were never on screen; making them (240 on a 120 Hz screen) only heated the phone until it held its
+    // fast cores at about half their clock (1.32 of 2.40 GHz in Zax's log of 0.0.2), and the hunt ran slower than at 120.
+    // «Sin límite» (1000) stays as it is, as it did in the 142.
+    if (options.fps_cap < 1000.0f) {
         const float display = DisplayRate();
         if (display >= 30.0f && options.fps_cap > display * 1.02f) return display;
     }
@@ -6455,7 +6460,7 @@ bool SetOption(const std::string& key, const std::string& value) {
     Set(options, key, value);
     PublishSceneSwitches(options);
     if ((key == "refresh_rate" || key == "fps" || key == "even_pace") && frames > 0) {
-        ApplyRefreshRate(true); // 0: the 3DS's (even_pace: a limit past the screen's rate is the screen's with it on)
+        ApplyRefreshRate(true); // 0: the 3DS's (0.0.4: a limit past the screen's rate is the screen's, as in the 142)
     }
     if (key == "touch_overlay" || key == "quest_overlay" || key == "target_overlay") {
         // the corner as the options now say, with the quest's map in it if it shows the map

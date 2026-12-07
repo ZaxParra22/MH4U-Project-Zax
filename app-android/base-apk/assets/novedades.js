@@ -5,14 +5,15 @@
 // Los iconos son propios, de trazo blanco sobre el negro del tema.
 (() => {
   const NOVEDADES = {
-    version: '0.0.3', actualizacion: '0.0.3', fecha: '6-12-2026',  // (the public version: no beta, no build number)
-    // (0.0.3) what it changes since 0.0.2 (that version's sheet is in git history)
+    version: '0.0.4', actualizacion: '0.0.4', fecha: '7-12-2026',  // (the public version: no beta, no build number)
+    // (0.0.4) what it changes since 0.0.3 (that version's sheet is in git history)
     items: [
-      ["pantalla", "Colocar los menús del juego, de vuelta", "En HUD vuelve «Colocar los menús del juego»: con un menú del juego abierto, mueve, agranda, achica u oculta cada bloque que dibuja, también lo que traía la pantalla inferior. Se aplica al momento y se guarda."],
-      ["ajustes", "Niveles de calidad que sí se aplican", "Cada nivel pone solo la imagen: su escala 3D, el suavizado de bordes, el escalado suave y su nitidez. Tus efectos (sombras incluidas), tu límite de FPS y la resolución dinámica se quedan como los tienes, y el nivel ya no sale como «Custom» por ellos."],
-      ["pantalla", "Precargar shaders funciona otra vez", "Al terminar, el lanzador dice cuántos shaders quedaron listos y el botón pasa a «Precargar otra vez ✓». Antes leía otra carpeta y siempre decía que no terminó."],
-      ["pantalla", "Precargar otra vez y solo lo nuevo", "Si al jugar aparecieron shaders nuevos, el botón dice cuántos faltan («Precargar 12 nuevos») y al tocarlo se generan solo esos; los de antes salen de la caché en segundos."],
-      ["escudo", "App al día", "Al abrir el lanzador, si no hay versión nueva, la pastilla bajo «Novedades» dice «App al día ✓»; y la primera vez tras instalar una versión, la línea de abajo dice cuál quedó instalada."],
+      ["ajustes", "El rendimiento de la beta 142, de vuelta", "Un límite de FPS por encima de los Hz de tu pantalla (240 en una de 120 Hz) vuelve a quedarse en los Hz de la pantalla, como en la beta 142. Esos cuadros de más no se veían y calentaban el teléfono hasta bajarle el reloj a sus núcleos rápidos. «Sin límite» sigue igual."],
+      ["boton", "Sin retraso con el mando", "Con un mando conectado, cada pulsación llega al juego en 2 ms como mucho. Antes podía esperar hasta 16 ms, casi un cuadro de retraso."],
+      ["reloj", "Beber en marcha: caminar y correr otra vez", "El port reconoce si vas corriendo por la velocidad real del cazador, así que al beber camina o corre como tú lo mueves. La bebida dura lo mismo que en el juego."],
+      ["gema", "Menú radial: solo lo que asignas", "La rueda ya no se llena sola con los primeros objetos de la bolsa: muestra solo los objetos que tú le pones. Vacía, no enseña nada."],
+      ["escudo", "Espada y escudo: botones de combate", "Sin la opción de beber: Corte vertical, Corte ascendente, Corte lateral y Guardia. Tras un corte se encienden Tajo giratorio y Golpe de escudo; manteniendo el lateral, Tajo cargado con su carga. En guardia, Envainar queda apagado."],
+      ["pantalla", "Colocar los menús, en su sitio", "«Colocar los menús del juego» está en HUD › Distribución, junto a «Editar elementos del juego» y «Mostrar pantalla inferior». Antes caía en Sistema › Otros."],
     ],
   };
   const ICONOS = {

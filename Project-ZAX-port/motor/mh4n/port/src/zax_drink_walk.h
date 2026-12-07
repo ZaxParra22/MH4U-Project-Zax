@@ -75,7 +75,10 @@ public:
             const int turned = static_cast<std::int16_t>(static_cast<std::uint16_t>(f.heading - last_heading_));
             steady_ = steady_ > 0 && turned >= -kSteadyTurn && turned <= kSteadyTurn ? steady_ + 1 : 1;
             if (pace >= kPaceMin && pace <= kPaceMax) {
-                const int i = f.run ? 1 : 0;
+                // (0.0.4, Zax: «la animación de beber corriendo está rota»; his log: «pace 14.58, 5.48 with R») R held
+                // is not running by itself (weapon out, no stamina, a slope): a frame with R counts as the run only when
+                // it is clearly faster than the walk already seen; otherwise it is the walk
+                const int i = f.run && (!known_[0] || pace > pace_[0] * kRunAbove) ? 1 : 0;
                 pace_[i] = known_[i] ? pace_[i] + (pace - pace_[i]) * kLearn : pace;
                 known_[i] = true;
                 if (steady_ > kSteadyFrames) {  // (he has had time to turn to it: he goes where it points)
@@ -207,6 +210,7 @@ private:
 
     bool seen_ = false, wrote_ = false, drinking_ = false;
     bool known_[2] = {false, false};
+    static constexpr float kRunAbove = 1.3f;  // (0.0.4) how much faster than the walk a frame must be to be the run
     float pace_[2] = {0, 0};
     float last_x_ = 0, last_z_ = 0, from_x_ = 0, from_z_ = 0, to_x_ = 0, to_z_ = 0, first_y_ = 0;
     int undone_run_ = 0, steady_ = 0;

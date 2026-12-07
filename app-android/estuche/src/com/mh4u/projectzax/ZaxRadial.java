@@ -1347,7 +1347,7 @@ public final class ZaxRadial extends FrameLayout {
     static final int UNLIMITED_FPS=1000;
     private void frameRate(){
         int current=nativeRead("fps_limit");if(current<0){unavailable();return;}
-        note("Todos son cuadros reales del juego. Un límite por encima de los Hz de la pantalla también se cumple: el juego hace esos cuadros y la pantalla muestra el más nuevo en cada refresco; gasta más batería y calienta más. «Sin límite»: tan rápido como pueda el teléfono.");
+        note("Todos son cuadros reales del juego. Un límite por encima de los Hz de la pantalla se queda en los Hz de la pantalla (240 en una de 120 Hz da 120): los cuadros de más no se ven y solo calientan el teléfono. «Sin límite»: tan rápido como pueda el teléfono.");
         // (APK 104, Zax: «30 fps nativos, 60 nativos, 90 nativos, 120 nativos, 140 nativos, 165 nativos y 240 con limitado al
         // final») the limits offered, every one the game's own frames; the limit in use stays in the list when it is another
         int[] rates={30,60,90,120,140,165,240,UNLIMITED_FPS};
@@ -1858,7 +1858,7 @@ public final class ZaxRadial extends FrameLayout {
     }
     private void profileSlider(String id){
         boolean size=id.equals("button_scale");
-        String key=size?"hudEscala":"hudOpacidad",field=size?"s":"o";int min=size?60:25,max=size?150:100;
+        String key=size?"hudEscala":"hudOpacidad",field=size?"s":"o";int min=size?60:25,max=size?ZaxHudScene.SCALE_MAX:100;
         final String[] baseline={profile().toString()};
         range(size?"Tamaño":"Opacidad",profile().optInt(key,100),min,max,0,n->{
             try{JSONObject p=new JSONObject(baseline[0]);int old=Math.max(1,p.optInt(key,100));

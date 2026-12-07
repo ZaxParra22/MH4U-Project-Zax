@@ -271,13 +271,15 @@ final class ZaxControlPages {
             if(bs.length()<16)k.tool("+ Crear botón","edit_hud",()->{
                 int id=0;for(int i=0;i<lista.length();i++)id=Math.max(id,lista.optJSONObject(i).optInt("id",0)+1);
                 lista.put(ZaxTipoControl.botonNuevo(id));
-                ZaxTipoControl.guardarPortador(c,p);labBoton=lista.length()-1;k.again();
+                ZaxTipoControl.guardarPortador(c,p);aplicar(k);labBoton=lista.length()-1;k.again();
             });
             return;
         }
         final JSONObject b=bs.optJSONObject(labBoton);
         final JSONArray lista=bs;
-        Runnable guardar=()->ZaxTipoControl.guardarPortador(c,p);
+        // (0.0.4, Zax: «aunque se suba su tamaño no sube») each change also goes to the buttons in play: before, only a change
+        // of type rebuilt them, so a new size, form, colour or name stayed as it was on screen
+        Runnable guardar=()->{ZaxTipoControl.guardarPortador(c,p);aplicar(k);};
         k.tool("‹ Botones del perfil","close",()->{labBoton=-1;k.again();});
         // 1 · what it does
         k.section("1 · Qué hace");
@@ -341,7 +343,7 @@ final class ZaxControlPages {
             if(t.length()!=6)return;
             try{put(b,"rgb",Integer.parseInt(t,16)&0xffffff);guardar.run();}catch(NumberFormatException ignored){}
         }));
-        k.bar("Tamaño",b.optInt("tam",100),60,150,v->{put(b,"tam",v);guardar.run();return true;},v->v+" %");
+        k.bar("Tamaño",b.optInt("tam",100),60,ZaxHudScene.SCALE_MAX,v->{put(b,"tam",v);guardar.run();return true;},v->v+" %");
         k.box().addView(campo(k,b.optString("nombre",""),18,s->{put(b,"nombre",s.trim().isEmpty()?"Botón":s.trim());guardar.run();}));
         k.toggle("Nombre visible",()->b.optBoolean("verNombre",true)?1:0,v->{put(b,"verNombre",v==1);guardar.run();});
         // 4 · when it shows
@@ -363,7 +365,7 @@ final class ZaxControlPages {
             guardar.run();ZaxTipoControl.tipo(c,ZaxTipoControl.CUSTOM);aplicar(k);k.close();
             ZaxMotorControls.editarHud(k.game(),"p_"+b.optInt("id",0));
         });
-        k.tool("Borrar este botón","close",()->{lista.remove(labBoton);labBoton=-1;guardar.run();aplicar(k);k.again();});
+        k.tool("Borrar este botón","close",()->{lista.remove(labBoton);labBoton=-1;guardar.run();k.again();});
     }
     private static void put(JSONObject o,String k,Object v){try{o.put(k,v);}catch(JSONException ignored){}}
     private static String resumen(JSONObject b){

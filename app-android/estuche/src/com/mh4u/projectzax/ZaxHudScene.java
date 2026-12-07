@@ -23,6 +23,9 @@ final class ZaxHudScene extends LinearLayout {
     private final TextView value;
     private final Button property;
     static final int SCALE=0, OPACITY=1, TOUCH=2;
+    // (0.0.4, Zax: «aunque se suba su tamaño no sube») a key could not grow past 150 %, and the factory base starts them at
+    // 88 %: the size slider and the pinch now reach 200 %
+    static final int SCALE_MAX=200;
     private final LinearLayout tools;
     private final TextView warning;
     private boolean refresh;
@@ -91,7 +94,7 @@ final class ZaxHudScene extends LinearLayout {
         String name=field==TOUCH?"Área táctil":field==OPACITY?"Opacidad":"Escala";
         property.setText(name);property.setContentDescription(name+" · tocar para cambiar de propiedad");
         slider.setContentDescription(name+" del control");
-        slider.setMax((field==TOUCH?160:field==OPACITY?100:150)-minimum());
+        slider.setMax((field==TOUCH?160:field==OPACITY?100:SCALE_MAX)-minimum());
         slider.setProgress(n-minimum());value.setText(n+" %");
     }
 }

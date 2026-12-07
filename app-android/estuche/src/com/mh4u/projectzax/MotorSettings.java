@@ -94,7 +94,7 @@ public final class MotorSettings {
                 for(String key:new String[]{"x","y","s","o"}){
                     double n=p.optDouble(key,"s".equals(key)||"o".equals(key)?100:Double.NaN);
                     double min="s".equals(key)?60:"o".equals(key)?25:0;
-                    double max="s".equals(key)?150:"o".equals(key)?100:1;
+                    double max="s".equals(key)?200:"o".equals(key)?100:1;
                     if(!Double.isFinite(n)){good=false;break;}
                     c.put(key,Math.max(min,Math.min(max,n)));
                 }
@@ -123,7 +123,7 @@ public final class MotorSettings {
             for(String key:new String[]{"hudEscala","hudOpacidad"}){
                 if(!obj.has(key))continue;
                 int value=obj.getInt(key);
-                int min=key.equals("hudEscala")?60:25,max=key.equals("hudEscala")?150:100;
+                int min=key.equals("hudEscala")?60:25,max=key.equals("hudEscala")?200:100;
                 if(value<min||value>max)return fail("HUD fuera de rango.");
                 clean.put(key,value);
             }

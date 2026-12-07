@@ -268,6 +268,14 @@ inline bool Leer(mh4n::InputState& in, bool& fijar) {
     return true;
 }
 // Whether a held moment (the short L) still has to end: the loop sends once more then.
+// (0.0.4, Zax: «hay input lag en personas con control o mando») a controller is connected: the app's loop must not
+// sleep long between looks at it (SDL's gamepad events wake nothing; only the next turn of the loop reads them)
+inline bool Conectado() {
+    auto& e = E();
+    std::lock_guard<std::mutex> l(e.m);
+    return e.activo != nullptr;
+}
+
 inline bool Pendiente() {
     auto& e = E();
     std::lock_guard<std::mutex> l(e.m);

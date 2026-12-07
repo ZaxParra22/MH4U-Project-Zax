@@ -1875,8 +1875,8 @@ public final class ZaxMotorControls extends FrameLayout {
      * The wheel's eight as the hunt shows them. (0.0.1, Zax: «que solo tenga items que el jugador tiene, no generarlo si
      * no tiene nada: está vacío; si tiene se muestra») Only what the hunter has: a slot whose item is not in the pouch
      * (nor in the item box, with the box's switch on) is an empty slot, with no picture and nothing to choose; it shows
-     * again when he has the item. An item of the box alone shows the box's count. With no slot ever chosen in the preset,
-     * the first eight of the pouch stand in, as before.
+     * again when he has the item. An item of the box alone shows the box's count. A preset with nothing chosen is empty
+     * (0.0.4): only what the hunter assigns.
      */
     private void loadWheelItems(){
         ZaxMod.WheelChoice[] chosen=ZaxMod.wheelItems(getContext());
@@ -1885,23 +1885,15 @@ public final class ZaxMotorControls extends FrameLayout {
         for(ZaxMod.PouchEntry p:bag)if(p.item>0 && p.count>0)wheelCounts.merge(p.item,p.count,Integer::sum);
         java.util.Map<Integer,Integer> inBox=new java.util.HashMap<>();
         if(ZaxMod.wheelBox(getContext()))for(ZaxMod.PouchEntry p:ZaxMod.box())if(p.item>0 && p.count>0)inBox.merge(p.item,p.count,Integer::sum);
-        boolean any=false;
         for(int i=0;i<wheelIds.length;i++){
             int item=chosen[i].item;
-            if(item>0)any=true;
             int own=item>0?wheelCounts.getOrDefault(item,0):0,boxed=item>0?inBox.getOrDefault(item,0):0;
             boolean has=own>0 || boxed>0;
             wheelIds[i]=has?item:0;wheelNames[i]=has?chosen[i].name:"";
             if(has && own==0)wheelCounts.put(item,boxed);
         }
-        if(!any){  // (none chosen yet: the first eight of the pouch, until they are chosen in the wheel's page)
-            int n=0;
-            for(ZaxMod.PouchEntry p:bag){
-                if(n>=wheelIds.length)break;
-                boolean seen=false;for(int i=0;i<n;i++)if(wheelIds[i]==p.item)seen=true;
-                if(p.item>0 && p.count>0 && !seen){wheelIds[n]=p.item;wheelNames[n]=p.name;n++;}
-            }
-        }
+        // (0.0.4, Zax: «el menú radial también muestra ítems: que esté vacío, que el jugador lo asigne») no stand-ins: a
+        // preset with nothing chosen is an empty wheel until the hunter assigns its items in the wheel's page
     }
     private void openPortWheel(Key k){
         loadWheelItems();
@@ -2517,7 +2509,7 @@ public final class ZaxMotorControls extends FrameLayout {
         org.json.JSONArray botones=conBotones==null?null:conBotones.optJSONArray("botones");
         for(int i=0;botones!=null && i<botones.length();i++){
             JSONObject b=botones.optJSONObject(i);if(b==null)continue;
-            float d=.10f*Math.max(60,Math.min(150,b.optInt("tam",100)))/100f;
+            float d=.10f*Math.max(60,Math.min(ZaxHudScene.SCALE_MAX,b.optInt("tam",100)))/100f;
             Key k=key("p_"+b.optInt("id",i),b.optString("nombre","Botón"),null,NO_INPUT,.60f+.085f*(i%4),.28f+.16f*((i/4)%4),d,4);
             k.def=b;
             k.propio=new ZaxTipoControl.Ejecucion(b,new ZaxTipoControl.Ejecucion.Salida(){
@@ -2582,7 +2574,7 @@ public final class ZaxMotorControls extends FrameLayout {
         }
         if(a==MotionEvent.ACTION_MOVE && e.getPointerCount()>=2 && selected!=null){
             float d=(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1));
-            int s=Math.max(60,Math.min(150,Math.round(escala0*d/pellizco0)));
+            int s=Math.max(60,Math.min(ZaxHudScene.SCALE_MAX,Math.round(escala0*d/pellizco0)));
             if(s!=selected.scale){
                 selected.scale=s;selected.diameter=selected.defaultDiameter*s/100f;
                 editor.show(selected.scale,selected.opacity,selected.touchPercent);requestLayout();
@@ -2851,7 +2843,7 @@ public final class ZaxMotorControls extends FrameLayout {
             float[] lock=seguroClasico(id);  // (171: Clásico 3DS's run lock, on the stick's rim until the player places it)
             if(lock!=null)own=lock;
             x=setting(p,"x",own!=null?own[0]:defaultX,0,id.equals("stick")?.5f:1);y=setting(p,"y",own!=null?own[1]:defaultY,0,1);
-            scale=Math.round(setting(p,"s",lock!=null?70:100,60,150));opacity=Math.round(setting(p,"o",100,25,100));
+            scale=Math.round(setting(p,"s",lock!=null?70:100,60,ZaxHudScene.SCALE_MAX));opacity=Math.round(setting(p,"o",100,25,100));
             touchPercent=Math.round(setting(p,"toque",100,100,160));
             diameter=defaultDiameter*scale/100f;setAlpha(opacity/100f);
         }

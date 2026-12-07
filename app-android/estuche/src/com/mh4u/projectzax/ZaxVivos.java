@@ -291,6 +291,11 @@ final class ZaxVivos {
             case CORNAMUSA:
                 if(t==INFERIOR)tocada[t]=abierta && fase==1;
                 break;
+            case ESPADA_ESCUDO:
+                // (0.0.4) the lateral key taken in the combo's window: the window stays open while it is held (the back
+                // step and its charge), and the key's ring shows the charge
+                if(t==SUPERIOR && abierta)ventana.abrir(ahora,600000,accion);
+                break;
             case HACHA_CARGADA:
                 // the axe's strong discharge: as it begins, the shield can be charged (the sheet's window)
                 if(t==IMPULSO && hay && !juego.espada && juego.cargador>0){fase=1;ventana.abrir(ahora,1100,accion);}
@@ -352,6 +357,11 @@ final class ZaxVivos {
                 break;
             case HACHA_CARGADA:
                 if(t==INFERIOR && toco){fase=0;ventana.cerrar();}
+                break;
+            case ESPADA_ESCUDO:
+                // (0.0.4) each slash opens (or keeps open) the window of what follows; the charged slash ends the combo
+                if(t==SUPERIOR && tiempo>=MANTENER_MS){fase=0;ventana.cerrar();}
+                else if(t==ATAQUE || t==SUPERIOR || t==IMPULSO){fase=1;ventana.abrir(ahora,1300,accion);}
                 break;
             case ARCO:case ARCO_2:
                 if(t==ATAQUE && tiempo>=MANTENER_MS){fase=1;ventana.abrir(ahora,1200,accion);}
@@ -649,9 +659,37 @@ final class ZaxVivos {
                     if(j.medidor>=100 || j.extracto(ZaxArma.ESPIRITU_FIJO))v.brillo=aura>0?color:C_BLANCO;
                 }
                 break;
-            case ESPADA_ESCUDO:
-                if(guardia)cambia(vistas[ENVAINAR],"zax-gs-use","Usar objeto",TOQUE);
+            case ESPADA_ESCUDO:{
+                // (0.0.4, Zax: «en la espada y escudo corrige los botones, no sé por qué pones una opción para beber:
+                // solo es combate»; he approved docs/propuestas/propuesta-espada-escudo-vivos.png, «chévere, así
+                // intégralo») its attacks only, with its own pictures (armas/1), alive like the great sword's:
+                //  - the guard up: Guardia in blue, the sheathe key dimmed (no item ever: only attacks);
+                //  - after a slash, its window: Tajo giratorio on Ataque and Golpe de escudo on the lateral key, gold;
+                //  - in that window the lateral key held (the back step and its hold): Tajo cargado, its ring filling by
+                //    levels at the game's pace, red at its best; the others dim but Rodar.
+                if(guardia){
+                    Vista g=vistas[INFERIOR];
+                    cambia(g,"weapon_bash","Guardia",MANTENER);g.brillo=C_AZUL;
+                    vistas[ENVAINAR].estado=ATENUADO;vistas[ENVAINAR].gesto=SIN_GESTO;
+                    break;
+                }
+                long t=mantenida(SUPERIOR,ahora);
+                if(t>=MANTENER_MS && abierta){
+                    Vista v=vistas[SUPERIOR];
+                    v.estado=CAMBIA;v.gesto=CARGA;v.aro=ARO_CARGA;
+                    int ticks=tics(t),n=Math.min(3,1+ticks/NIVEL_TICS);
+                    real(v,SUPERIOR,ahora,n,3,(ticks%NIVEL_TICS)/(float)NIVEL_TICS);
+                    v.icono="weapon_charged";
+                    v.nombre="Tajo cargado";
+                    v.brillo=v.nivel>=3?C_ROJO:C_ORO;
+                    atenuarMenos(SUPERIOR,RODAR);
+                }else if(abierta && fase==1){
+                    enVentana(vistas[ATAQUE],"weapon_spinning","Tajo giratorio",TOQUE,ahora);vistas[ATAQUE].brillo=C_ORO;
+                    enVentana(vistas[SUPERIOR],"weapon_basic","Golpe de escudo",TOQUE,ahora);vistas[SUPERIOR].brillo=C_ORO;
+                    vistas[INFERIOR].estado=ATENUADO;vistas[ENVAINAR].estado=ATENUADO;vistas[ENVAINAR].gesto=SIN_GESTO;
+                }
                 break;
+            }
             case MARTILLO:{
                 Vista tras=vistas[IMPULSO];
                 long t=mantenida(INFERIOR,ahora);
