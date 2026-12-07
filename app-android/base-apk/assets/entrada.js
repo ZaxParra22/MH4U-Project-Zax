@@ -170,9 +170,14 @@
     } else if (e.estado === 'fallo') {
       if (nueva) fallo();
     } else if (e.estado === 'al-dia') {
+      // (0.0.2 · 229, Zax: «cuando la app se instale aparezca app al día») la pastilla lo dice siempre, también la
+      // comprobación que hace sola al abrir; la primera vez tras instalar una versión, la línea dice cuál quedó
       estado = 'quieto'; punto.hidden = true;
-      rotulo.textContent = 'Buscar actualización';
-      nota.textContent = sola ? '' : 'Está al día.' + (version ? ' Versión instalada: ' + version : '');
+      rotulo.textContent = 'App al día ✓';
+      const instalada = String(e.instalada || ''), antes = get('zax-version-vista');
+      if (instalada) set('zax-version-vista', instalada);
+      nota.textContent = antes && instalada && antes !== instalada ? 'Actualizada' + (version ? ' a la ' + version : '') + '.'
+        : sola ? '' : 'Está al día.' + (version ? ' Versión instalada: ' + version : '');
     } else {
       estado = 'quieto'; punto.hidden = true;
       rotulo.textContent = 'Buscar actualización';

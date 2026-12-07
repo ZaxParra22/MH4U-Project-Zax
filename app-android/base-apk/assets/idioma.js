@@ -343,6 +343,9 @@
     "Cada nivel pone solo la imagen: su escala 3D, el suavizado de bordes, el escalado suave y su nitidez. Tus efectos (sombras incluidas), tu límite de FPS y la resolución dinámica se quedan como los tienes, y el nivel ya no sale como «Custom» por ellos.": "Each level sets only the picture: its 3D scale, edge smoothing, smooth scaling and its sharpness. Your effects (shadows included), your FPS limit and dynamic resolution stay as you have them, and the level no longer shows as «Custom» because of them.",
     "Precargar otra vez y solo lo nuevo": "Preload again, only what is new",
     "Cuando ya están precargados, el botón dice «Precargar otra vez ✓». Si al jugar aparecieron shaders nuevos, dice cuántos faltan («Precargar 12 nuevos») y al tocarlo se generan solo esos; los de antes salen de la caché en segundos.": "Once they are preloaded, the button says «Preload again ✓». If new shaders came up while playing, it says how many are missing («Preload 12 new») and tapping it generates only those; the earlier ones come from the cache in seconds.",
+    'App al día ✓': 'App up to date ✓',
+    "App al día": "App up to date",
+    "Al abrir el lanzador, si no hay versión nueva, la pastilla bajo «Novedades» dice «App al día ✓»; y la primera vez tras instalar una versión, la línea de abajo dice cuál quedó instalada.": "When the launcher opens with no new version, the pill under «What's new» says «App up to date ✓»; and the first time after installing a version, the line below says which one is installed.",
     'Precargar otra vez ✓': 'Preload again ✓',
     "Árbol de armas: cruceta, Confirmar y Volver": "Weapon tree: pad, Confirm and Back",
     "En la Herrería, con el árbol de armas en pantalla, salen a la derecha la cruceta, Confirmar, Volver y los dos botones de página para cambiar la hoja del arma. Todo con una mano.": "At the Smithy, with the weapon tree on screen, the pad, Confirm, Back and the two page buttons that change the weapon's sheet show on the right. All with one hand.",
@@ -415,7 +418,8 @@
                   [/^Biblioteca y \.id guardados en «([^»]*)»\.( Los anteriores quedaron en «anteriores»\.)?$/, (m, c, a) => 'Library and .id saved in «' + c + '».' + (a ? ' The previous ones are in «anteriores».' : '')],
                   // (0.0.1 · 225) the two files «Recompilar» makes, in the list of the game's files: their note had no English
                   [/ \(lo genera «Recompilar»\)$/, ' (made by «Recompile»)'],
-                  [/^Precargar (\d+) nuevos?$/, (m, n) => 'Preload ' + n + ' new']];
+                  [/^Precargar (\d+) nuevos?$/, (m, n) => 'Preload ' + n + ' new'],
+                  [/^Actualizada a la (.+)\.$/, 'Updated to $1.'], [/^Actualizada\.$/, 'Updated.']];
   const ATTRS = ['aria-label', 'placeholder', 'title'];
   const KEY = 'zax-idioma';
   let lang = 'es';

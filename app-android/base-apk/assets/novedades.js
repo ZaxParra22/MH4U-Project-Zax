@@ -14,6 +14,7 @@
       ["boton", "Árbol de armas: cruceta, Confirmar y Volver", "En la Herrería, con el árbol de armas en pantalla, salen a la derecha la cruceta, Confirmar, Volver y los dos botones de página para cambiar la hoja del arma. Todo con una mano."],
       ["ajustes", "Tus ajustes gráficos se quedan", "El límite de FPS, la calidad y la resolución que eliges a mano ya no vuelven solos a «Sin límite» ni a otro nivel: al cambiarlos tú, «Automático» se apaga y todo queda como lo pusiste."],
       ["ajustes", "Niveles de calidad que sí se aplican", "Cada nivel pone solo la imagen: su escala 3D, el suavizado de bordes, el escalado suave y su nitidez. Tus efectos (sombras incluidas), tu límite de FPS y la resolución dinámica se quedan como los tienes, y el nivel ya no sale como «Custom» por ellos."],
+      ["escudo", "App al día", "Al abrir el lanzador, si no hay versión nueva, la pastilla bajo «Novedades» dice «App al día ✓»; y la primera vez tras instalar una versión, la línea de abajo dice cuál quedó instalada."],
       ["pantalla", "Precargar otra vez y solo lo nuevo", "Cuando ya están precargados, el botón dice «Precargar otra vez ✓». Si al jugar aparecieron shaders nuevos, dice cuántos faltan («Precargar 12 nuevos») y al tocarlo se generan solo esos; los de antes salen de la caché en segundos."],
       ["gema", "Barra de vida de los monstruos: se apaga", "El interruptor de la barra de vida de los monstruos en Añadidos › Barras de caza vuelve a funcionar: apagada, la barra desaparece."],
     ],
