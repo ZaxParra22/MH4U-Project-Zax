@@ -5,7 +5,7 @@
 // Los iconos son propios, de trazo blanco sobre el negro del tema.
 (() => {
   const NOVEDADES = {
-    version: '0.0.5a', actualizacion: '0.0.5a', fecha: '7-12-2026',  // (the public version: no beta, no build number)
+    version: '0.0.5b', actualizacion: '0.0.5b', fecha: '7-12-2026',  // (the public version: no beta, no build number)
     // (0.0.5) what it changes since 0.0.4 (that version's sheet is in git history)
     items: [
       ["pantalla", "Pad direccional", "Corrección menor."],

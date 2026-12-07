@@ -1289,11 +1289,13 @@ public final class ZaxMotorControls extends FrameLayout {
                 // (0.0.5a, Zax, with the supply box of a quest: «quitarlo, recuerda que es por respuesta táctil») while an
                 // item box's grid is on the screen (ZaxWorldActions.BOX) the finger picks in it: no pad over it. Its
                 // yes / no takes that flag down, so the pad still comes up there
-                if(editor==null)visible=!boardKeys && !combat && !lobby && (worldFlags&ZaxWorldActions.CINEMATIC)==0 &&
+                // (0.0.5b, Zax, with the quest counter's «Sí / No», the travel map, Gestures, Friends, the Guild Card, a
+                // quest's supply box and the rewards: «no quiero pad en estos apartados») the game's menus answer the
+                // finger now: the pad no longer comes up in any of them. Only the left and right keys stay, in a talk
+                // that asks (ZaxWorldActions.ASKS: the Caravaneer's «Sí / No»); the weapon tree keeps its own (below)
+                if(editor==null)visible=(k==padLeft||k==padRight) && !combat && (worldFlags&ZaxWorldActions.CINEMATIC)==0 &&
                         (worldFlags&ZaxWorldActions.FRONT)==0 && (worldFlags&ZaxWorldActions.LOADING)==0 &&
-                        (worldFlags&ZaxWorldActions.BOX)==0 &&
-                        ((worldFlags&ZaxWorldActions.DIALOG)==0 || (worldFlags&ZaxWorldActions.PROMPT)!=0 ||
-                         ((k==padLeft||k==padRight) && (worldFlags&ZaxWorldActions.ASKS)!=0));
+                        (worldFlags&ZaxWorldActions.DIALOG)!=0 && (worldFlags&ZaxWorldActions.ASKS)!=0;
                 else if(boardEdit)visible=false;
             }
             if(k==boxLeft||k==boxRight){
@@ -1305,8 +1307,9 @@ public final class ZaxMotorControls extends FrameLayout {
                 // (171) not in the front end any more: there the game's own «L R» sign answers the finger
                 boolean start=!hunt && (worldFlags&ZaxWorldActions.TOWN)==0 && (worldFlags&ZaxWorldActions.FRONT)==0 &&
                         (worldFlags&ZaxWorldActions.LOADING)==0;
+                // (0.0.5b) only the item box's pages in a town (BOX): no other menu shows them, as the pad
                 if(editor==null)visible=!boardKeys && !combat && !lobby && (worldFlags&ZaxWorldActions.CINEMATIC)==0 &&
-                        (worldFlags&ZaxWorldActions.DIALOG)==0 && ((worldFlags&ZaxWorldActions.BOX)!=0 || start);
+                        (worldFlags&ZaxWorldActions.DIALOG)==0 && (worldFlags&ZaxWorldActions.BOX)!=0;
                 if(editor==null)k.setContentDescription(start||treeUp?(k==boxLeft?"Página o pestaña anterior":"Página o pestaña siguiente"):k.label);
                 else if(boardEdit)visible=false;
             }

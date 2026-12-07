@@ -105,9 +105,16 @@ bool TalkAsks(RCtx* ctx, bool talking) {
         std::string drawn;
         for (int i = 0; i < talk_drawn_count; ++i)
             drawn += fmt::format(" {:08X}{}", talk_drawn[i].hash, talk_drawn[i].screen == 0 ? "" : talk_drawn[i].screen == 7 ? "t" : "?");
-        LogInfo("talk: waits at {} (word {:08X}, moved {}), ui006 bound {} kinds {:08X}, plates drawn {}, asks {}; drew{}",
+        // (0.0.5b, Zax's log of 0.0.5a: the Caravaneer's «Sí / No» waits on the message's end, 0x16, as any line does)
+        // the twelve words before the one it waits on: the message's own choice, if it has one, is among them; a line's
+        // and a question's side by side say which command it is
+        std::string before;
+        if (mapped && command >= 48 && P().GuestMapped(command - 48, 48))
+            for (u32 a = command - 48; a < command; a += 4) before += fmt::format(" {:08X}", rd32(ctx, a));
+        LogInfo("talk: waits at {} (word {:08X}, moved {}), ui006 bound {} kinds {:08X}, plates drawn {}, asks {}; before{}; drew{}",
                 !mapped ? std::string("no command") : fmt::format("kind {:02X}", kind), word, moved ? 1 : 0, plates >> 9 & 1,
-                OneScreen::PromptKinds(ctx), talk_plate_at != 0 && frames - talk_plate_at <= 2 ? 1 : 0, asks ? 1 : 0, drawn);
+                OneScreen::PromptKinds(ctx), talk_plate_at != 0 && frames - talk_plate_at <= 2 ? 1 : 0, asks ? 1 : 0,
+                before.empty() ? std::string(" -") : before, drawn);
     }
     talk_drawn_count = 0;  // (the next frame's own)
     return asks;
