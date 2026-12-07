@@ -172,8 +172,9 @@ struct Options {
     bool steady = false;
     // fps_free (0.0.4, Zax: «pongamos en ajustes de FPS liberar FPS… que esté como botón esa nota»): on, a numbered limit
     // past the screen's rate is kept as it is (the 171's way: 240 on a 120 Hz screen makes 240 frames); off (the default,
-    // the 142's way) it is the screen's own rate. With the even pace on it is always the screen's
-    bool free_fps = false;
+    // the 142's way) it is the screen's own rate. With the even pace on it is always the screen's. (0.0.4, Zax: «el
+    // rendimiento de la última beta era la idea») on unless turned off, as the beta 172 had it
+    bool free_fps = true;
     float refresh_rate = 0; // refresh_rate / MH4U_REFRESH_RATE: emulated LCD Hz, 0 = the 3DS's
     // job_poll_us / MH4U_JOB_POLL_US: with a frame-rate cap above 60, the game's job workers look for work every that
     // many microseconds instead of every 1 ms (their SleepThread in the loop at JOB_POLL_SLEEP_RET); the main thread
@@ -687,7 +688,8 @@ float RefreshRate() {
     // 142's rule, with or without the even pace: a numbered limit past the screen's rate is the screen's own rate. The
     // frames past it were never on screen; making them (240 on a 120 Hz screen) only heated the phone until it held its
     // fast cores at about half their clock (1.32 of 2.40 GHz in Zax's log of 0.0.2), and the hunt ran slower than at 120.
-    // «Sin límite» (1000) stays as it is, as it did in the 142.
+    // «Sin límite» (1000) stays as it is, as it did in the 142. Only with «Liberar FPS» off (fps_free) or the even pace on:
+    // on (the default, Zax: «el rendimiento de la última beta era la idea»), the limit is kept as the beta 172 kept it.
     if (options.fps_cap < 1000.0f && (options.steady || !options.free_fps)) {
         const float display = DisplayRate();
         if (display >= 30.0f && options.fps_cap > display * 1.02f) return display;

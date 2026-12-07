@@ -1380,7 +1380,7 @@ public final class ZaxRadial extends FrameLayout {
         if(nativeRead("fps_free")>=0){
             section("Liberar FPS");
             toggle("Liberar FPS",()->nativeRead("fps_free"),n->nativeWrite("fps_free",n));
-            note("Apagado: un límite por encima de los Hz de la pantalla se queda en los Hz de la pantalla (240 en una de 120 Hz da 120); los cuadros de más no se verían y solo calentarían el teléfono. Activado: el juego hace todos los cuadros del límite y el contador los cuenta; más batería y más calor. Con «Ritmo de FPS» activado, el tope siempre es el de la pantalla.");
+            note("Activado (de fábrica, como en la última beta): el juego hace todos los cuadros del límite que elijas, aunque pase de los Hz de la pantalla, y el contador los cuenta. Apagado: el límite se queda en los Hz de la pantalla (240 en una de 120 Hz da 120), con menos calor y batería. Con «Ritmo de FPS» activado, el tope siempre es el de la pantalla.");
         }
         // (0.2.0-beta 137, Zax: «ritmo de fps que esté debajo de donde se seleccionan los fps») the steady pace, here
         if(nativeRead("steady")>=0){
