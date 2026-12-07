@@ -1,11 +1,11 @@
-<p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.3 · Motor Zax 0.1.0" width="100%"></p>
+<p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.4 · Motor Zax 0.1.0" width="100%"></p>
 
 <p align="center"><b>Unofficial fan-made version. Distributed only through GitHub.</b></p>
 
 ## // Platforms
 
 <p align="center">
-<a href="#android"><img src="media/android.png" alt="Android: available, 0.0.3" width="32%"></a>
+<a href="#android"><img src="media/android.png" alt="Android: available, 0.0.4" width="32%"></a>
 <a href="#pc"><img src="media/pc.png" alt="PC: coming soon" width="32%"></a>
 <a href="#switch"><img src="media/switch.png" alt="Switch: coming soon" width="32%"></a>
 </p>
@@ -14,11 +14,11 @@
 
 ## // Android
 
-**Available · 0.0.3** · Android 9 or later · 64-bit (arm64)
+**Available · 0.0.4** · Android 9 or later · 64-bit (arm64)
 
-**[Download MH4U-Project-Zax-0.0.3.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
+**[Download MH4U-Project-Zax-0.0.4.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
 
-**What's new in 0.0.3:** <!--notes-en-->Second update of MH4U-Project Zax, for Android (arm64).<!--/notes-en-->
+**What's new in 0.0.4:** <!--notes-en-->Third update of MH4U-Project Zax, for Android (arm64). A full app: install it over the previous one or on its own.<!--/notes-en-->
 
 The official version is downloaded only from this repository, under **Releases**. Any other page, link or profile using this name is an impersonation.
 
@@ -83,7 +83,7 @@ Not here, on purpose: the game, the signing key and the compiled engine library 
 
 ## // Credits
 
-**MH4U-Project Zax 0.0.3 · Motor Zax 0.1.0**
+**MH4U-Project Zax 0.0.4 · Motor Zax 0.1.0**
 
 Unofficial fan-made version. Distributed only through GitHub.
 
@@ -180,9 +180,9 @@ Each entry is the licence text of something that goes inside the APK.
 
 **Versión no oficial hecha por fans. Solo se distribuye por GitHub.**
 
-**Android** disponible (0.0.3) · **PC** próximamente · **Switch** próximamente
+**Android** disponible (0.0.4) · **PC** próximamente · **Switch** próximamente
 
-**Novedades de la 0.0.3:** <!--notes-es-->Segunda actualización de MH4U-Project Zax, para Android (arm64).<!--/notes-es-->
+**Novedades de la 0.0.4:** <!--notes-es-->Tercera actualización de MH4U-Project Zax, para Android (arm64). Es la app completa: se instala encima de la anterior o sola.<!--/notes-es-->
 
 ### Descarga
 
@@ -233,7 +233,7 @@ No va aquí, a propósito: el juego, la llave de firma y la biblioteca compilada
 
 ### Créditos
 
-**MH4U-Project Zax 0.0.3 · Motor Zax 0.1.0**
+**MH4U-Project Zax 0.0.4 · Motor Zax 0.1.0**
 
 Versión no oficial hecha por fans. Solo se distribuye por GitHub.
 
@@ -327,4 +327,4 @@ Cada entrada es el texto de licencia de algo que va dentro del APK.
 
 </details>
 
-<!-- page: 0.0.3 · 0.1.0 -->
+<!-- page: 0.0.4 · 0.1.0 -->
