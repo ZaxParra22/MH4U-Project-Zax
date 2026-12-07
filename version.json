@@ -1,10 +1,10 @@
 {
-  "code": 227,
+  "code": 228,
   "name": "0.0.2",
   "notes_es": "Primera actualización de MH4U-Project Zax, para Android (arm64).",
   "notes_en": "First update of MH4U-Project Zax, for Android (arm64).",
   "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.2/MH4U-Project-Zax-0.0.2.apk",
-  "sha256": "294d0a780b78266e1eb3152a7117480834c251123928c04d499627815ed0b94d",
-  "size": 50072160,
+  "sha256": "633f1989dc4c2f44799af175f6e61b46dd1e0da381f82a838f8bfea55e724711",
+  "size": 50072161,
   "engine": "0.1.0"
 }
