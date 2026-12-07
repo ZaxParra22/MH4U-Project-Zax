@@ -1347,7 +1347,7 @@ public final class ZaxRadial extends FrameLayout {
     static final int UNLIMITED_FPS=1000;
     private void frameRate(){
         int current=nativeRead("fps_limit");if(current<0){unavailable();return;}
-        note("Todos son cuadros reales del juego. Un límite por encima de los Hz de la pantalla se queda en los Hz de la pantalla (240 en una de 120 Hz da 120): los cuadros de más no se ven y solo calientan el teléfono. «Sin límite»: tan rápido como pueda el teléfono.");
+        note("Todos son cuadros reales del juego. «Sin límite»: tan rápido como pueda el teléfono.");
         // (APK 104, Zax: «30 fps nativos, 60 nativos, 90 nativos, 120 nativos, 140 nativos, 165 nativos y 240 con limitado al
         // final») the limits offered, every one the game's own frames; the limit in use stays in the list when it is another
         int[] rates={30,60,90,120,140,165,240,UNLIMITED_FPS};
@@ -1356,6 +1356,13 @@ public final class ZaxRadial extends FrameLayout {
         Integer[] values=all.toArray(new Integer[0]);String[] labels=new String[values.length];
         for(int i=0;i<values.length;i++)labels[i]=values[i]==0?"Del juego":values[i]>=UNLIMITED_FPS?"Sin límite":values[i]+" FPS";
         choices(labels,java.util.Arrays.asList(values).indexOf(current),i->nativeWrite("fps_limit",values[i]));
+        // (0.0.4, Zax: «pongamos en ajustes de FPS liberar FPS… que esté como botón esa nota») the note on a limit past the
+        // screen's rate, now a switch: off (the 142's way) such a limit is the screen's Hz; on, it is kept as it is
+        if(nativeRead("fps_free")>=0){
+            section("Liberar FPS");
+            toggle("Liberar FPS",()->nativeRead("fps_free"),n->nativeWrite("fps_free",n));
+            note("Apagado: un límite por encima de los Hz de la pantalla se queda en los Hz de la pantalla (240 en una de 120 Hz da 120); los cuadros de más no se verían y solo calentarían el teléfono. Activado: el juego hace todos los cuadros del límite y el contador los cuenta; más batería y más calor. Con «Ritmo de FPS» activado, el tope siempre es el de la pantalla.");
+        }
         // (0.2.0-beta 137, Zax: «ritmo de fps que esté debajo de donde se seleccionan los fps») the steady pace, here
         if(nativeRead("steady")>=0){
             section("Ritmo de FPS");

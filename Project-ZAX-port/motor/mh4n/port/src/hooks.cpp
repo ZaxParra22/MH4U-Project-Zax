@@ -170,6 +170,10 @@ struct Options {
     // stutter seen. Its old key (steady) is not read: it stood off in the players' files. (0.2.0-beta 135, Zax: «que los
     // fps dinámicos en el sistema no estén activados, solo por botón») Off unless set on: the menu's «Paso parejo»
     bool steady = false;
+    // fps_free (0.0.4, Zax: «pongamos en ajustes de FPS liberar FPS… que esté como botón esa nota»): on, a numbered limit
+    // past the screen's rate is kept as it is (the 171's way: 240 on a 120 Hz screen makes 240 frames); off (the default,
+    // the 142's way) it is the screen's own rate. With the even pace on it is always the screen's
+    bool free_fps = false;
     float refresh_rate = 0; // refresh_rate / MH4U_REFRESH_RATE: emulated LCD Hz, 0 = the 3DS's
     // job_poll_us / MH4U_JOB_POLL_US: with a frame-rate cap above 60, the game's job workers look for work every that
     // many microseconds instead of every 1 ms (their SleepThread in the loop at JOB_POLL_SLEEP_RET); the main thread
@@ -419,6 +423,8 @@ void Set(Options& o, const std::string& key, const std::string& value) {
         o.limiter_sleep = IsOn(value);
     } else if (key == "even_pace") {
         o.steady = IsOn(value);
+    } else if (key == "fps_free") {
+        o.free_fps = IsOn(value);
     } else if (key == "refresh_rate") {
         o.refresh_rate = std::max(0.0f, std::strtof(value.c_str(), nullptr));
     } else if (key == "job_poll_all") {
@@ -682,7 +688,7 @@ float RefreshRate() {
     // frames past it were never on screen; making them (240 on a 120 Hz screen) only heated the phone until it held its
     // fast cores at about half their clock (1.32 of 2.40 GHz in Zax's log of 0.0.2), and the hunt ran slower than at 120.
     // «Sin límite» (1000) stays as it is, as it did in the 142.
-    if (options.fps_cap < 1000.0f) {
+    if (options.fps_cap < 1000.0f && (options.steady || !options.free_fps)) {
         const float display = DisplayRate();
         if (display >= 30.0f && options.fps_cap > display * 1.02f) return display;
     }
@@ -6442,7 +6448,7 @@ bool SetOption(const std::string& key, const std::string& value) {
     }
     // the options the hooks read each time they run; the others are applied once at start-up
     static constexpr std::string_view live[] = {
-        "fps", "refresh_rate", "even_pace", "dither", "stereo_3d", "antialiasing", "fov", "render_flags_set", "render_flags_clear",
+        "fps", "refresh_rate", "even_pace", "fps_free", "dither", "stereo_3d", "antialiasing", "fov", "render_flags_set", "render_flags_clear",
         "kick",
         "target", "skip", "skip_panel", "skip_hint", "skip_end", "skip_end_hold", "touch_overlay",
         "quest_overlay", "target_overlay",
@@ -6459,7 +6465,7 @@ bool SetOption(const std::string& key, const std::string& value) {
     }
     Set(options, key, value);
     PublishSceneSwitches(options);
-    if ((key == "refresh_rate" || key == "fps" || key == "even_pace") && frames > 0) {
+    if ((key == "refresh_rate" || key == "fps" || key == "even_pace" || key == "fps_free") && frames > 0) {
         ApplyRefreshRate(true); // 0: the 3DS's (0.0.4: a limit past the screen's rate is the screen's, as in the 142)
     }
     if (key == "touch_overlay" || key == "quest_overlay" || key == "target_overlay") {

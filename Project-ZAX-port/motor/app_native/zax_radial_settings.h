@@ -21,6 +21,9 @@ constexpr Setting settings[] = {
     // (0.2.0-beta 135, Zax: «que los fps dinámicos en el sistema no estén activados, solo por botón») off unless the
     // player turns it on with its switch
     {"steady",Kind::GameSwitch,"even_pace",0,0,1},
+    // (0.0.4, Zax: «liberar FPS… que esté como botón esa nota») a limit past the screen's rate kept as it is: off unless
+    // turned on (hooks.cpp RefreshRate)
+    {"fps_free",Kind::GameSwitch,"fps_free",0,0,1},
     {"dither",Kind::GameSwitch,"dither",0,0,1},
     {"antialiasing",Kind::GameSwitch,"antialiasing",1,0,1},
     {"smooth_scale",Kind::ScaleFilter,"SmoothScale",1,0,1},

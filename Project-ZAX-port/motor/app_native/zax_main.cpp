@@ -35,6 +35,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <ctime>
 #include <fstream>
 #include <iterator>
@@ -221,6 +222,10 @@ struct Publicado {
 std::atomic<uint32_t> g_cuadro_us{33333};  // (171) the time of the game's last frame, for a touch's button press
 int g_despertador = -1;       // an eventfd: a publication or any event SDL takes wakes the main loop's wait at once
 bool g_compartidas = false;   // the renderer's buffers are shown as they are (zax_pantallas.h)
+// (0.0.4, Zax: «quiero sin demoras el mando, quiero directo») a controller's press goes to the game from its own thread,
+// woken by the event itself: it no longer waits for the main loop's turn, which may be in a present waiting on a vsync
+int g_mando_fd = -1;          // an eventfd: a controller's button or stick moved
+std::mutex g_envio_m;         // one sender at a time: the main loop's and the controller's thread
 std::atomic<bool> g_tactil_oculta{true};  // the touch screen isn't shown: the renderer may leave its draws out
 
 void Despertar() {
@@ -266,8 +271,20 @@ private:
     }
 } g_sumidero;
 
-bool SDLCALL AlEvento(void*, SDL_Event*) {  // (on the thread that adds the event)
+bool SDLCALL AlEvento(void*, SDL_Event* ev) {  // (on the thread that adds the event)
     Despertar();
+    if (g_mando_fd >= 0 && ev != nullptr) {
+        switch (ev->type) {
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP: case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN: case SDL_EVENT_JOYSTICK_BUTTON_UP: case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+        case SDL_EVENT_JOYSTICK_HAT_MOTION: {
+            const uint64_t uno = 1;
+            (void)!write(g_mando_fd, &uno, sizeof uno);
+            break;
+        }
+        default: break;
+        }
+    }
     return true;
 }
 
@@ -1284,6 +1301,7 @@ int main(int argc, char* argv[]) {
         const char* cpu = std::getenv("MH4U_PRESENT_CPU");  // (=1: the pixels read back and uploaded, a test)
         g_compartidas = zax_pantallas_iniciar(sdl) && !(cpu != nullptr && *cpu == '1');
         g_despertador = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+        g_mando_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
         if (g_despertador >= 0) SDL_AddEventWatch(AlEvento, nullptr);
         std::fprintf(stderr, "[Info] App: the screens reach the window %s\n",
                      g_compartidas ? "without a copy (the renderer's own buffers)" : "through a copy of their pixels");
@@ -1431,7 +1449,7 @@ int main(int argc, char* argv[]) {
     };
 
     // the controls to the game: a controller's buttons and sticks (the touch controls go by Java), Val Habar's own
-    const auto enviar = [&] {
+    const auto enviar_cuerpo = [&] {
         mh4n::InputState in{};
         // (0.2.0-beta 96) the controllers through «Mandos» (zax_mandos.h): its table, its dead zones, its own actions
         bool fijar = false;
@@ -1447,6 +1465,30 @@ int main(int argc, char* argv[]) {
             }
         }
     };
+    const auto enviar = [&] {
+        std::lock_guard<std::mutex> l(g_envio_m);
+        enviar_cuerpo();
+    };
+    // (0.0.4) the controller's own sender: asleep until a press or a stick's move wakes it (and every 4 ms while a
+    // controller is connected, in case the system sends one without an event); nothing at all without a controller
+    std::atomic<bool> mando_sigue{true};
+    std::thread hilo_mando;
+    if (g_mando_fd >= 0) {
+        hilo_mando = std::thread([&] {
+            prctl(PR_SET_NAME, "zax-mando", 0, 0, 0);
+            pollfd f{g_mando_fd, POLLIN, 0};
+            while (mando_sigue.load(std::memory_order_relaxed)) {
+                const bool hay = zax_mandos::Conectado();
+                if (poll(&f, 1, hay ? 4 : 250) > 0) {
+                    uint64_t cuenta = 0;
+                    (void)!read(g_mando_fd, &cuenta, sizeof cuenta);
+                }
+                if (!mando_sigue.load(std::memory_order_relaxed)) break;
+                if (!hay && !zax_mandos::Conectado()) continue;
+                enviar();
+            }
+        });
+    }
 
     u64 ultimo_presente = 0, ultima_entrada = 0, ultimo_cuadro_presente = 0;
     bool nueva = false;        // something new to show
@@ -1731,9 +1773,8 @@ int main(int argc, char* argv[]) {
                     const int n = zax_pantallas_esperas(pantallas, 2, esperas, 3);
                     pollfd fds[4] = {{g_despertador, POLLIN, 0}};
                     for (int i = 0; i < n; ++i) fds[1 + i] = pollfd{esperas[i], POLLIN, 0};
-                    // (0.0.4, Zax: «hay input lag con control o mando») with a controller connected the wait is at most
-                    // 2 ms: its presses are only seen when the loop turns, and up to 16 ms asleep was a frame of lag
-                    const int espera = zax_mandos::Conectado() ? 2 : reciente ? 4 : 16;
+                    // (0.0.4) a controller's presses no longer wait for this loop: its own thread sends them (zax-mando)
+                    const int espera = reciente ? 4 : 16;
                     if (poll(fds, static_cast<nfds_t>(1 + n), espera) > 0 && (fds[0].revents & POLLIN) != 0) {
                         uint64_t cuenta = 0;
                         (void)!read(g_despertador, &cuenta, sizeof cuenta);
@@ -1807,6 +1848,12 @@ int main(int argc, char* argv[]) {
         g_publicado.arriba = ImagenJuego{};
         g_publicado.abajo = ImagenJuego{};
     }
+    mando_sigue.store(false);
+    if (g_mando_fd >= 0) {
+        const uint64_t uno = 1;
+        (void)!write(g_mando_fd, &uno, sizeof uno);
+    }
+    if (hilo_mando.joinable()) hilo_mando.join();
     if (hilo_juego.joinable()) hilo_juego.join();
     marca.Quitar();
     if (!cerrando && (g_estado_juego.load() != 0 || !problema.empty())) {  // (the game stopped with an error: the screen

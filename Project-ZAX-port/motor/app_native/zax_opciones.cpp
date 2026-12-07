@@ -36,7 +36,7 @@ std::vector<std::pair<std::string, std::string>> g_pending;  // (for the game's 
 // (hud_<part>) and item_bar, the place an older version kept the item bar's in, are taken too.
 const std::set<std::string>& live_keys() {
     static const std::set<std::string> keys = {
-        "fps", "refresh_rate", "even_pace", "dither", "antialiasing", "fov", "render_flags_set", "render_flags_clear",
+        "fps", "refresh_rate", "even_pace", "fps_free", "dither", "antialiasing", "fov", "render_flags_set", "render_flags_clear",
         "kick", "target", "skip", "skip_panel", "skip_hint", "touch_overlay", "quest_overlay", "target_overlay",
         "hud_edges", "bloom", "motion_blur", "motion_blur_strength", "depth_of_field", "radial_blur", "haze",
         "skip_end", "skip_end_hold", "gather_all", "qol_hold_gather", "qol_flex_cancel", "qol_sharpen_cancel",
