@@ -10,6 +10,7 @@
     items: [
       ["sala", "En línea, más simple y por grupos", "Arriba: Pegar invitación, Salas, Crear sala, Unirse, Amigos, Bandeja y Servidores. En Salas salen primero las de los jugadores del port, con borde anaranjado y su etiqueta, y se filtran por Del port, Públicas, Otras de 3DS, Amigos y Local."],
       ["sala", "Invitaciones: copiar y pegar", "Dentro de una sala con vacantes, o al crear la tuya, «Copiar invitación» y «Compartir…» mandan un mensaje con su código. Quien lo copia abre En línea y entra con un toque en «Pegar invitación», o lo escribe en «Unirse», que también acepta una dirección."],
+      ["pantalla", "Precargar shaders funciona otra vez", "Al terminar, el lanzador dice cuántos shaders quedaron listos y el botón pasa a «Shaders precargados ✓». Antes leía otra carpeta y siempre decía que no terminó."],
       ["boton", "Árbol de armas: cruceta, Confirmar y Volver", "En la Herrería, con el árbol de armas en pantalla, salen a la derecha la cruceta, Confirmar, Volver y los dos botones de página para cambiar la hoja del arma. Todo con una mano."],
       ["ajustes", "Tus ajustes gráficos se quedan", "El límite de FPS, la calidad y la resolución que eliges a mano ya no vuelven solos a «Sin límite» ni a otro nivel: al cambiarlos tú, «Automático» se apaga y todo queda como lo pusiste."],
       ["ajustes", "Los niveles no tocan tus FPS", "Cada nivel de calidad pone su resolución, bordes, nitidez y sombras, y deja tu límite de FPS como está."],

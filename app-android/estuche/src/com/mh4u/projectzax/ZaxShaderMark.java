@@ -21,7 +21,11 @@ import java.util.Map;
 public final class ZaxShaderMark {
     private ZaxShaderMark() {}
 
-    private static File folder(Context c) { return new File(new File(ZaxCarpetas.motor(c), "user"), "cache/sombreadores"); }
+    // (0.0.2, Zax: «quisiera que el precargador de shaders funcione») the files are where the engine writes them now
+    // (zax_shader_load.h: user/cache/pipelines, precarga.txt and precarga-ultimo.txt): this read beta 0.1.0's
+    // cache/sombreadores, which no engine writes any more, so the launcher never saw a run end nor said «precargados»
+    private static File folder(Context c) { return new File(new File(ZaxCarpetas.motor(c), "user"), "cache/pipelines"); }
+    private static final String MARK = "precarga.txt", LAST = "precarga-ultimo.txt";
 
     private static Map<String, String> read(File file) {
         Map<String, String> values = new HashMap<>();
@@ -56,7 +60,7 @@ public final class ZaxShaderMark {
 
     /** The list was compiled alone by this version on this system and the driver's cache it left is still there. */
     public static boolean ready(Context c) {
-        Map<String, String> mark = read(new File(folder(c), "precarga.marca"));
+        Map<String, String> mark = read(new File(folder(c), MARK));
         if (!version(c).equals(mark.get("version")) || !Build.FINGERPRINT.equals(mark.get("sistema"))) return false;
         long blob = number(mark.get("blob"));
         return blob > 0 && driverBytes(c) >= blob;
@@ -64,7 +68,7 @@ public final class ZaxShaderMark {
 
     /** Before a run: the last one's result is forgotten (a run that dies leaves none). */
     public static void begin(Context c) {
-        File last = new File(folder(c), "precarga.ultima");
+        File last = new File(folder(c), LAST);
         if (last.exists() && !last.delete()) android.util.Log.w("ZaxShaderMark", "the last result could not be removed");
     }
 
@@ -73,7 +77,7 @@ public final class ZaxShaderMark {
 
     /** How the run that just ended went, in the launcher's words. */
     public static String outcome(Context c) {
-        Map<String, String> last = read(new File(folder(c), "precarga.ultima"));
+        Map<String, String> last = read(new File(folder(c), LAST));
         long done = number(last.get("hechas")), total = number(last.get("claves")), seconds = number(last.get("segundos"));
         switch ((int) number(last.get("resultado"))) {
             case 1:

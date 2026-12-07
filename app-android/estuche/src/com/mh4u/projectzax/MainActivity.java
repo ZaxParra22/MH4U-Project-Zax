@@ -181,7 +181,14 @@ public final class MainActivity extends Activity {
         // for this version of the app (ZaxShaderMark)
         @JavascriptInterface public void precargarShaders() {
             runOnUiThread(() -> {
-                if (!destroyed && !importing && !buildBusy()) openEngine(true);
+                if (destroyed) return;
+                // (0.0.2, Zax: «no hace nada al tocar») a tap that cannot start now says why, instead of nothing
+                if (importing || buildBusy()) {
+                    try { event(message("shaders").put("mensaje", "Espera un momento: el motor todavía se está preparando. Vuelve a tocar «Precargar shaders» en unos segundos.")); }
+                    catch (JSONException impossible) { throw new AssertionError(impossible); }
+                    return;
+                }
+                openEngine(true);
             });
         }
         @JavascriptInterface public boolean shadersListos() { return ZaxShaderMark.ready(MainActivity.this); }

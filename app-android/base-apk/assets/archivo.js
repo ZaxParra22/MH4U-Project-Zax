@@ -167,7 +167,7 @@ $('grantFolder').onclick=()=>kit?.autorizarCarpeta();
   }
   $('build').onclick=()=>start('build'); $('prepare').onclick=()=>start('prepare');
   $('play').onclick=()=>kit?.abrirMotor();
-  $('shaders').onclick=()=>kit?.precargarShaders?.();
+  $('shaders').onclick=()=>{message='Abriendo la precarga de shaders…';render();kit?.precargarShaders?.();};  // (0.0.2: the tap is seen at once)
   $('shadersExport').onclick=()=>kit?.exportarShaders?.();  // (148)
   $('shadersList').onclick=()=>kit?.importarListaShaders?.();  // (137: a bigger list, from the player's PC or another phone)
   $('retry').onclick=()=>{operation='build';recover=false;fallo=null;progress('Reanudando recompilación',-1);render();kit?.reintentarCompilacion();};
