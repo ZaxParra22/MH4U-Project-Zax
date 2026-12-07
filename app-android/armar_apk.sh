@@ -13,7 +13,8 @@ W=${W:-$(cd "$(dirname "$0")" && pwd)}; OUT=${OUT:-$W/entrega}; LIBS="$1"; expor
 APKSIGNER=${APKSIGNER_JAR:?falta APKSIGNER_JAR (build-tools/36.0.0/lib/apksigner.jar)}
 KS=${ZAX_KEYSTORE:?falta ZAX_KEYSTORE (tu llave de firma)}; KS_PASS=${ZAX_KS_PASS:?falta ZAX_KS_PASS}
 KEY_ALIAS=${ZAX_KEY_ALIAS:?falta ZAX_KEY_ALIAS}; KEY_PASS=${ZAX_KEY_PASS:-$KS_PASS}
-VER=${VER:-0.0.1}; COD=${COD:-89}  # (Zax, 6-12-2026: «todo el avance ahora pasa a ser MH4U-Project-Zax ver0.0.1»)
+VER=${VER:-$(sed -n 's/^#define ZAX_APP_VERSION "\(.*\)"/\1/p' "$W/../Project-ZAX-port/motor/app_native/zax_version.h")}; COD=${COD:-89}  # (0.0.2: by default the version the engine says, zax_version.h)
+#  # (Zax, 6-12-2026: «todo el avance ahora pasa a ser MH4U-Project-Zax ver0.0.1»)
 NAME=${NAME:-MH4U-Project-Zax-$VER}  # (0.0.1: el APK se llama como la versión, sin «beta» ni «prueba privada»)
 [ -d "$LIBS" ] || { echo "uso: armar_apk.sh <carpeta con libmain.so, libzaxpy.so, libzaxzig.so y los ganchos>"; exit 1; }
 mkdir -p $OUT

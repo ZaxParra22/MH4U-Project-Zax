@@ -71,7 +71,8 @@ jobs:
 
       - name: APK
         run: |
-          export VER=$(python3 -c "import json;print(json.load(open('version.json'))['name'])")
+          # (0.0.2) the version the engine says it is (zax_version.h), so a build ahead of its release still matches
+          export VER=$(sed -n 's/^#define ZAX_APP_VERSION "\(.*\)"/\1/p' Project-ZAX-port/motor/app_native/zax_version.h)
           export COD=$(python3 -c "import json;print(json.load(open('version.json'))['code'])")
           export OUT="$RUNNER_TEMP/apk"
           sh app-android/armar_apk.sh "$RUNNER_TEMP/motor"
