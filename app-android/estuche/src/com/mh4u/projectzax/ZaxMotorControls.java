@@ -103,7 +103,9 @@ public final class ZaxMotorControls extends FrameLayout {
             if(direction==0){
                 int slot=beltSlot();
                 if(slot<0 || (finger>=0 && slot!=slotAtDown))return false;
-                sprint.cancelButton();invalidateSprint();
+                // (0.0.5c, Zax: «cuando se aplica el bloqueo de correr… que pueda consumir sin dramas») with «Beber en
+                // marcha» on, an item keeps the run: the hunter drinks at a run's pace and runs on when it ends
+                if(!bebeEnMarcha()){sprint.cancelButton();invalidateSprint();}
                 beltUsePressed=true;submit();beltUsePressed=false;submit();
             } else stepItem(direction);
             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -650,6 +652,8 @@ public final class ZaxMotorControls extends FrameLayout {
     private static native boolean canTurnHere(float x,float y);
     private static native void turnCamera(float yaw,float pitch);
     private final ZaxRunLatch sprint=new ZaxRunLatch();
+    /** «Beber en marcha» (the engine's qol_drink_walk): an item used on the run keeps the run (the padlock too). */
+    private static boolean bebeEnMarcha(){try{return ZaxRadial.nativeRead("drink_walk")==1;}catch(Throwable older){return false;}}
     private ZaxWeaponProfile weaponProfile;
     private int spiritStep,spiritFrom=-1;
     private long spiritDeadline,chainDeadline;
@@ -3193,7 +3197,8 @@ public final class ZaxMotorControls extends FrameLayout {
                 // run is let go only after the press has reached the game; before, it stopped first and the hunter rolled.
                 boolean lanza=this==posture && lanzarse();
                 if(lanza)ZaxMotorControls.this.postDelayed(()->{sprint.cancelButton();invalidateSprint();submit();},260);
-                else if(pressedMask>0 && (pressedMask&(ZaxMotorControls.X|A|B|ZaxMotorControls.Y|START))!=0){sprint.cancelButton();invalidateSprint();}
+                else if(pressedMask>0 && ((pressedMask&(ZaxMotorControls.X|A|B|START))!=0 ||
+                        ((pressedMask&ZaxMotorControls.Y)!=0 && !bebeEnMarcha()))){sprint.cancelButton();invalidateSprint();}
                 rawDownX=e.getRawX();rawDownY=e.getRawY();
                 apDownX=e.getX()+getLeft()+getTranslationX();apDownY=e.getY()+getTop()+getTranslationY();
 
