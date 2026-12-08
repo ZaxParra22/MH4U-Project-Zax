@@ -60,7 +60,7 @@ final class ZaxControlPages {
     static boolean handles(String key){
         switch(key){
             case "control_type":case "custom_profiles":case "custom_lab":case "quick_switch":
-            case "gamepad_test":case "gamepad_map":case "gamepad_settings":case "gamepad_hunt":return true;
+            case "gamepad_test":case "gamepad_map":case "gamepad_settings":case "gamepad_hunt":case "gamepad_manual":return true;
             default:return false;
         }
     }
@@ -77,6 +77,7 @@ final class ZaxControlPages {
             case "gamepad_map":mapa(k);break;
             case "gamepad_settings":ajustesMando(k);break;
             case "gamepad_hunt":ajustesCaza(k);break;
+            case "gamepad_manual":manual(k);break;
             default:break;
         }
     }
@@ -510,6 +511,10 @@ final class ZaxControlPages {
     }
 
     // ════════════════════════════════════ Mandos ════════════════════════════════════
+    private static String L(String es,String en){return ZaxLang.english()?en:es;}
+    /** (0.0.5c, Zax approved docs/propuestas «propuesta-mandos»: «que sea directo, limpio… que solo se auto ajuste») the
+     *  controller's essentials: what is connected, its tester on a screen of its own, the automatic tuning, its symbols,
+     *  the vibration; the rest («Asignar botones», «Ajuste a mano») a touch away. */
     private static void prueba(Kit k){
         Context c=k.game();
         float[] v=ZaxMandos.vivo();
@@ -518,23 +523,32 @@ final class ZaxControlPages {
             return;
         }
         String nombre=ZaxMandos.nombre();
-        String bat=v!=null && v[38]>=0?" · batería "+(int)v[38]+" %":"";
-        k.box().addView(k.text(v==null||v[0]==0?"Ningún mando conectado. Conecta uno por Bluetooth o cable.":
-                (nombre.isEmpty()?"Mando":nombre)+bat+(v[0]>1?" · "+(int)v[0]+" conectados (manda el último que se usa)":""),15,IVORY));
-        k.segmented("Símbolos en pantalla",new String[]{"Automático","PlayStation","Xbox","Genérico"},ZaxMandos.get(c,"simbolos",0),
-                i->{ZaxMandos.set(c,"simbolos",i);return true;});
-        k.section("Prueba y mapeado en vivo");
-        Prueba prueba=new Prueba(c);
-        k.box().addView(prueba,new LinearLayout.LayoutParams(-1,k.dp(230)));
-        k.note("Naranja: pulsado ahora. Las palancas muestran el punto real y su rastro; el círculo rojo es la zona muerta. Mientras esta página está abierta, el juego no recibe nada del mando.");
-        k.tool("Calibrar palancas (asistente)","stick_mode",prueba::calibrar);
-        k.tool("Probar la vibración","wave",()->ZaxMandos.vibrar(250));
-        k.section("Calibración");
+        String bat=v!=null && v[38]>=0?" · "+L("batería ","battery ")+(int)v[38]+" %":"";
+        k.box().addView(k.text(v==null||v[0]==0?L("Ningún mando conectado. Conecta uno por Bluetooth o cable.","No controller connected. Connect one by Bluetooth or cable."):
+                (nombre.isEmpty()?L("Mando","Controller"):nombre)+bat+(v[0]>1?" · "+(int)v[0]+L(" conectados (manda el último que se usa)"," connected (the last one used leads)"):""),15,IVORY));
+        k.tool(L("Probar mando","Test the controller"),"stick_mode",()->ZaxProbador.abrir(k.game()));
+        k.toggle(L("Ajuste automático","Automatic tuning"),()->ZaxMandos.get(c,"auto",1),x->ZaxMandos.set(c,"auto",x));
+        k.note(L("Activado: el port mide solo cuánto tiembla cada palanca en reposo y hasta dónde llega, y ajusta sus zonas muertas mientras juegas. No tienes que tocar nada.",
+                 "On: the port measures by itself how much each stick wobbles at rest and how far it reaches, and tunes its dead zones while you play. Nothing to touch."));
+        int fam=ZaxMandos.get(c,"simbolos",0),at=0;
+        for(int i=0;i<ZaxMandos.SIMBOLOS_FAMILIA.length;i++)if(ZaxMandos.SIMBOLOS_FAMILIA[i]==fam)at=i;
+        k.segmented(L("Símbolos en pantalla","On-screen symbols"),ZaxMandos.SIMBOLOS,at,i->{ZaxMandos.set(c,"simbolos",ZaxMandos.SIMBOLOS_FAMILIA[i]);return true;});
+        k.tool(L("Probar la vibración","Test the vibration"),"wave",()->ZaxMandos.vibrar(250));
+        k.tool(L("Asignar botones","Assign buttons"),"buttons",()->{k.close();ZaxControlScreen.show(k.game(),"gamepad_map");});
+        k.tool(L("Ajuste a mano","Manual tuning"),"setting",()->{k.close();ZaxControlScreen.show(k.game(),"gamepad_manual");});
+    }
+    /** (0.0.5c) «Ajuste a mano»: the curve, the dead zones and the trigger, as before; the automatic tuning goes off when
+     *  one of them is moved by hand. */
+    private static void manual(Kit k){
+        Context c=k.game();
+        k.note(L("Con «Ajuste automático» activado, el port cambia estas zonas solo; si mueves una a mano, el automático se apaga.",
+                 "With «Automatic tuning» on, the port changes these zones by itself; moving one by hand turns the automatic tuning off."));
+        java.util.function.BiConsumer<String,Integer> mano=(key,x)->{ZaxMandos.set(c,"auto",0);ZaxMandos.set(c,key,x);};
         k.segmented("Curva de respuesta",new String[]{"Lineal","Suave","Rápida"},ZaxMandos.get(c,"curva",1),i->{ZaxMandos.set(c,"curva",i);return true;});
-        k.bar("Zona muerta · palanca izquierda",ZaxMandos.get(c,"dzIzq",10),0,40,x->{ZaxMandos.set(c,"dzIzq",x);return true;},x->x+" %");
-        k.bar("Zona muerta · palanca derecha",ZaxMandos.get(c,"dzDer",12),0,40,x->{ZaxMandos.set(c,"dzDer",x);return true;},x->x+" %");
-        k.bar("Zona muerta exterior · izquierda",ZaxMandos.get(c,"dzIzqFuera",95),60,100,x->{ZaxMandos.set(c,"dzIzqFuera",x);return true;},x->x+" %");
-        k.bar("Zona muerta exterior · derecha",ZaxMandos.get(c,"dzDerFuera",95),60,100,x->{ZaxMandos.set(c,"dzDerFuera",x);return true;},x->x+" %");
+        k.bar("Zona muerta · palanca izquierda",ZaxMandos.get(c,"dzIzq",10),0,40,x->{mano.accept("dzIzq",x);return true;},x->x+" %");
+        k.bar("Zona muerta · palanca derecha",ZaxMandos.get(c,"dzDer",12),0,40,x->{mano.accept("dzDer",x);return true;},x->x+" %");
+        k.bar("Zona muerta exterior · izquierda",ZaxMandos.get(c,"dzIzqFuera",95),60,100,x->{mano.accept("dzIzqFuera",x);return true;},x->x+" %");
+        k.bar("Zona muerta exterior · derecha",ZaxMandos.get(c,"dzDerFuera",95),60,100,x->{mano.accept("dzDerFuera",x);return true;},x->x+" %");
         k.bar("Anti-zona muerta",ZaxMandos.get(c,"anti",0),0,40,x->{ZaxMandos.set(c,"anti",x);return true;},x->x+" %");
         k.bar("El gatillo cuenta como pulsado desde",ZaxMandos.get(c,"gatillo",50),5,95,x->{ZaxMandos.set(c,"gatillo",x);return true;},x->x+" %");
     }
@@ -558,7 +572,7 @@ final class ZaxControlPages {
             Context ctx=getContext();
             int fam=ZaxMandos.familia(ctx,v);
             float w=getWidth(),h=getHeight(),u=h/10f;
-            p.setStyle(Paint.Style.FILL);p.setColor(0xff0c0c0c);c.drawRoundRect(new RectF(0,0,w,h),u*.6f,u*.6f,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(0xff0c0c0c);c.drawRect(new RectF(0,0,w,h),p);
             if(v!=null){
                 for(int i=0;i<ZaxMandos.ENTRADAS;i++){
                     boolean on=v[2+i]>.5f;
@@ -587,8 +601,8 @@ final class ZaxControlPages {
             for(int i=0;i<4;i++){
                 float x=dx+off[i][0]*d,y=dy+off[i][1]*d;
                 boolean on=val(cruz[i])>.5f;
-                p.setStyle(Paint.Style.FILL);p.setColor(on?0xff3a3a3a:0xff262626);c.drawRoundRect(new RectF(x-u*.45f,y-u*.45f,x+u*.45f,y+u*.45f),u*.12f,u*.12f,p);
-                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(u*.08f);p.setColor(on?NARANJA:0xff8a8a8a);c.drawRoundRect(new RectF(x-u*.45f,y-u*.45f,x+u*.45f,y+u*.45f),u*.12f,u*.12f,p);
+                p.setStyle(Paint.Style.FILL);p.setColor(on?0xff3a3a3a:0xff262626);c.drawRect(new RectF(x-u*.45f,y-u*.45f,x+u*.45f,y+u*.45f),p);
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(u*.08f);p.setColor(on?NARANJA:0xff8a8a8a);c.drawRect(new RectF(x-u*.45f,y-u*.45f,x+u*.45f,y+u*.45f),p);
                 flecha(c,x,y,u*.22f,i,on);
             }
             float fx=w-u*1.9f,fy=h*.64f;
@@ -637,9 +651,9 @@ final class ZaxControlPages {
         }
         private void pildora(Canvas c,float x,float y,float w,float h,String t,float val,boolean barra){
             boolean on=val>.5f;
-            p.setStyle(Paint.Style.FILL);p.setColor(on?0xff3a3a3a:0xff262626);c.drawRoundRect(new RectF(x,y,x+w,y+h),h/2,h/2,p);
-            if(barra && val>0){p.setColor(NARANJA);c.drawRoundRect(new RectF(x+h*.2f,y+h*.78f,x+h*.2f+(w-h*.4f)*val,y+h*.92f),h*.07f,h*.07f,p);}
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(h*.07f);p.setColor(on?NARANJA:0xff8a8a8a);c.drawRoundRect(new RectF(x,y,x+w,y+h),h/2,h/2,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(on?0xff3a3a3a:0xff262626);c.drawRect(new RectF(x,y,x+w,y+h),p);
+            if(barra && val>0){p.setColor(NARANJA);c.drawRect(new RectF(x+h*.2f,y+h*.78f,x+h*.2f+(w-h*.4f)*val,y+h*.92f),p);}
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(h*.07f);p.setColor(on?NARANJA:0xff8a8a8a);c.drawRect(new RectF(x,y,x+w,y+h),p);
             p.setStyle(Paint.Style.FILL);p.setColor(IVORY);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(h*.38f);
             c.drawText(ZaxLang.t(t)+(barra?" "+Math.round(val*100)+" %":""),x+w/2,y+h/2-(p.descent()+p.ascent())/2-(barra?h*.06f:0),p);
         }

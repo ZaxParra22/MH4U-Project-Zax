@@ -114,7 +114,13 @@ final class ZaxMandos {
     }
     static boolean motorListo(){try{nativeVivo(new float[V_N]);return true;}catch(UnsatisfiedLinkError e){return false;}}
     static String nombre(){try{String n=nativeNombre();return n==null?"":n;}catch(UnsatisfiedLinkError e){return "";}}
-    static void probar(boolean on){try{nativeProbar(on);}catch(UnsatisfiedLinkError ignored){}}
+    /** (0.0.5c) the game gets nothing from the controller while any of the port's own screens reads it (the tester, the
+     *  menu driven with the controller): each asks and lets go, the engine is told on the first and the last. */
+    private static int lectores;
+    static void probar(boolean on){
+        lectores=Math.max(0,lectores+(on?1:-1));
+        try{nativeProbar(lectores>0);}catch(UnsatisfiedLinkError ignored){}
+    }
     static void vibrar(int ms){try{nativeVibrar(ms);}catch(UnsatisfiedLinkError ignored){}}
     /** Whether a controller is being used: its last input after the last touch on the screen. */
     static boolean enUso(float[] v,long msDesdeToque){
@@ -122,7 +128,10 @@ final class ZaxMandos {
     }
 
     // ---- how its inputs are called: by the controller's family (SDL's type), or as the player chose
-    static final int SIMB_AUTO=0,SIMB_PS=1,SIMB_XBOX=2,SIMB_GENERICO=3;
+    static final int SIMB_AUTO=0,SIMB_PS=1,SIMB_XBOX=2,SIMB_GENERICO=3,SIMB_NINTENDO=4;
+    /** The choices of «Símbolos en pantalla», in their order, and the family each stands for. */
+    static final String[] SIMBOLOS={"Automático","PlayStation","Xbox","Nintendo","Genérico"};
+    static final int[] SIMBOLOS_FAMILIA={SIMB_AUTO,SIMB_PS,SIMB_XBOX,SIMB_NINTENDO,SIMB_GENERICO};
     static int familia(Context c,float[] v){
         int elegido=get(c,"simbolos",SIMB_AUTO);
         if(elegido!=SIMB_AUTO)return elegido;
@@ -130,35 +139,66 @@ final class ZaxMandos {
         // SDL_GamepadType: 2 Xbox 360, 3 Xbox One, 4 PS3, 5 PS4, 6 PS5
         if(tipo==4||tipo==5||tipo==6)return SIMB_PS;
         if(tipo==2||tipo==3)return SIMB_XBOX;
+        // (0.0.5c, Zax: «que cambie según el formato: Xbox, PS, Switch») SDL_GamepadType 7 Pro, 8/9/10 the Joy-Cons
+        if(tipo>=7&&tipo<=10)return SIMB_NINTENDO;
         return SIMB_GENERICO;
     }
     static String nombreEntrada(int familia,int i){
         if(i<0)return "Sin asignar";
         switch(i){
-            case SUR:return familia==SIMB_PS?"Cruz":familia==SIMB_XBOX?"A":"Botón 1 (abajo)";
-            case ESTE:return familia==SIMB_PS?"Círculo":familia==SIMB_XBOX?"B":"Botón 2 (derecha)";
-            case OESTE:return familia==SIMB_PS?"Cuadrado":familia==SIMB_XBOX?"X":"Botón 3 (izquierda)";
-            case NORTE:return familia==SIMB_PS?"Triángulo":familia==SIMB_XBOX?"Y":"Botón 4 (arriba)";
-            case ATRAS:return familia==SIMB_PS?"Crear":familia==SIMB_XBOX?"Vista":"Select";
-            case GUIA:return "Botón central";
-            case INICIO:return familia==SIMB_PS?"Options":familia==SIMB_XBOX?"Menú":"Start";
+            case SUR:return familia==SIMB_PS?"Cruz":familia==SIMB_XBOX?"A":familia==SIMB_NINTENDO?"B":"Botón 1 (abajo)";
+            case ESTE:return familia==SIMB_PS?"Círculo":familia==SIMB_XBOX?"B":familia==SIMB_NINTENDO?"A":"Botón 2 (derecha)";
+            case OESTE:return familia==SIMB_PS?"Cuadrado":familia==SIMB_XBOX?"X":familia==SIMB_NINTENDO?"Y":"Botón 3 (izquierda)";
+            case NORTE:return familia==SIMB_PS?"Triángulo":familia==SIMB_XBOX?"Y":familia==SIMB_NINTENDO?"X":"Botón 4 (arriba)";
+            case ATRAS:return familia==SIMB_PS?"Crear":familia==SIMB_XBOX?"Vista":familia==SIMB_NINTENDO?"−":"Select";
+            case GUIA:return familia==SIMB_NINTENDO?"Home":"Botón central";
+            case INICIO:return familia==SIMB_PS?"Options":familia==SIMB_XBOX?"Menú":familia==SIMB_NINTENDO?"+":"Start";
             case CLIC_IZQ:return familia==SIMB_PS?"L3":familia==SIMB_XBOX?"Clic palanca izq.":"Clic izquierdo";
             case CLIC_DER:return familia==SIMB_PS?"R3":familia==SIMB_XBOX?"Clic palanca der.":"Clic derecho";
-            case HOMBRO_IZQ:return familia==SIMB_PS?"L1":familia==SIMB_XBOX?"LB":"Hombro izquierdo";
-            case HOMBRO_DER:return familia==SIMB_PS?"R1":familia==SIMB_XBOX?"RB":"Hombro derecho";
+            case HOMBRO_IZQ:return familia==SIMB_PS?"L1":familia==SIMB_XBOX?"LB":familia==SIMB_NINTENDO?"L":"Hombro izquierdo";
+            case HOMBRO_DER:return familia==SIMB_PS?"R1":familia==SIMB_XBOX?"RB":familia==SIMB_NINTENDO?"R":"Hombro derecho";
             case ARRIBA:return "Cruceta arriba";
             case ABAJO:return "Cruceta abajo";
             case IZQUIERDA:return "Cruceta izquierda";
             case DERECHA:return "Cruceta derecha";
-            case EXTRA:return familia==SIMB_XBOX?"Compartir":familia==SIMB_PS?"Micrófono":"Extra";
+            case EXTRA:return familia==SIMB_XBOX?"Compartir":familia==SIMB_PS?"Micrófono":familia==SIMB_NINTENDO?"Captura":"Extra";
             case TRASERO_D1:return "Trasero P1";
             case TRASERO_I1:return "Trasero P3";
             case TRASERO_D2:return "Trasero P2";
             case TRASERO_I2:return "Trasero P4";
             case PANEL:return "Panel táctil";
-            case GATILLO_IZQ:return familia==SIMB_PS?"L2":familia==SIMB_XBOX?"LT":"Gatillo izquierdo";
-            case GATILLO_DER:return familia==SIMB_PS?"R2":familia==SIMB_XBOX?"RT":"Gatillo derecho";
+            case GATILLO_IZQ:return familia==SIMB_PS?"L2":familia==SIMB_XBOX?"LT":familia==SIMB_NINTENDO?"ZL":"Gatillo izquierdo";
+            case GATILLO_DER:return familia==SIMB_PS?"R2":familia==SIMB_XBOX?"RT":familia==SIMB_NINTENDO?"ZR":"Gatillo derecho";
             default:return "Extra "+(i-20);
         }
     }
+
+    /** (0.0.5c) the button that confirms in the port's own screens, and the one that goes back: Nintendo's are swapped. */
+    static int confirmar(int familia){return familia==SIMB_NINTENDO?ESTE:SUR;}
+    static int volver(int familia){return familia==SIMB_NINTENDO?SUR:ESTE;}
+
+    // ---- (0.0.5c, Zax: «simplifica algunas funciones de mando, como que solo se auto ajuste») «Ajuste automático»
+    private static float ruidoIzq,ruidoDer,alcanceIzq,alcanceDer;private static long quieto,guardado;
+    /** On: the sticks' own rest (how much they wobble untouched) gives their inner dead zone, and how far they really
+     *  reach gives the outer one; measured while the controller is used, saved when it changes. */
+    static void autoAjuste(Context c,float[] v){
+        if(v==null||v[0]==0||get(c,"auto",1)==0)return;
+        long ahora=android.os.SystemClock.uptimeMillis();
+        boolean botones=false;for(int i=0;i<ENTRADAS;i++)if(v[2+i]>.5f){botones=true;break;}
+        float mi=(float)Math.hypot(v[30],v[31]),md=(float)Math.hypot(v[32],v[33]);
+        // at rest: the wobble, kept as the largest seen in the last few seconds
+        if(!botones && mi<.3f && md<.3f){
+            if(quieto==0)quieto=ahora;
+            if(ahora-quieto>600){ruidoIzq=Math.max(ruidoIzq*.995f,mi);ruidoDer=Math.max(ruidoDer*.995f,md);}
+        }else quieto=0;
+        if(mi>.6f)alcanceIzq=Math.max(alcanceIzq,Math.min(1f,mi));
+        if(md>.6f)alcanceDer=Math.max(alcanceDer,Math.min(1f,md));
+        if(ahora-guardado<5000)return;
+        guardado=ahora;
+        cambia(c,"dzIzq",Math.max(4,Math.min(25,Math.round(ruidoIzq*100)+4)));
+        cambia(c,"dzDer",Math.max(4,Math.min(25,Math.round(ruidoDer*100)+4)));
+        if(alcanceIzq>.6f)cambia(c,"dzIzqFuera",Math.max(80,Math.min(100,Math.round(alcanceIzq*100)-2)));
+        if(alcanceDer>.6f)cambia(c,"dzDerFuera",Math.max(80,Math.min(100,Math.round(alcanceDer*100)-2)));
+    }
+    private static void cambia(Context c,String k,int v){if(Math.abs(get(c,k,-100)-v)>=2)set(c,k,v);}
 }

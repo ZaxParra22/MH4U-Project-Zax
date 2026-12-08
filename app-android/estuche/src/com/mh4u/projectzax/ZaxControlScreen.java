@@ -139,6 +139,7 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
         }
         box.removeAllViews();
         String nombre="";for(String[] s:SECCIONES)if(s[0].equals(key))nombre=s[1];
+        if(key.equals("gamepad_manual"))nombre="Ajuste a mano";  // (0.0.5c)
         TextView h=text(nombre,17,IVORY);h.setTypeface(Typeface.DEFAULT_BOLD);h.setPadding(0,0,0,dp(8));box.addView(h);
         if(key.equals("button_style")){estilo();colores();}
         else if(key.equals("control_type")){
@@ -149,6 +150,7 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
             section("Estilo y botones del mando");ZaxControlPages.page("gamepad_map",this);
             section("Ajustes del mando");ZaxControlPages.page("gamepad_settings",this);
             section("Para cazar");ZaxControlPages.page("gamepad_hunt",this);
+            section("Ajuste a mano");ZaxControlPages.page("gamepad_manual",this);
         }else ZaxControlPages.page(key,this);
         vista.invalidate();
     }

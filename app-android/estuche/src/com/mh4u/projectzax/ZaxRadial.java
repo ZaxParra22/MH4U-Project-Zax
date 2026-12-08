@@ -448,13 +448,14 @@ public final class ZaxRadial extends FrameLayout {
         ZaxMotorControls.syncVisibility(game,true);
         if(dragged)dockAt(rawX,rawY);
         position(host.getWidth(),host.getHeight());publishArea();
-        refresh();requestFocus();enter(block,false);live=this;updateApply();
+        refresh();requestFocus();enter(block,false);live=this;updateApply();padStart();
     }
     public void dismiss(){
         closeEditor();closeDialog();if(helpView.getVisibility()==VISIBLE)closeHelp();
         // (0.0.5c) the menu closed by going to one of its screens: what was changed stays (applied)
         pending.clear();sinceApply=0;
         if(live==this)live=null;
+        padStop();
         if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);
         ZaxMenuArea.clear();
         ZaxMotorControls.syncVisibility(game,false);
@@ -766,6 +767,7 @@ public final class ZaxRadial extends FrameLayout {
                     list.addView(row,lp);if(on)selected=row;
                 }
             }else if(level==2){
+                padItems.clear();
                 final List<String> pinnedNow=tree.hasQuick()?pinned(game):java.util.Collections.emptyList();
                 List<ZaxMenuTree.Entry> groups=tree.values(1);int ag=tree.at(1);
                 up.setEnabled(ag>0||active>0);down.setEnabled(ag+1<groups.size()||active+1<groups.get(ag).children.size());
@@ -790,9 +792,11 @@ public final class ZaxRadial extends FrameLayout {
                         row.setTag("set:"+e.key);
                         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,dp(42));lp.bottomMargin=dp(4);
                         list.addView(row,lp);if(on)selected=row;
+                        padItems.add(new PadItem(row,gg,ii,null,main));
                         if(controls!=null)for(Control c:controls){
                             if(c==main)continue;
                             LinearLayout sub=subSetting(c);
+                            padItems.add(new PadItem(sub,gg,ii,c,null));
                             LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(MATCH,dp(c.kind==Control.COLOR?58:36));sp.bottomMargin=dp(4);sp.leftMargin=dp(18);
                             list.addView(sub,sp);
                         }
@@ -1217,6 +1221,148 @@ public final class ZaxRadial extends FrameLayout {
         if(tree.followOutside(key)){closeEditor();position(getWidth(),getHeight());refresh();}
     }
     void guideOpen(String key){guideSetting(key);if(focusKey(2).equals(key)&&!editing)choose(2,tree.at(2),true);}
+    // ───────────── (0.0.5c, Zax: «navegación por el mando en la interfaz») the menu driven with the controller ─────────────
+    private static final class PadItem{final View view;final int group,index;final Control control,main;
+        PadItem(View v,int g,int i,Control c,Control m){view=v;group=g;index=i;control=c;main=m;}}
+    private final List<PadItem> padItems=new java.util.ArrayList<>();
+    private int padAt=-1,dialogAt=2;private View padView;private boolean padActive,padReading;
+    private final boolean[] padBefore=new boolean[8];private final long[] padNext=new long[8];
+    private final android.graphics.Paint padRing=new android.graphics.Paint();
+    private final Runnable padLoop=new Runnable(){public void run(){if(showing()){padTick();postDelayed(this,40);}}};
+    private void padStart(){
+        if(!padReading && ZaxMandos.motorListo()){padReading=true;ZaxMandos.probar(true);}
+        removeCallbacks(padLoop);postDelayed(padLoop,40);
+    }
+    private void padStop(){removeCallbacks(padLoop);if(padReading){padReading=false;ZaxMandos.probar(false);}padActive=false;padView=null;}
+    /** The controller's buttons as directions and answers: 0 up, 1 down, 2 left, 3 right, 4 confirm, 5 back, 6 previous
+     *  section, 7 next section; each with its repeat while held (the arrows and the shoulders). */
+    private void padTick(){
+        float[] v=ZaxMandos.vivo();
+        if(v==null||v[0]==0)return;
+        int fam=ZaxMandos.familia(game,v);
+        float lx=v[34],ly=v[35];  // the left stick as the game gets it (dead zone applied)
+        boolean[] now={v[2+ZaxMandos.ARRIBA]>.5f||ly<-.6f,v[2+ZaxMandos.ABAJO]>.5f||ly>.6f,v[2+ZaxMandos.IZQUIERDA]>.5f||lx<-.6f,
+                v[2+ZaxMandos.DERECHA]>.5f||lx>.6f,v[2+ZaxMandos.confirmar(fam)]>.5f,v[2+ZaxMandos.volver(fam)]>.5f,
+                v[2+ZaxMandos.HOMBRO_IZQ]>.5f,v[2+ZaxMandos.HOMBRO_DER]>.5f};
+        boolean help=v[2+ZaxMandos.NORTE]>.5f,apply=v[2+ZaxMandos.OESTE]>.5f||v[2+ZaxMandos.INICIO]>.5f;
+        long t=android.os.SystemClock.uptimeMillis();
+        for(int i=0;i<8;i++){
+            boolean edge=now[i]&&!padBefore[i],repeat=now[i]&&padBefore[i]&&(i<4||i>5)&&t>=padNext[i];
+            if(edge)padNext[i]=t+380;else if(repeat)padNext[i]=t+110;
+            padBefore[i]=now[i];
+            if(edge||repeat)padPress(i);
+        }
+        if(help&&!helpBefore)toggleHelp();helpBefore=help;
+        if(apply&&!applyBefore&&dialog==null&&pendingCount()>0)applyPending(null);applyBefore=apply;
+    }
+    private boolean helpBefore,applyBefore;
+    private void padPress(int b){
+        padActive=true;
+        if(dialog!=null){padDialog(b);invalidate();return;}
+        if(b==5){leave();invalidate();return;}
+        if(editing){padEditor(b);invalidate();return;}
+        if(helpView.getVisibility()==VISIBLE){padHelp(b);invalidate();return;}
+        if(b==6||b==7){wheels[0].step(b==6?-1:1);padAt=-1;post(this::padFocus);return;}
+        if(padItems.isEmpty())return;
+        if(padAt<0||padAt>=padItems.size()||padItems.get(padAt).view.getParent()==null)padFocus();
+        PadItem it=padItems.get(Math.max(0,padAt));
+        switch(b){
+            case 0:case 1:{
+                int to=Math.max(0,Math.min(padItems.size()-1,padAt+(b==0?-1:1)));
+                PadItem n=padItems.get(to);
+                if(n.control==null){
+                    padAt=to;
+                    if(tree.at(1)!=n.group||tree.at(2)!=n.index){final int g=n.group,i=n.index;pick(g,i,false);post(this::padFocus);return;}
+                }else padAt=to;
+                break;}
+            case 2:case 3:{
+                int by=b==2?-1:1;
+                Control c=it.control!=null?it.control:it.main;
+                if(c==null)break;
+                if(c.kind==Control.COLOR){padColor(c,by);break;}
+                if(c.kind==Control.TOOL){if(by>0)c.run.run();break;}
+                stepControl(c,by);break;}
+            case 4:{
+                if(it.control==null){it.view.performClick();break;}
+                Control c=it.control;
+                if(c.kind==Control.TOOL)c.run.run();
+                else if(c.kind==Control.TOGGLE)stepControl(c,1);
+                else if(c.kind==Control.COLOR)choose(2,tree.at(2),true);
+                break;}
+        }
+        padView=padAt>=0&&padAt<padItems.size()?padItems.get(padAt).view:null;
+        if(padView!=null)padView.requestRectangleOnScreen(new android.graphics.Rect(0,0,padView.getWidth(),padView.getHeight()),false);
+        invalidate();
+    }
+    /** After the list is drawn again: the focus on the chosen setting's row (or the same sub-row as before). */
+    private void padFocus(){
+        int keep=padAt;
+        if(keep>=0&&keep<padItems.size()&&padItems.get(keep).control!=null&&padItems.get(keep).view.getParent()!=null){padView=padItems.get(keep).view;invalidate();return;}
+        padAt=-1;
+        for(int i=0;i<padItems.size();i++){PadItem p=padItems.get(i);if(p.control==null&&p.group==tree.at(1)&&p.index==tree.at(2)){padAt=i;break;}}
+        if(padAt<0&&!padItems.isEmpty())padAt=0;
+        padView=padAt>=0?padItems.get(padAt).view:null;invalidate();
+    }
+    private void padColor(Control c,int by){
+        int at=0;for(int i=0;i<Control.SWATCHES.length;i++)if(Control.SWATCHES[i]==c.value)at=i;
+        int to=(at+by+Control.SWATCHES.length)%Control.SWATCHES.length,prev=c.value,sw=Control.SWATCHES[to];
+        String label=pendingLabel(c),key=pendingKey(c);
+        c.paint.accept(sw);record(()->c.paint.accept(prev));notePending(key,label,Control.colorName(prev),Control.colorName(sw));
+        post(this::refresh);
+    }
+    private void padDialog(int b){
+        ViewGroup buttons=findButtons(dialog);
+        if(buttons==null)return;
+        if(b==2)dialogAt=Math.max(0,dialogAt-1);
+        else if(b==3)dialogAt=Math.min(buttons.getChildCount()-1,dialogAt+1);
+        else if(b==4){buttons.getChildAt(dialogAt).performClick();dialogAt=2;padView=null;return;}
+        else if(b==5){closeDialog();return;}
+        padView=buttons.getChildAt(dialogAt);
+    }
+    private ViewGroup findButtons(View v){
+        if(v instanceof LinearLayout && ((LinearLayout)v).getChildCount()==3 && ((LinearLayout)v).getChildAt(0) instanceof Button)return (ViewGroup)v;
+        if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){ViewGroup f=findButtons(((ViewGroup)v).getChildAt(i));if(f!=null)return f;}
+        return null;
+    }
+    /** A setting's page: the arrows move between its controls as Android's own focus does; left and right move a bar or a
+     *  choice; confirm presses. */
+    private void padEditor(int b){
+        View f=editContents.findFocus();
+        if(f==null){View first=firstFocusable(editContents);if(first!=null){first.requestFocus();padView=first;}return;}
+        int key=b==0?KeyEvent.KEYCODE_DPAD_UP:b==1?KeyEvent.KEYCODE_DPAD_DOWN:b==2?KeyEvent.KEYCODE_DPAD_LEFT:b==3?KeyEvent.KEYCODE_DPAD_RIGHT:-1;
+        if(b==4){f.performClick();padView=f;return;}
+        if(key<0)return;
+        if((b==2||b==3)&&f instanceof SeekBar){f.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key));f.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,key));padView=f;return;}
+        View n=f.focusSearch(b==0?View.FOCUS_UP:b==1?View.FOCUS_DOWN:b==2?View.FOCUS_LEFT:View.FOCUS_RIGHT);
+        if(n!=null&&isDescendant(editor,n)){n.requestFocus();padView=n;n.requestRectangleOnScreen(new android.graphics.Rect(0,0,n.getWidth(),n.getHeight()),false);}
+    }
+    private View firstFocusable(View v){
+        if(v.isFocusable()&&v.isShown())return v;
+        if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View f=firstFocusable(((ViewGroup)v).getChildAt(i));if(f!=null)return f;}
+        return null;
+    }
+    private static boolean isDescendant(View parent,View v){
+        for(android.view.ViewParent p=v.getParent();p!=null;p=p.getParent())if(p==parent)return true;
+        return false;
+    }
+    private int helpAt;
+    private void padHelp(int b){
+        if(helpList==null||helpList.getChildCount()==0)return;
+        if(b==0)helpAt=Math.max(0,helpAt-1);
+        else if(b==1)helpAt=Math.min(helpList.getChildCount()-1,helpAt+1);
+        else if(b==4){helpList.getChildAt(helpAt).performClick();padView=null;return;}
+        padView=helpList.getChildAt(helpAt);
+        padView.requestRectangleOnScreen(new android.graphics.Rect(0,0,padView.getWidth(),padView.getHeight()),false);
+    }
+    @Override protected void dispatchDraw(android.graphics.Canvas c){
+        super.dispatchDraw(c);
+        if(!padActive||padView==null||!padView.isShown())return;
+        int[] me=new int[2],at=new int[2];getLocationInWindow(me);padView.getLocationInWindow(at);
+        float x=at[0]-me[0],y=at[1]-me[1],k=dp(2);
+        padRing.setStyle(android.graphics.Paint.Style.STROKE);padRing.setStrokeWidth(k*1.5f);padRing.setColor(0xffffffff);
+        c.drawRect(x-k,y-k,x+padView.getWidth()+k,y+padView.getHeight()+k,padRing);
+    }
+    @Override public boolean onInterceptTouchEvent(MotionEvent e){if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&padActive){padActive=false;invalidate();}return false;}
     private void renderEditor(){
         renderEditorRows();
         veil();

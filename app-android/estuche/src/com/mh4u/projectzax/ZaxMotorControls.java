@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.*;
 import android.view.*;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import org.json.JSONObject;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -2791,10 +2792,37 @@ public final class ZaxMotorControls extends FrameLayout {
         for(Key key:v.all)key.invalidate();
         v.invalidate();
     }
+    private void avisoMando(float[] v){
+        Activity a=(Activity)getContext();
+        FrameLayout host=a.findViewById(android.R.id.content);
+        if(host==null)return;
+        int fam=ZaxMandos.familia(a,v);
+        String n=ZaxMandos.nombre();if(n.isEmpty())n=ZaxLang.english()?"Controller":"Mando";
+        String par=ZaxMandos.nombreEntrada(fam,ZaxMandos.ATRAS)+" + "+ZaxMandos.nombreEntrada(fam,ZaxMandos.INICIO);
+        TextView t=new TextView(a);
+        t.setText(ZaxLang.english()?n+" connected\nPort menu: hold "+par+" together":n+" conectado\nMenú del port: pulsa "+par+" a la vez");
+        t.setTextColor(0xff000000);t.setTextSize(15);t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER);
+        float d=getResources().getDisplayMetrics().density;
+        t.setPadding(Math.round(18*d),Math.round(10*d),Math.round(18*d),Math.round(10*d));
+        android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(0);
+        g.setColor(0xffffffff);g.setStroke(Math.round(2*d),0xff000000);t.setBackground(g);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);lp.topMargin=Math.round(28*d);
+        host.addView(t,lp);
+        t.setAlpha(0f);t.setTranslationY(-20*d);
+        t.animate().alpha(1f).translationY(0).setDuration(220).start();
+        t.postDelayed(()->t.animate().alpha(0f).setDuration(400).withEndAction(()->{if(t.getParent() instanceof ViewGroup)((ViewGroup)t.getParent()).removeView(t);}).start(),5500);
+    }
     /** The controller: the touch controls step aside while it is used, its button opens the port's menu, its wheel. */
+    private int mandosAntes=-1;
     private void pollMando(){
         float[] v=ZaxMandos.vivo();
         if(v==null)return;
+        // (0.0.5c, Zax: «cuando se conecte el mando, que salga una notificación… para acceder al menú del port pulsa
+        // tal») a controller arrives: who it is and how its pair opens the port's menu, in its own names
+        int ahora=(int)v[0];
+        if(mandosAntes>=0 && ahora>mandosAntes)avisoMando(v);
+        mandosAntes=ahora;
+        ZaxMandos.autoAjuste(getContext(),v);
         int menu=(int)v[44];
         if(menuVisto==Integer.MIN_VALUE)menuVisto=menu;
         else if(menu!=menuVisto){menuVisto=menu;reset();((ZaxJuego)getContext()).abrirAjustes();}

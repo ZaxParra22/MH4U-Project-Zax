@@ -72,6 +72,10 @@ struct Estado {
     bool probar = false;
     Uint64 ultimo_uso = 0;        // SDL ticks of the active controller's last input (0 never)
     int menu_pedido = 0;          // counts the port menu's presses (the app opens it when it changes)
+    // (0.0.5c, Zax: «para acceder, select + start») the two together open the port's menu; each alone is held back a
+    // moment (a press of the other in it is the pair) and, let go before that, still reaches the game as a short press
+    bool par = false;
+    Uint64 par_desde[2]{}, par_pulso[2]{};
     bool antes[kAcciones]{};      // each action's input last time (edges)
     Uint64 camara_hasta = 0;      // the short L of «camera behind»
     bool apunte_mando = false;    // (0.0.5) the right stick is turning the hunter with a bow or a bowgun out
@@ -236,8 +240,30 @@ inline bool Leer(mh4n::InputState& in, bool& fijar) {
 
     bool on[kAcciones]{};
     for (int a = 0; a < kAcciones; ++a) on[a] = Pulsada(p, c.mapa[a], c.gatillo);
-    const auto flanco = [&](int a) { return on[a] && !e.antes[a]; };
     const Uint64 ahora = SDL_GetTicks();
+    {
+        static constexpr int kPar[2] = {SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START};
+        static constexpr Uint64 kEspera = 140, kPulso = 90;
+        bool abajo[2];
+        for (int i = 0; i < 2; ++i) {
+            abajo[i] = SDL_GetGamepadButton(p, static_cast<SDL_GamepadButton>(kPar[i]));
+            if (abajo[i] && e.par_desde[i] == 0) e.par_desde[i] = ahora;
+            if (!abajo[i] && e.par_desde[i] != 0) {
+                // let go before its moment and not in the pair: the game gets its press now, short
+                if (!e.par && ahora - e.par_desde[i] < kEspera) e.par_pulso[i] = ahora + kPulso;
+                e.par_desde[i] = 0;
+            }
+        }
+        if (abajo[0] && abajo[1] && !e.par) { e.par = true; ++e.menu_pedido; e.par_pulso[0] = e.par_pulso[1] = 0; }
+        if (e.par && !abajo[0] && !abajo[1]) e.par = false;
+        for (int i = 0; i < 2; ++i) {
+            const bool suelto = e.par_desde[i] != 0 && ahora - e.par_desde[i] >= kEspera && !e.par;
+            const bool pulso = ahora < e.par_pulso[i];
+            for (int a = 0; a < kAcciones; ++a)
+                if (c.mapa[a] == kPar[i]) on[a] = suelto || pulso;
+        }
+    }
+    const auto flanco = [&](int a) { return on[a] && !e.antes[a]; };
     const auto s = Port::Hooks::CurrentGameState();
     const bool en_caza = s.place == Port::Hooks::GameState::PLACE_QUEST && s.menu == 0 && !s.front_end;
 
