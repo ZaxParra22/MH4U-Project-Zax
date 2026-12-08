@@ -111,7 +111,7 @@ public final class ZaxJuego extends SDLActivity {
                 || ZaxMotorControls.volverTeclado(this) || ZaxMotorControls.cerrarEditor(this)
                 || ZaxControlScreen.cerrar(this)) return;
         if (radial != null && radial.showing()) {
-            radial.dismiss();
+            radial.leave();  // (0.0.5c: an open question, page or help first; changes not applied: the question)
             return;
         }
         abrirAjustes();

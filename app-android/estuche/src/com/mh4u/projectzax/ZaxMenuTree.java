@@ -330,6 +330,21 @@ final class ZaxMenuTree {
         if(selected[0]==0){int n=values(2).size();if(selected[1]!=0)selected[1]=0;if(selected[2]>=n)selected[2]=Math.max(0,n-1);}
     }
     /** The key's place outside «Rápidos» (its own section), or in it when it is only there. */
+    /** (0.0.5c, Zax's guide) the section a setting is in (outside «Rápidos»), and the name of a section or a setting. */
+    String sectionOf(String key){
+        for(Entry cat:root.children){if(cat==quick)continue;
+            for(Entry g:cat.children)for(Entry e:g.children)if(e.key.equals(key))return cat.key;}
+        return null;
+    }
+    String nameOf(String key){
+        for(Entry cat:root.children){if(cat.key.equals(key))return cat.name;
+            for(Entry g:cat.children)for(Entry e:g.children)if(e.key.equals(key))return e.name;}
+        return null;
+    }
+    int sectionIndex(String key){
+        for(int c=0;c<root.children.size();c++)if(root.children.get(c).key.equals(key))return c;
+        return -1;
+    }
     boolean followOutside(String key){
         for(int c=0;c<root.children.size();c++){
             if(root.children.get(c)==quick)continue;

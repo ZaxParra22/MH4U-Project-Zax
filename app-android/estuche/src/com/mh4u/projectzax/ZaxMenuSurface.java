@@ -50,4 +50,13 @@ final class ZaxMenuSurface extends Drawable {
         @Override public void setColorFilter(ColorFilter f){line.setColorFilter(f);}
         @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
     }
+    /** (0.0.5c) a question's card: an even black box with a white edge, straight corners. */
+    static final class Card extends Drawable {
+        private final Paint fill=new Paint(),line=new Paint();
+        Card(){fill.setColor(0xf2080808);line.setColor(0xffffffff);line.setStyle(Paint.Style.STROKE);line.setStrokeWidth(3);}
+        @Override public void draw(Canvas c){Rect r=getBounds();c.drawRect(r,fill);c.drawRect(r.left+1.5f,r.top+1.5f,r.right-1.5f,r.bottom-1.5f,line);}
+        @Override public void setAlpha(int n){fill.setAlpha(n);line.setAlpha(n);invalidateSelf();}
+        @Override public void setColorFilter(ColorFilter f){fill.setColorFilter(f);line.setColorFilter(f);}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
 }

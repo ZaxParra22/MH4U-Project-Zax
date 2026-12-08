@@ -289,8 +289,10 @@ public final class ZaxRadial extends FrameLayout {
     private final LinearLayout main,columns;
     private LinearLayout editContents;
     private final Wheel[] wheels=new Wheel[3];
-    private final TextView undo,handle,description,descriptionTitle;
-    private final LinearLayout descriptionPane;
+    private final TextView undo,handle,description,descriptionTitle,pendingInfo,pendingNote;
+    private final LinearLayout descriptionPane,helpView;
+    private final FrameLayout paneBody;
+    private final Button reportButton,helpButton,applyButton,discardButton;
     private boolean narrow;
     private final ArrayDeque<Runnable> history=new ArrayDeque<>();
     private int edge,lastW,lastH,lastEdge=-1,lastRows=-1;
@@ -346,11 +348,25 @@ public final class ZaxRadial extends FrameLayout {
         paneText.addView(descriptionTitle,new LinearLayout.LayoutParams(MATCH,WRAP));
         paneText.addView(description,new LinearLayout.LayoutParams(MATCH,WRAP));
         paneScroll.addView(paneText,new ScrollView.LayoutParams(MATCH,WRAP));
-        descriptionPane.addView(paneScroll,new LinearLayout.LayoutParams(MATCH,0,1));
+        pendingInfo=text("",14,IVORY);pendingInfo.setPadding(0,dp(10),0,0);pendingInfo.setVisibility(GONE);
+        paneText.addView(pendingInfo,new LinearLayout.LayoutParams(MATCH,WRAP));
+        // (0.0.5c, Zax: «en la descripción, en su esquina de abajo, un botón de ayuda… encima de ayuda, reporte») the
+        // description, or Zax's help in its place; the two buttons at the pane's bottom corner
+        paneBody=new FrameLayout(game);
+        paneBody.addView(paneScroll,new FrameLayout.LayoutParams(MATCH,MATCH));
+        helpView=new LinearLayout(game);helpView.setOrientation(LinearLayout.VERTICAL);helpView.setVisibility(GONE);
+        paneBody.addView(helpView,new FrameLayout.LayoutParams(MATCH,MATCH));
+        descriptionPane.addView(paneBody,new LinearLayout.LayoutParams(MATCH,0,1));
+        LinearLayout corner=new LinearLayout(game);corner.setOrientation(LinearLayout.VERTICAL);corner.setGravity(Gravity.END);
+        reportButton=cornerButton(L("Reporte","Report"),"report",()->ZaxReporte.abrir(game));reportButton.setTag("zax:report");
+        helpButton=cornerButton(L("Ayuda","Help"),"help",this::toggleHelp);helpButton.setTag("zax:help");
+        LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(WRAP,dp(34));cb.topMargin=dp(6);cb.bottomMargin=dp(6);
+        corner.addView(reportButton,cb);corner.addView(helpButton,new LinearLayout.LayoutParams(WRAP,dp(34)));
+        descriptionPane.addView(corner,new LinearLayout.LayoutParams(MATCH,WRAP));
         LinearLayout.LayoutParams paneCell=new LinearLayout.LayoutParams(0,MATCH,.34f);paneCell.leftMargin=dp(8);
         columns.addView(descriptionPane,paneCell);
         LinearLayout bar=new LinearLayout(game);bar.setGravity(Gravity.CENTER_VERTICAL);
-        handle=action("MENÚ","more",()->{if(editing)closeEditor();else dismiss();});
+        handle=action("MENÚ","more",this::leave);
         handle.setContentDescription("Menú. Tocar para volver o arrastrar hasta otro borde");
         handle.setOnTouchListener(new OnTouchListener(){
             float x,y;boolean moving;
@@ -364,9 +380,19 @@ public final class ZaxRadial extends FrameLayout {
             }
         });
         bar.addView(handle,new LinearLayout.LayoutParams(WRAP,MATCH));bar.addView(new View(game),new LinearLayout.LayoutParams(0,1,1));
-        undo=action("Deshacer","undo",()->{if(!history.isEmpty())history.pop().run();syncUndo();if(editing)renderEditor();});
+        // (0.0.5c, Zax: «un botón de aplicar… un aviso al salir sin aplicar») what was changed and not applied yet, and
+        // the two answers to it
+        pendingNote=text("",13,IVORY);pendingNote.setPadding(dp(8),0,dp(10),0);
+        bar.addView(pendingNote,new LinearLayout.LayoutParams(WRAP,MATCH));
+        discardButton=plateButton(L("Descartar","Discard"),false,()->discardPending(null));
+        LinearLayout.LayoutParams db=new LinearLayout.LayoutParams(WRAP,dp(30));db.rightMargin=dp(6);
+        bar.addView(discardButton,db);
+        applyButton=plateButton(L("Aplicar","Apply"),true,()->applyPending(null));applyButton.setTag("zax:apply");
+        LinearLayout.LayoutParams ab=new LinearLayout.LayoutParams(WRAP,dp(30));ab.rightMargin=dp(8);
+        bar.addView(applyButton,ab);
+        undo=action("Deshacer","undo",()->{if(!history.isEmpty()){history.pop().run();if(sinceApply>0)sinceApply--;}syncUndo();updateApply();if(editing)renderEditor();else{post(this::refresh);postDelayed(this::refresh,220);}});
         bar.addView(undo,new LinearLayout.LayoutParams(WRAP,MATCH));
-        bar.addView(action("Volver","close",()->{if(editing)closeEditor();else dismiss();}),new LinearLayout.LayoutParams(WRAP,MATCH));
+        bar.addView(action("Volver","close",this::leave),new LinearLayout.LayoutParams(WRAP,MATCH));
         main.addView(bar,new LinearLayout.LayoutParams(MATCH,dp(36)));addView(block,new FrameLayout.LayoutParams(1,1));
 
         editor=new FrameLayout(game);editor.setClickable(true);
@@ -378,7 +404,7 @@ public final class ZaxRadial extends FrameLayout {
         scroll.addView(editContents,new ScrollView.LayoutParams(MATCH,WRAP));
         editor.addView(scroll,new FrameLayout.LayoutParams(MATCH,MATCH));
         editor.setVisibility(GONE);addView(editor,new FrameLayout.LayoutParams(1,1));
-        syncUndo();refresh();
+        syncUndo();refresh();updateApply();
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView text(String s,int size,int color){
@@ -406,7 +432,7 @@ public final class ZaxRadial extends FrameLayout {
         undo.setEnabled(enabled);undo.setAlpha(enabled?1f:.45f);
         if(editorUndo!=null){editorUndo.setEnabled(enabled);editorUndo.setAlpha(enabled?1f:.45f);}
     }
-    private void record(Runnable r){if(history.size()==32)history.removeLast();history.push(r);syncUndo();}
+    private void record(Runnable r){if(history.size()==256)history.removeLast();history.push(r);sinceApply++;syncUndo();updateApply();}
     public void show(float rawX,float rawY,boolean dragged){
         if(showing()){dismiss();return;}
         FrameLayout host=game.findViewById(android.R.id.content);
@@ -418,10 +444,14 @@ public final class ZaxRadial extends FrameLayout {
         ZaxMotorControls.syncVisibility(game,true);
         if(dragged)dockAt(rawX,rawY);
         position(host.getWidth(),host.getHeight());publishArea();
-        refresh();requestFocus();enter(block,false);
+        refresh();requestFocus();enter(block,false);live=this;updateApply();
     }
     public void dismiss(){
-        closeEditor();if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);
+        closeEditor();closeDialog();if(helpView.getVisibility()==VISIBLE)closeHelp();
+        // (0.0.5c) the menu closed by going to one of its screens: what was changed stays (applied)
+        pending.clear();sinceApply=0;
+        if(live==this)live=null;
+        if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);
         ZaxMenuArea.clear();
         ZaxMotorControls.syncVisibility(game,false);
     }
@@ -486,6 +516,7 @@ public final class ZaxRadial extends FrameLayout {
     private void refresh(){
         for(Wheel wheel:wheels)if(wheel!=null)wheel.refresh();
         ZaxMenuTree.Entry focus=tree.focus(2);
+        showPendingInfo(focus);
         descriptionTitle.setText(ZaxLang.t(focus.name));
         description.setText(ZaxIconText.spans(game,ZaxLang.t(focus.detail),description.getLineHeight()));  // (0.4.46: the buttons' pictures; 0.4.65b: English first)
     }
@@ -493,6 +524,7 @@ public final class ZaxRadial extends FrameLayout {
         boolean changed=tree.at(level)!=index;
         if(changed){closeEditor();tree.choose(level,index);game.getSharedPreferences("radial",0).edit().putString("lastSetting",tree.focus(2).key).putBoolean("lastInQuick",tree.inQuick()).apply();position(getWidth(),getHeight());refresh();enter(level==0?wheels[2]:descriptionPane,true);burst(level);}
         if(level==2&&activate){
+            lastOpened=tree.focus(2).key;
             switch(tree.focus(2).key){
             // (98) Controles' own pages on a screen of their own, with the buttons' preview
             case "control_type":case "custom_profiles":case "custom_lab":case "quick_switch":
@@ -520,6 +552,7 @@ public final class ZaxRadial extends FrameLayout {
                 return;
             }
             }
+            pageEntry=tree.focus(2);pageBefore=inlineValue(pageEntry);pageMark=sinceApply;
             editing=true;position(getWidth(),getHeight());editor.setVisibility(VISIBLE);block.setVisibility(INVISIBLE);publishArea();
             scroll.scrollTo(0,0);renderEditor();enter(editor,true);
         }
@@ -642,7 +675,15 @@ public final class ZaxRadial extends FrameLayout {
     }
     private void closeEditor(){
         boolean opened=editing;editing=false;stopNetwork();editorUndo=null;editor.setVisibility(GONE);block.setVisibility(VISIBLE);publishArea();
-        if(opened){position(getWidth(),getHeight());refreshValue();}
+        if(opened){
+            if(pageEntry!=null && sinceApply>pageMark){
+                String now=inlineValue(pageEntry);
+                notePending(pageEntry.key,ZaxLang.t(pageEntry.name),pageBefore!=null&&!pageBefore.isEmpty()?pageBefore:"—",
+                        now!=null&&!now.isEmpty()?now:L("cambiado en su página","changed on its page"));
+            }
+            pageEntry=null;
+            position(getWidth(),getHeight());refreshValue();
+        }
     }
     /** (138) A choice of a page: an even dark box, the chosen one outlined in white; no fade. */
     private android.graphics.drawable.Drawable choiceBox(boolean selected){
@@ -683,7 +724,8 @@ public final class ZaxRadial extends FrameLayout {
         }
         /** The arrows: the next row of this column; in the settings, across the subgroups. */
         void step(int by){
-            if(level!=2){choose(level,Math.max(0,Math.min(tree.values(level).size()-1,tree.at(level)+by)),false);return;}
+            if(level!=2){int to=Math.max(0,Math.min(tree.values(level).size()-1,tree.at(level)+by));
+                if(to!=tree.at(level)){if(level==0)guard(false,()->choose(0,to,false));else choose(level,to,false);}return;}
             List<ZaxMenuTree.Entry> groups=tree.values(1);
             int g=tree.at(1),i=tree.at(2)+by;
             if(i<0){if(g==0)return;g--;i=groups.get(g).children.size()-1;}
@@ -714,7 +756,8 @@ public final class ZaxRadial extends FrameLayout {
                 for(int j=0;j<items.size();j++){
                     final int at=j;ZaxMenuTree.Entry e=items.get(j);boolean on=j==active;
                     Button row=band(ZaxLang.t(e.name),on,e,false);
-                    row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);choose(0,at,false);});
+                    row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);if(at!=tree.at(0))guard(false,()->choose(0,at,false));});
+                    row.setTag("cat:"+e.key);
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,dp(42));lp.bottomMargin=dp(4);
                     list.addView(row,lp);if(on)selected=row;
                 }
@@ -740,6 +783,7 @@ public final class ZaxRadial extends FrameLayout {
                             if(chosen && main!=null && main.kind==Control.TOGGLE){stepControl(main,1);return;}
                             pick(gg,ii,chosen);});
                         row.setOnLongClickListener(v->{pick(gg,ii,false);togglePin(tree.focus(2));return true;});
+                        row.setTag("set:"+e.key);
                         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,dp(42));lp.bottomMargin=dp(4);
                         list.addView(row,lp);if(on)selected=row;
                         if(controls!=null)for(Control c:controls){
@@ -766,12 +810,13 @@ public final class ZaxRadial extends FrameLayout {
         }
         /** Two arrows and the value between them, the arrows a finger wide; a switch: only its value. */
         private void valueBox(LinearLayout row,Control c,boolean on){
+            boolean mark=pendingFor(c);
             if(c.kind==Control.TOGGLE){
-                TextView v=text(ZaxLang.t(c.shown()),on?16:15,IVORY);v.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);v.setSingleLine(true);
+                TextView v=text((mark?"• ":"")+ZaxLang.t(c.shown()),on?16:15,IVORY);v.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);v.setSingleLine(true);
                 row.addView(v,new LinearLayout.LayoutParams(WRAP,MATCH));return;
             }
             Button left=arrowKey(true,c),right=arrowKey(false,c);
-            TextView v=text(ZaxLang.t(c.shown()),16,IVORY);v.setGravity(Gravity.CENTER);v.setSingleLine(true);
+            TextView v=text((mark?"• ":"")+ZaxLang.t(c.shown()),16,IVORY);v.setGravity(Gravity.CENTER);v.setSingleLine(true);
             v.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
             v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.addView(left,new LinearLayout.LayoutParams(dp(40),MATCH));
@@ -889,20 +934,234 @@ public final class ZaxRadial extends FrameLayout {
     }
     /** A control's arrows: the next or previous choice, a bar's step (a twentieth of it), a switch turned. */
     private void stepControl(Control c,int by){
-        android.util.Log.i("ZaxRadial","step "+c.title+" kind "+c.kind+" by "+by+" shown "+c.shown());  // (A MEASURE)
+        String before=c.shown(),after=null;
         switch(c.kind){
         case Control.CHOICE:{
             int prev=c.selected,next=Math.max(0,Math.min(c.labels.length-1,prev+by));
-            if(next!=prev && c.choose.test(next)){record(()->c.choose.test(prev));burst(2);}
+            if(next!=prev && c.choose.test(next)){record(()->c.choose.test(prev));burst(2);after=c.labels[next];}
             break;}
         case Control.TOGGLE:{
-            int prev=c.read.getAsInt();c.write.accept(prev==1?0:1);record(()->c.write.accept(prev));burst(2);break;}
+            int prev=c.read.getAsInt();c.write.accept(prev==1?0:1);record(()->c.write.accept(prev));burst(2);after=toggleLabel(prev!=1);break;}
         default:{
             int step=c.step>0?c.step:Math.max(1,(c.max-c.min)/20),prev=c.value,next=Math.max(c.min,Math.min(c.max,prev+by*step));
-            if(next!=prev && c.set.apply(next)){c.finish.apply(prev,next);burst(2);}
+            if(next!=prev && c.set.apply(next)){record(()->c.set.apply(prev));burst(2);after=c.label!=null?c.label.apply(next):String.valueOf(next);}
         }}
-        post(this::refresh);
+        if(after!=null)notePending(pendingKey(c),pendingLabel(c),before,after);
+        // the engine takes a value at its next picture: read again then
+        post(this::refresh);postDelayed(this::refresh,220);
     }
+    // ───────────── (0.0.5c, Zax: «un botón de aplicar, un aviso al salir sin aplicar… que todo sea dinámico») ─────────────
+    static ZaxRadial live;static String lastOpened;
+    private static String L(String es,String en){return ZaxLang.english()?en:es;}
+    /** A change not applied yet: what the setting was and what it is now (the game already shows it). */
+    private static final class Pending{final String label,before;String after;Pending(String l,String b,String a){label=l;before=b;after=a;}}
+    private final java.util.LinkedHashMap<String,Pending> pending=new java.util.LinkedHashMap<>();
+    /** The changes recorded since the last «Aplicar» (each with its undo in `history`). */
+    private int sinceApply;
+    private ZaxMenuTree.Entry pageEntry;private String pageBefore;private int pageMark;
+    private FrameLayout dialog;
+    private String pendingKey(Control c){return tree.focus(2).key+"|"+(c.title==null?"":c.title);}
+    private String pendingLabel(Control c){
+        String entry=ZaxLang.t(tree.focus(2).name),own=c.title==null?"":ZaxLang.t(c.title);
+        return own.isEmpty()||own.equals(entry)?entry:entry+" › "+own;
+    }
+    private boolean pendingFor(Control c){return pending.containsKey(pendingKey(c));}
+    private void notePending(String key,String label,String before,String after){
+        Pending p=pending.get(key);
+        String b=ZaxLang.t(before),a=ZaxLang.t(after);
+        if(p==null){if(!b.equals(a))pending.put(key,new Pending(label,b,a));}
+        else if(p.before.equals(a))pending.remove(key);
+        else p.after=a;
+        updateApply();
+    }
+    private int pendingCount(){return pending.isEmpty()&&sinceApply>0?1:pending.size();}
+    /** The bar's note and buttons, as the changes stand. */
+    private void updateApply(){
+        if(applyButton==null)return;
+        int n=pendingCount();
+        pendingNote.setText(n==0?"":(n==1?L("• 1 cambio sin aplicar","• 1 change not applied"):"• "+n+L(" cambios sin aplicar"," changes not applied")));
+        pendingNote.setVisibility(n==0?GONE:VISIBLE);
+        applyButton.setText(n==0?L("Aplicar","Apply"):L("Aplicar","Apply")+" ("+n+")");
+        styleplate(applyButton,true,n>0);styleplate(discardButton,false,n>0);
+        applyButton.setEnabled(n>0);discardButton.setEnabled(n>0);
+        if(!editing && tree!=null)showPendingInfo(tree.focus(2));
+    }
+    private void showPendingInfo(ZaxMenuTree.Entry e){
+        if(pendingInfo==null)return;
+        StringBuilder b=new StringBuilder();
+        for(java.util.Map.Entry<String,Pending> p:pending.entrySet()){
+            if(!p.getKey().equals(e.key) && !p.getKey().startsWith(e.key+"|"))continue;
+            Pending v=p.getValue();
+            if(b.length()>0)b.append("\n\n");
+            b.append(v.label).append("\n").append(L("Ahora: ","Before: ")).append(v.before).append("\n")
+             .append(L("Nuevo: ","New: ")).append(v.after).append(L("  •  sin aplicar","  •  not applied"));
+        }
+        pendingInfo.setText(b);pendingInfo.setVisibility(b.length()==0?GONE:VISIBLE);
+    }
+    /** «Aplicar»: what was changed stays as it is (the game already has it). */
+    private void applyPending(Runnable then){
+        pending.clear();sinceApply=0;updateApply();refresh();
+        if(then!=null)then.run();
+    }
+    /** «Descartar»: every change since the last «Aplicar» undone, the last first. */
+    private void discardPending(Runnable then){
+        while(sinceApply>0 && !history.isEmpty()){history.pop().run();sinceApply--;}
+        sinceApply=0;pending.clear();syncUndo();updateApply();
+        post(this::refresh);postDelayed(this::refresh,220);
+        if(then!=null)then.run();
+    }
+    /** Leaving the menu by its own buttons or Back: an open question or page first; with changes not applied, the
+     *  question; else the menu closes. */
+    void leave(){
+        if(dialog!=null){closeDialog();return;}
+        if(editing){closeEditor();return;}
+        if(helpView.getVisibility()==VISIBLE){closeHelp();return;}
+        guard(true,this::dismiss);
+    }
+    /** With changes not applied: the question (leaving the menu, or going to another section); else straight on. */
+    private void guard(boolean leaving,Runnable proceed){
+        if(pendingCount()==0){proceed.run();return;}
+        showDialog(leaving,proceed);
+    }
+    private void closeDialog(){if(dialog!=null){removeView(dialog);dialog=null;}}
+    private void showDialog(boolean leaving,Runnable proceed){
+        closeDialog();
+        int n=pendingCount();
+        dialog=new FrameLayout(game);dialog.setClickable(true);dialog.setBackgroundColor(0xa0000000);
+        LinearLayout card=new LinearLayout(game);card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(new ZaxMenuSurface.Card());card.setPadding(dp(22),dp(18),dp(22),dp(18));card.setClickable(true);
+        TextView title=text(n==1?L("Tienes 1 cambio sin aplicar","You have 1 change not applied")
+                :L("Tienes "+n+" cambios sin aplicar","You have "+n+" changes not applied"),21,IVORY);
+        title.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        card.addView(title,new LinearLayout.LayoutParams(MATCH,WRAP));
+        TextView sub=text(leaving?L("¿Qué hacemos con ellos antes de salir del menú?","What do we do with them before leaving the menu?")
+                :L("Vas a cambiar de apartado. ¿Qué hacemos con ellos?","You are moving to another section. What do we do with them?"),15,SAGE);
+        sub.setPadding(0,dp(6),0,dp(10));card.addView(sub,new LinearLayout.LayoutParams(MATCH,WRAP));
+        LinearLayout list=new LinearLayout(game);list.setOrientation(LinearLayout.VERTICAL);
+        if(pending.isEmpty()){
+            TextView t=text(L("Cambios hechos en las páginas de los ajustes.","Changes made on the settings' pages."),15,IVORY);
+            list.addView(t,new LinearLayout.LayoutParams(MATCH,dp(34)));
+        }
+        for(Pending p:pending.values()){
+            LinearLayout r=new LinearLayout(game);r.setGravity(Gravity.CENTER_VERTICAL);r.setBackground(new ZaxMenuSurface.Rule());
+            TextView name=text(p.label,15,IVORY);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            r.addView(name,new LinearLayout.LayoutParams(0,MATCH,1));
+            TextView was=text(p.before,15,DIM);was.setSingleLine(true);r.addView(was,new LinearLayout.LayoutParams(WRAP,MATCH));
+            TextView arrow=text("  →  ",15,IVORY);r.addView(arrow,new LinearLayout.LayoutParams(WRAP,MATCH));
+            TextView now=text(p.after,15,IVORY);now.setTypeface(Typeface.DEFAULT,Typeface.BOLD);now.setSingleLine(true);
+            r.addView(now,new LinearLayout.LayoutParams(WRAP,MATCH));
+            list.addView(r,new LinearLayout.LayoutParams(MATCH,dp(36)));
+        }
+        ScrollView sc=new ScrollView(game);sc.addView(list,new ScrollView.LayoutParams(MATCH,WRAP));
+        int listH=Math.min(dp(36)*Math.max(1,pending.size()),Math.max(dp(72),getHeight()-dp(250)));
+        card.addView(sc,new LinearLayout.LayoutParams(MATCH,listH));
+        LinearLayout buttons=new LinearLayout(game);buttons.setPadding(0,dp(16),0,0);
+        String[] labels=leaving?new String[]{L("Seguir editando","Keep editing"),L("Salir sin aplicar","Leave without applying"),L("Aplicar y salir","Apply and leave")}
+                :new String[]{L("Seguir aquí","Stay here"),L("Descartar y cambiar","Discard and move"),L("Aplicar y cambiar","Apply and move")};
+        Runnable[] acts={this::closeDialog,()->{closeDialog();discardPending(proceed);},()->{closeDialog();applyPending(proceed);}};
+        for(int i=0;i<3;i++){
+            Button b=plateButton(labels[i],i==2,acts[i]);b.setTextSize(15);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);if(i>0)lp.leftMargin=dp(10);
+            buttons.addView(b,lp);
+        }
+        card.addView(buttons,new LinearLayout.LayoutParams(MATCH,WRAP));
+        int w=Math.min(dp(600),Math.max(dp(300),getWidth()-dp(40)));
+        dialog.addView(card,new FrameLayout.LayoutParams(w,WRAP,Gravity.CENTER));
+        addView(dialog,new FrameLayout.LayoutParams(MATCH,MATCH));
+        dialog.setAlpha(0f);dialog.animate().alpha(1f).setDuration(140).start();
+    }
+    /** A straight-edged plate: filled white with black letters (the main answer) or outlined. */
+    private Button plateButton(String label,boolean main,Runnable run){
+        Button b=new Button(game);b.setAllCaps(false);b.setText(label);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(14),0,dp(14),0);b.setStateListAnimator(null);b.setIncludeFontPadding(false);
+        b.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);run.run();});styleplate(b,main,true);return b;
+    }
+    private void styleplate(Button b,boolean main,boolean on){
+        android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(0);
+        if(main&&on){g.setColor(0xffffffff);b.setTextColor(0xff000000);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);}
+        else{g.setColor(0xd0000000);g.setStroke(dp(1),on?0xffd0d0d0:0xff5a5a5a);b.setTextColor(on?IVORY:0xff7a7a7a);b.setTypeface(Typeface.DEFAULT,Typeface.NORMAL);}
+        b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x40808080),g,null));
+        android.graphics.drawable.Drawable[] d=b.getCompoundDrawablesRelative();
+        if(d[0]!=null)d[0].setTint(main&&on?0xff000000:IVORY);
+    }
+    private Button cornerButton(String label,String icon,Runnable run){
+        Button b=plateButton(label,false,run);
+        b.setCompoundDrawablesRelative(ZaxMenuArt.of(game,ZaxMenuArtNames.own(icon)?icon:null,icon,IVORY,dp(16)),null,null,null);
+        b.setCompoundDrawablePadding(dp(6));return b;
+    }
+    // ───────────── Zax's help: what the player wants to do, and the guide (ZaxGuia) ─────────────
+    private EditText helpSearch;private LinearLayout helpList;
+    void toggleHelp(){
+        if(helpView.getVisibility()==VISIBLE){closeHelp();return;}
+        helpView.removeAllViews();
+        LinearLayout head=new LinearLayout(game);head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t=text(L("Zax · Ayuda","Zax · Help"),20,IVORY);t.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        head.addView(t,new LinearLayout.LayoutParams(0,MATCH,1));
+        Button close=plateButton("×",false,this::closeHelp);close.setTextSize(18);head.addView(close,new LinearLayout.LayoutParams(dp(40),dp(32)));
+        helpView.addView(head,new LinearLayout.LayoutParams(MATCH,dp(38)));
+        TextView ask=text(L("Soy Zax. ¿Qué quieres hacer? Escríbelo o elige un tema: te llevo paso a paso por el port.",
+                "I'm Zax. What do you want to do? Type it or pick a topic: I'll take you step by step through the port."),14,SAGE);
+        ask.setPadding(0,dp(2),0,dp(6));helpView.addView(ask,new LinearLayout.LayoutParams(MATCH,WRAP));
+        helpSearch=new EditText(game);helpSearch.setSingleLine(true);helpSearch.setTextColor(IVORY);helpSearch.setHintTextColor(0xff8a8a8a);
+        helpSearch.setHint(L("Ej.: mover mi partida, FPS, calor, botones…","E.g.: move my save, FPS, heat, buttons…"));helpSearch.setTextSize(15);
+        android.graphics.drawable.GradientDrawable box=new android.graphics.drawable.GradientDrawable();box.setCornerRadius(0);
+        box.setColor(0xe0000000);box.setStroke(dp(1),0xffffffff);helpSearch.setBackground(box);helpSearch.setPadding(dp(10),0,dp(10),0);
+        helpSearch.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        helpSearch.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence a,int b,int c,int d){}
+            public void onTextChanged(CharSequence a,int b,int c,int d){fillHelp(a.toString());}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        helpView.addView(helpSearch,new LinearLayout.LayoutParams(MATCH,dp(40)));
+        ScrollView sc=new ScrollView(game);sc.setVerticalScrollBarEnabled(false);
+        helpList=new LinearLayout(game);helpList.setOrientation(LinearLayout.VERTICAL);helpList.setPadding(0,dp(8),0,0);
+        sc.addView(helpList,new ScrollView.LayoutParams(MATCH,WRAP));
+        helpView.addView(sc,new LinearLayout.LayoutParams(MATCH,0,1));
+        fillHelp("");
+        paneBody.getChildAt(0).setVisibility(GONE);helpView.setVisibility(VISIBLE);
+        styleplate(helpButton,true,true);
+    }
+    private void closeHelp(){
+        if(helpSearch!=null){android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)game.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if(im!=null)im.hideSoftInputFromWindow(helpSearch.getWindowToken(),0);}
+        helpView.setVisibility(GONE);paneBody.getChildAt(0).setVisibility(VISIBLE);styleplate(helpButton,false,true);
+    }
+    /** The topics that answer what was typed (all of them for nothing typed), best first. */
+    private void fillHelp(String query){
+        if(helpList==null)return;
+        helpList.removeAllViews();
+        List<ZaxGuia.Topic> found=ZaxGuia.search(query);
+        if(found.isEmpty()){
+            TextView none=text(L("No encontré eso. Prueba con otras palabras (por ejemplo «botones», «red», «resolución»), o cuéntamelo en «Reporte».",
+                    "I didn't find that. Try other words (for example «buttons», «network», «resolution»), or tell me about it in «Report»."),14,SAGE);
+            helpList.addView(none,new LinearLayout.LayoutParams(MATCH,WRAP));return;
+        }
+        for(ZaxGuia.Topic tp:found){
+            LinearLayout r=new LinearLayout(game);r.setOrientation(LinearLayout.VERTICAL);r.setBackground(surface(false));r.setClickable(true);
+            r.setPadding(dp(12),dp(6),dp(10),dp(6));
+            TextView a=text(tp.title(),15,IVORY);a.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+            TextView b=text(tp.summary(),12,SAGE);b.setMaxLines(2);b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            r.addView(a,new LinearLayout.LayoutParams(MATCH,WRAP));r.addView(b,new LinearLayout.LayoutParams(MATCH,WRAP));
+            r.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);closeHelp();ZaxGuia.start(game,tp);});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,WRAP);lp.bottomMargin=dp(5);
+            helpList.addView(r,lp);
+        }
+    }
+    // ───────────── what the guide reads and does ─────────────
+    String focusKey(int level){try{return tree.focus(level).key;}catch(RuntimeException e){return "";}}
+    boolean editingKey(String key){return editing && key.equals(focusKey(2));}
+    String sectionOf(String key){return tree.sectionOf(key);}
+    String nameOf(String key){String n=tree.nameOf(key);return n==null?key:ZaxLang.t(n);}
+    int pending(){return pendingCount();}
+    boolean dialogOpen(){return dialog!=null;}
+    void guideSection(String key){int i=tree.sectionIndex(key);if(i>=0 && i!=tree.at(0))guard(false,()->choose(0,i,false));}
+    void guideSetting(String key){
+        if(focusKey(2).equals(key))return;
+        String sec=sectionOf(key);
+        if(sec!=null && !sec.equals(focusKey(0)) && pendingCount()>0){guard(false,()->guideSetting(key));return;}
+        if(tree.followOutside(key)){closeEditor();position(getWidth(),getHeight());refresh();}
+    }
+    void guideOpen(String key){guideSetting(key);if(focusKey(2).equals(key)&&!editing)choose(2,tree.at(2),true);}
     private void renderEditor(){
         renderEditorRows();
         veil();
