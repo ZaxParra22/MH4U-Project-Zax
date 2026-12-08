@@ -126,7 +126,7 @@ public final class ZaxRadial extends FrameLayout {
         bg.setColor(0xfff2f2f2);bg.setCornerRadius(0);card.setBackground(bg);card.setElevation(8*d);
         LinearLayout words=new LinearLayout(a);words.setOrientation(LinearLayout.VERTICAL);
         TextView title=new TextView(a);
-        title.setText(ZaxLang.t("Calidad: ")+ZaxGraphicsPreset.scaleLabel(level)+ZaxLang.t(" para sostener ")+rate+" FPS");
+        title.setText(ZaxLang.t("Calidad: ")+ZaxGraphicsPreset.scaleLabel(level,levelMin(),ZaxRender.read("max"))+ZaxLang.t(" para sostener ")+rate+" FPS");
         title.setTextColor(0xff111111);title.setTextSize(15);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         TextView why=new TextView(a);why.setText(ZaxLang.t("Medido en 3 minutos de caza"));why.setTextColor(0xff555555);why.setTextSize(12);
         words.addView(title);words.addView(why);
@@ -173,6 +173,7 @@ public final class ZaxRadial extends FrameLayout {
             firstLevelChecked=true;
             prefs.edit().putBoolean("first_level",false).apply();
             android.util.Log.i("MH4U-Zax","Nivel gráfico de inicio: "+ZaxGraphicsPreset.name(level)+(put?"":" (no se pudo poner entero)"));
+            if(put && c instanceof android.app.Activity)avisoNivel((android.app.Activity)c,level,min,max);
         }
     }
     /**
@@ -192,6 +193,11 @@ public final class ZaxRadial extends FrameLayout {
         if(now>=UNLIMITED_FPS && GRAPHICS.write("fps_limit",ZaxGraphicsPreset.RATE))
             android.util.Log.i("MH4U-Zax","Límite de FPS: «Sin límite» pasa a 60 FPS (una sola vez, 0.0.4)");
         prefs.edit().putBoolean("fps_sin_limite_004",true).apply();
+    }
+    /** (0.0.5c) The notice after a level is put: which one, what it draws at and its FPS. */
+    static void avisoNivel(android.app.Activity a,int level,int min,int max){
+        int q=ZaxGraphicsPreset.levelQuarters(level,min,max);
+        ZaxAvisoCalidad.mostrar(a,L("Se puso el nivel ","Level set: ")+ZaxLang.t(ZaxGraphicsPreset.name(level))+": ×"+ZaxGraphicsPreset.times(q)+" · "+ZaxGraphicsPreset.rate(level)+" FPS");
     }
     /** Called by the game screen: in automatic mode the level for this phone is applied once per session. */
     static void applyAutoQuality(android.content.Context c){
@@ -2099,7 +2105,11 @@ public final class ZaxRadial extends FrameLayout {
         for(int rate:rates)all.add(rate);all.add(current);
         Integer[] values=all.toArray(new Integer[0]);String[] labels=new String[values.length];
         for(int i=0;i<values.length;i++)labels[i]=values[i]==0?"Del juego":values[i]>=UNLIMITED_FPS?"Sin límite":values[i]+" FPS";
-        choices(labels,java.util.Arrays.asList(values).indexOf(current),i->nativeWrite("fps_limit",values[i]));
+        choices(labels,java.util.Arrays.asList(values).indexOf(current),i->{
+            boolean put=nativeWrite("fps_limit",values[i]);
+            // (0.0.5c, Zax's notice, «en los 2 ajustes»: the frame limit too)
+            if(put)ZaxAvisoCalidad.mostrar(game,L("Límite de FPS: ","FPS limit: ")+labels[i]);
+            return put;});
         // (0.0.4, Zax: «pongamos en ajustes de FPS liberar FPS… que esté como botón esa nota») the note on a limit past the
         // screen's rate, now a switch: off (the 142's way) such a limit is the screen's Hz; on, it is kept as it is
         if(nativeRead("fps_free")>=0){
@@ -2507,7 +2517,7 @@ public final class ZaxRadial extends FrameLayout {
             if(index!=recommended || !automatic)store.edit().putBoolean("auto",false).apply();
             ZaxGraphicsPreset.Snapshot wanted=ZaxGraphicsPreset.keepRate(ZaxGraphicsPreset.target(index,min,max),before);
             if(!wanted.same(before)){
-                if(ZaxGraphicsPreset.set(GRAPHICS,wanted))record(()->ZaxGraphicsPreset.set(GRAPHICS,before));
+                if(ZaxGraphicsPreset.set(GRAPHICS,wanted)){record(()->ZaxGraphicsPreset.set(GRAPHICS,before));avisoNivel(game,index,min,max);}
                 else{
                     boolean restored=ZaxGraphicsPreset.set(GRAPHICS,before);
                     if(!restored)record(()->ZaxGraphicsPreset.set(GRAPHICS,before));
@@ -2532,7 +2542,7 @@ public final class ZaxRadial extends FrameLayout {
                 automatic?"confirm":"graphics",()->{
             store.edit().putBoolean("auto",true).apply();
             ZaxGraphicsPreset.Snapshot wanted=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(recommended,min,max),before);
-            if(!wanted.same(before) && ZaxGraphicsPreset.set(GRAPHICS,wanted))record(()->ZaxGraphicsPreset.set(GRAPHICS,before));
+            if(!wanted.same(before) && ZaxGraphicsPreset.set(GRAPHICS,wanted)){record(()->ZaxGraphicsPreset.set(GRAPHICS,before));avisoNivel(game,recommended,min,max);}
             rememberAuto(game);
             renderEditor();
         });
@@ -2542,8 +2552,9 @@ public final class ZaxRadial extends FrameLayout {
             final int index=i;boolean mark=i==selected && !automatic;
             // (0.0.5b, the proposal Zax approved) each row: the name, the 3D as multiplier and percentage, the memory it is
             // for, and 30 FPS in the two levels for weak phones
-            String row=ZaxLang.t(ZaxGraphicsPreset.name(i))+"   "+ZaxGraphicsPreset.scaleLabel(i)+" · "+ZaxGraphicsPreset.memoryLabel(i)+
-                    (ZaxGraphicsPreset.holdsLowRate(i)?" · 30 FPS":"")+(i==recommended?ZaxLang.t(" · recomendado"):"");
+            // (0.0.5c) on this phone: its multiplier and percentage, what it draws at, and the level's own FPS by the screen
+            String row=ZaxLang.t(ZaxGraphicsPreset.name(i))+"   "+ZaxGraphicsPreset.scaleLabel(i,min,max)+" · "+ZaxGraphicsPreset.rate(i)+" FPS · "+
+                    ZaxGraphicsPreset.memoryLabel(i)+(i==recommended?ZaxLang.t(" · recomendado"):"");
             Button option=action(row,mark?"confirm":"graphics",()->{
                 store.edit().putBoolean("auto",false).apply();change.accept(index);
             });
@@ -2551,7 +2562,7 @@ public final class ZaxRadial extends FrameLayout {
             option.setSelected(mark);editContents.addView(option,new LinearLayout.LayoutParams(MATCH,dp(40)));
         }
         // (0.2.0-beta 135, Zax: «que los ajustes se reflejen según el usuario lo haga») each level's scale as it is
-        editContents.addView(text("Los niveles no tocan tus efectos. Mínimo y Ahorro, para teléfonos de 2 a 3 GB, van a 30 FPS fijos; desde Bajo se queda tu límite de FPS. Automático elige el nivel por el teléfono y mide tus cacerías: si en 3 minutos no sostiene el límite, baja un paso (uno por sesión como mucho, nunca sube solo) y lo avisa arriba con Deshacer. Si cambias un ajuste a mano, Automático se apaga y queda tu ajuste.",14,DIM));
+        editContents.addView(text("Los niveles no tocan tus efectos. Cada uno pone su resolución y sus FPS según tu pantalla: 30 hasta Bajo +, 60 en Medio y, desde Alto, 90 o 120 si tu pantalla los da. Después puedes cambiar los FPS sin perder el nivel. Si tu teléfono no llega a toda la escala, los niveles se reparten en la que tiene. Automático elige el nivel por el teléfono y mide tus cacerías: si en 3 minutos no sostiene el límite, baja un paso (uno por sesión como mucho, nunca sube solo) y lo avisa arriba con Deshacer. Si cambias un ajuste a mano, Automático se apaga y queda tu ajuste.",14,DIM));
         if(learned)tool("Volver a medir este teléfono","graphics",()->{
             store.edit().remove("auto_level").remove("auto_hold").putBoolean("auto",true).apply();
             ZaxGraphicsPreset.Snapshot wanted=ZaxGraphicsPreset.keepEffects(ZaxGraphicsPreset.target(hardwareQuality(game),min,max),before);

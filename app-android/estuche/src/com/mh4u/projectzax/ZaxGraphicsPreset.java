@@ -34,14 +34,67 @@ final class ZaxGraphicsPreset {
     private static final int[] SHADOWS={0,0,0,1,1,1,1,1};
     private static final int SHADOW_STRENGTH=50, SHADOW_PROCEDURAL=4;
     // the 3D: the multiplier in quarters (4 = ×1, the console's) and its percentage
-    private static final int[] MULTIPLIER={4,4,4,4,8,8,12,12}, PERCENTAGE={100,125,150,175,100,125,100,125};
+    // (0.0.5c, Zax: «según el dispositivo se asignan preset… 0.5x con 180 % en mínimo… bajo 1x 100 %, medio 2x 70 %, alto
+    // 2x 100 %, así sucesivamente inteligente»; the table he approved) the low levels on a small multiplier with a high
+    // percentage, the high ones on ×2 and ×3, each one quarter of the console's picture above the one before (the engine
+    // draws in quarters: ×0.5 · 180 % is ×1 · 100 %, so no two levels give the same picture)
+    private static final int[] QUARTERS={3,4,5,6,7,8,10,12};
+    private static final int[] MULTIPLIER={2,2,4,4,8,8,8,12}, PERCENTAGE={150,200,125,150,87,100,125,100};
     // edge smoothing from «Ahorro» up; the crisp upscale's sharpness, more for the lower scales
     private static final int[] SMOOTHING={0,1,1,1,1,1,1,1}, DEFINITION={85,85,80,75,70,65,60,55};
     // the levels that hold 30 FPS (the phones of 2 to 3 GB)
-    private static final boolean[] HALF_RATE={true,true,false,false,false,false,false,false};
+    private static final boolean[] HALF_RATE={true,true,true,true,false,false,false,false};
     static boolean holdsLowRate(int i){return i>=0 && i<HALF_RATE.length && HALF_RATE[i];}
-    /** «×1 · 125 %», as the level's row shows it. */
-    static String scaleLabel(int i){return "×"+(MULTIPLIER[i]/4)+" · "+PERCENTAGE[i]+" %";}
+    /**
+     * (0.0.5c, Zax: «que el 30 fps se aplique en bajo… en medio alto 60 120 etc según sus hz») Each level's own frame
+     * limit, by the screen: 30 up to «Bajo +»; 60 in «Medio»; «Alto» 90 on a screen of 90 Hz or more; «Muy alto» and
+     * «Máximo» what the screen gives, up to 120. Written when the level is chosen; the player can change it after.
+     */
+    static int rate(int i){
+        int hz=screenHz;
+        if(HALF_RATE[i])return LOW_RATE;
+        if(i<=4 || hz<90)return RATE;
+        if(i==5)return 90;
+        return hz>=120?120:90;
+    }
+    /** The screen's fastest refresh at its current size (60 until the game screen reads it). */
+    static volatile int screenHz=60;
+    static void readScreen(android.app.Activity a){
+        try{
+            android.view.Display d=a.getWindowManager().getDefaultDisplay();
+            android.view.Display.Mode now=d.getMode();float best=d.getRefreshRate();
+            for(android.view.Display.Mode m:d.getSupportedModes())
+                if(m.getPhysicalWidth()==now.getPhysicalWidth()&&m.getPhysicalHeight()==now.getPhysicalHeight())best=Math.max(best,m.getRefreshRate());
+            screenHz=Math.max(30,Math.round(best));
+        }catch(RuntimeException ignored){}
+    }
+    /** The quarters a level draws on this phone: the table's, spread over the scale the phone has when it is narrower. */
+    static int levelQuarters(int i,int min,int max){
+        int lo=QUARTERS[0],hi=QUARTERS[QUARTERS.length-1];
+        if(max>=hi && min<=lo)return QUARTERS[i];
+        int a=Math.max(min,Math.min(max,Math.max(lo,min))),b=Math.max(a,Math.min(max,hi));
+        if(min>lo && max>=hi)b=Math.max(a,Math.min(max,16));  // (a floor above the table, an old Adreno's ×3: up to ×4)
+        return Math.max(min,Math.min(max,Math.round(a+(QUARTERS[i]-lo)*(b-a)/(float)(hi-lo))));
+    }
+    /** A multiplier (in quarters) and its percentage that give these quarters, on the table's way. */
+    private static int[] split(int i,int q,int min,int max){
+        if(q==QUARTERS[i] && MULTIPLIER[i]>=min && MULTIPLIER[i]<=max)return new int[]{MULTIPLIER[i],PERCENTAGE[i]};
+        int base=4;
+        for(int m:new int[]{2,4,8,12,16,20,24,28,32,36,40})if(m>=min && m<=max && m<=q)base=m;
+        base=Math.max(min,Math.min(max,base));
+        int pct=Math.max(25,Math.min(300,(100*q+base/2)/base));
+        while(quarters(base,pct)<q && pct<300)pct++;
+        while(quarters(base,pct)>q && pct>25)pct--;
+        return new int[]{base,pct};
+    }
+    /** «×0.5 · 150 % → ×0.75», as the level's row shows it on this phone. */
+    static String scaleLabel(int i,int min,int max){
+        int q=levelQuarters(i,min,max);int[] bp=split(i,q,min,max);
+        return "×"+times(bp[0])+" · "+bp[1]+" % → ×"+times(q);
+    }
+    static String times(int quarters){
+        return quarters%4==0?String.valueOf(quarters/4):String.valueOf(quarters/4f).replaceAll("0+$","");
+    }
     /** The memory a level is for, as its row shows it. */
     static String memoryLabel(int i){return new String[]{"2 GB","2–3 GB","3 GB","4 GB","6 GB","8 GB","12 GB","16 GB"}[i];}
     interface Settings {
@@ -65,19 +118,23 @@ final class ZaxGraphicsPreset {
     static Snapshot target(int i,int min,int max){
         int[] values=new int[KEYS.length];
         values[0]=SHADOWS[i];values[1]=SHADOW_STRENGTH;values[2]=SHADOW_PROCEDURAL;
-        // (0.0.4, Zax: «ni fps libres provocando inestabilidad») a level never asks for «Sin límite»: 60, or 30 in the two
-        // levels for weak phones (0.0.5b); from «Bajo» up a limit the player chose stays (keepRate keeps it)
-        values[FPS]=HALF_RATE[i]?LOW_RATE:RATE;
+        // (0.0.4, Zax: «ni fps libres provocando inestabilidad») a level never asks for «Sin límite»; (0.0.5c) each level
+        // writes its own limit by the screen (rate())
+        values[FPS]=rate(i);
         values[4]=SMOOTHING[i];
         values[5]=1;
         values[6]=DEFINITION[i];
-        values[BASE]=Math.max(min,Math.min(max,MULTIPLIER[i]));
-        values[PERCENT]=PERCENTAGE[i];
+        // (0.0.5c, Zax: «en otros dispositivos esos cambios no se aplican») on a phone whose scale is narrower than the
+        // table (a GPU that stops at ×2, a safe start, an old Adreno from ×3) every level was cut to the same scale and
+        // they all looked alike; now the levels are spread over the scale it has, each with a multiplier the engine takes
+        int[] bp=split(i,levelQuarters(i,min,max),min,max);
+        values[BASE]=bp[0];
+        values[PERCENT]=bp[1];
         values[DYNAMIC]=0;  // (135: the level's scale as it is; the dynamic resolution only by its own switch)
         values[TARGET]=values[FPS];
         values[HIGH]=Math.max(min,Math.min(max,quarters(values[BASE],values[PERCENT])));
         values[LOW]=Math.max(min,Math.min(values[HIGH],4));
-        return new Snapshot(values,HALF_RATE[i]);
+        return new Snapshot(values,true);
     }
     /** The quarters the engine draws for a multiplier and its percentage (zax_render_settings.h's rounding). */
     static int quarters(int base,int percent){return (base*percent+50)/100;}
@@ -99,6 +156,8 @@ final class ZaxGraphicsPreset {
     private static final boolean[] OWN=new boolean[KEYS.length];
     static{for(int i=4;i<=PERCENT;i++)OWN[i]=true;}  // antialiasing, smooth_scale, sharpness, base, percent
     private static boolean own(Snapshot level,int i){return OWN[i] || (i==FPS && level.ownRate);}
+    /** (0.0.5c) What tells a level: its picture only. Its frame limit is written with it, and the player may change it. */
+    private static boolean tells(int i){return OWN[i];}
     static Snapshot keepRate(Snapshot goal,Snapshot now){
         int[] values=goal.values.clone();
         for(int i=0;i<values.length;i++)if(!own(goal,i) && now.values[i]>=0)values[i]=now.values[i];
@@ -116,7 +175,7 @@ final class ZaxGraphicsPreset {
     /** (0.0.5b) The level's part of `now` is `level`'s: the 3D compared as the quarters drawn. */
     private static boolean matches(Snapshot level,Snapshot now){
         for(int i=0;i<KEYS.length;i++){
-            if(i==BASE || i==PERCENT || !own(level,i))continue;
+            if(i==BASE || i==PERCENT || !tells(i))continue;
             if(level.values[i]!=now.values[i])return false;
         }
         return quarters(level.values[BASE],level.values[PERCENT])==quarters(now.values[BASE],now.values[PERCENT]);

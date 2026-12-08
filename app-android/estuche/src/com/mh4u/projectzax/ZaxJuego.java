@@ -66,6 +66,7 @@ public final class ZaxJuego extends SDLActivity {
         }
         super.onCreate(guardado);
         ZaxLang.watch(getWindow().getDecorView());
+        ZaxGraphicsPreset.readScreen(this);  // (0.0.5c: each quality level's FPS by the screen's Hz)
         if (soloShaders()) {  // (sin juego no hay controles ni menús: solo la pantalla que dice cuánto falta)
             ZaxShaderLoad.attachPreload(this);
             return;
@@ -106,6 +107,7 @@ public final class ZaxJuego extends SDLActivity {
     /** Atrás cierra lo que esté abierto encima del juego, de lo último a lo primero; si no hay nada, abre el menú. */
     @Override public void onBackPressed() {
         if (ZaxShaderLoad.back()) return;  // (sobre la pantalla de carga, atrás es «Jugar ya»)
+        if (ZaxAvisoCalidad.cerrar(this)) return;  // (0.0.5c: the quality notice; it comes back at the next change)
         if (soloShaders()) return;
         if (ZaxPackPanel.back(this) || ZaxHudLayoutPanel.close(this) || ZaxMenuPlaces.close(this)
                 || ZaxMotorControls.volverTeclado(this) || ZaxMotorControls.cerrarEditor(this)

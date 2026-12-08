@@ -42,7 +42,7 @@ final class ZaxMenuTree {
         Entry graphics=root.group("Gráficos y rendimiento","graphics"),performance=graphics,hud=graphics;
         Entry game=root.group("Juego","functions"),system=root.group("Sistema","more");
         Entry g=graphics.group("Calidad","graphics");
-        g.add("Calidad gráfica","quality_profile","graphics","Cada nivel pone su resolución (de ×1 a ×3), el suavizado de bordes, la nitidez y las sombras (al 50 %, procedurales, desde «Bajo»), con los FPS sin límite. Ninguno toca los efectos: resplandor, calima y desenfoques quedan como los tengas. Automático, solo si lo eliges.");
+        g.add("Calidad gráfica","quality_profile","graphics","Ocho niveles, de ×0.75 a ×3, uno por cada paso de resolución, con su suavizado de bordes, nitidez y FPS según tu pantalla (30 hasta Bajo +, 60 en Medio, 90 o 120 desde Alto si tu pantalla los da). Si tu teléfono no llega a toda la escala, los niveles se reparten en la que tiene. Ninguno toca los efectos. Automático, solo si lo eliges.");  // (0.0.5c: the table Zax approved)
         g.add("Resolución interna","render_scale","scale","La escena se dibuja siempre a la escala elegida, tal cual (elegirla apaga la resolución dinámica). Más opciones: escala propia en el pueblo.");
         g.add("Resolución dinámica","dynamic_scale","scale","Un intervalo de escalas y un objetivo de fluidez para que la resolución se adapte a la escena: baja solo cuando el juego no llega al objetivo.");
         g.add("Escalado suave","smooth_scale","textures","Interpola los píxeles al ampliar la escena. Desactívalo para mantener más marcados sus bordes.");
