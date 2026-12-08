@@ -286,7 +286,8 @@ public final class ZaxRadial extends FrameLayout {
         return d;
     }
     private final FrameLayout block,editor;
-    private final LinearLayout main,columns,editContents;
+    private final LinearLayout main,columns;
+    private LinearLayout editContents;
     private final Wheel[] wheels=new Wheel[3];
     private final TextView undo,handle,description,descriptionTitle;
     private final LinearLayout descriptionPane;
@@ -629,7 +630,7 @@ public final class ZaxRadial extends FrameLayout {
         return value==null || value.isEmpty()?name:name+"   "+ZaxLang.t(value);
     }
     private void refreshValue(){
-        if(wheels[2]!=null)wheels[2].refresh();
+        if(probed==null && wheels[2]!=null)wheels[2].refresh();
     }
     private void enter(View view,boolean sideways){
         if (ZaxDeviceSettings.get(game,"reduce_fx")!=0 || !ValueAnimator.areAnimatorsEnabled()) return;
@@ -726,13 +727,27 @@ public final class ZaxRadial extends FrameLayout {
                     if(groups.size()>1||!group.name.equals(tree.focus(0).name))list.addView(heading(ZaxLang.t(group.name)),new LinearLayout.LayoutParams(MATCH,dp(28)));
                     for(int i=0;i<group.children.size();i++){
                         final int gg=g,ii=i;ZaxMenuTree.Entry e=group.children.get(i);boolean on=g==ag&&i==active;
-                        LinearLayout row=setting(e,on,tree.hasQuick()&&pinnedNow.contains(e.key));
+                        // (0.0.5c, Zax: «propuesta 1») the chosen row's own controls, changed right here: its value between
+                        // arrows (a switch: turned by a second touch), the page's other controls as rows under it
+                        // a page of its own keeps «›» on its row (the second touch opens it), its bars still under it
+                        final List<Control> controls=on?probe():null;final boolean page=on&&probePage;
+                        final Control main=!page && controls!=null && (controls.get(0).kind==Control.TOGGLE
+                                ? ZaxLang.t(controls.get(0).title).equals(ZaxLang.t(e.name)) : true)?controls.get(0):null;
+                        LinearLayout row=setting(e,on,tree.hasQuick()&&pinnedNow.contains(e.key),main,page);
                         // (0.0.5c, Zax: «el tacto en el submenú que sea 2: uno para ver la descripción y el otro para acceder») the first
                         // touch chooses the row and shows its description; a touch on the chosen row opens it
-                        row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);boolean chosen=tree.at(1)==gg&&tree.at(2)==ii;pick(gg,ii,chosen);});
+                        row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);boolean chosen=tree.at(1)==gg&&tree.at(2)==ii;
+                            if(chosen && main!=null && main.kind==Control.TOGGLE){stepControl(main,1);return;}
+                            pick(gg,ii,chosen);});
                         row.setOnLongClickListener(v->{pick(gg,ii,false);togglePin(tree.focus(2));return true;});
                         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,dp(42));lp.bottomMargin=dp(4);
                         list.addView(row,lp);if(on)selected=row;
+                        if(controls!=null)for(Control c:controls){
+                            if(c==main)continue;
+                            LinearLayout sub=subSetting(c);
+                            LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(MATCH,dp(36));sp.bottomMargin=dp(4);sp.leftMargin=dp(18);
+                            list.addView(sub,sp);
+                        }
                     }
                 }
             }
@@ -749,7 +764,42 @@ public final class ZaxRadial extends FrameLayout {
             t.setPadding(dp(4),dp(8),0,0);t.setBackground(new ZaxMenuSurface.Rule());
             return t;
         }
-        private LinearLayout setting(ZaxMenuTree.Entry e,boolean on,boolean pin){
+        /** Two arrows and the value between them, the arrows a finger wide; a switch: only its value. */
+        private void valueBox(LinearLayout row,Control c,boolean on){
+            if(c.kind==Control.TOGGLE){
+                TextView v=text(ZaxLang.t(c.shown()),on?16:15,IVORY);v.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);v.setSingleLine(true);
+                row.addView(v,new LinearLayout.LayoutParams(WRAP,MATCH));return;
+            }
+            Button left=arrowKey(true,c),right=arrowKey(false,c);
+            TextView v=text(ZaxLang.t(c.shown()),16,IVORY);v.setGravity(Gravity.CENTER);v.setSingleLine(true);
+            v.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+            v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(left,new LinearLayout.LayoutParams(dp(40),MATCH));
+            row.addView(v,new LinearLayout.LayoutParams(dp(112),MATCH));
+            row.addView(right,new LinearLayout.LayoutParams(dp(40),MATCH));
+        }
+        private Button arrowKey(boolean back,Control c){
+            Button b=new Button(game);flatButton(b);b.setText(back?"◀":"▶");b.setTextColor(IVORY);b.setTextSize(15);
+            b.setPadding(0,0,0,0);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);
+            boolean can=c.kind==Control.CHOICE?(back?c.selected>0:c.selected<c.labels.length-1):(back?c.value>c.min:c.value<c.max);
+            b.setEnabled(can);b.setAlpha(can?1f:.3f);
+            b.setContentDescription(ZaxLang.t(back?"Anterior":"Siguiente"));
+            b.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);stepControl(c,back?-1:1);});
+            return b;
+        }
+        /** One of the page's other controls, under the chosen row: its name, and its value to change. */
+        private LinearLayout subSetting(Control c){
+            LinearLayout row=new LinearLayout(game);row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(surface(false));row.setPadding(dp(12),0,dp(6),0);row.setClickable(true);
+            TextView name=text(ZaxLang.t(c.title!=null?c.title:""),15,SAGE);name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(name,new LinearLayout.LayoutParams(0,MATCH,1));
+            valueBox(row,c,false);
+            if(c.kind==Control.TOGGLE)row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);stepControl(c,1);});
+            row.setContentDescription(ZaxLang.t(c.title!=null?c.title:"")+", "+ZaxLang.t(c.shown()));
+            return row;
+        }
+        private LinearLayout setting(ZaxMenuTree.Entry e,boolean on,boolean pin,Control main,boolean page){
             LinearLayout row=new LinearLayout(game);row.setGravity(Gravity.CENTER_VERTICAL);
             row.setBackground(surface(on));row.setSelected(on);row.setClickable(true);row.setPadding(dp(12),0,dp(10),0);
             TextView name=text(ZaxLang.t(e.name),on?18:16,on?IVORY:SAGE);
@@ -758,7 +808,15 @@ public final class ZaxRadial extends FrameLayout {
             name.setCompoundDrawablesRelative(ZaxMenuArt.of(game,e.art,e.icon,on?IVORY:SAGE,dp(on?20:17)),null,
                     pin?pinStar(on?IVORY:SAGE,dp(12)):null,null);name.setCompoundDrawablePadding(dp(6));
             row.addView(name,new LinearLayout.LayoutParams(0,MATCH,1));
+            if(main!=null){valueBox(row,main,true);row.setContentDescription(labelAndValue(e));return row;}
             String value=inlineValue(e);
+            if(on && page){
+                // a page of its own: its value, and «›» to say the second touch opens it
+                if(value!=null && !value.isEmpty()){TextView v=text(ZaxLang.t(value),15,IVORY);v.setSingleLine(true);v.setMaxWidth(dp(150));
+                    v.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(v,new LinearLayout.LayoutParams(WRAP,MATCH));}
+                TextView open=text("›",24,IVORY);open.setPadding(dp(10),0,dp(2),dp(3));row.addView(open,new LinearLayout.LayoutParams(WRAP,MATCH));
+                row.setContentDescription(labelAndValue(e));return row;
+            }
             if(value!=null && !value.isEmpty()){
                 TextView v=text(ZaxLang.t(value),on?16:15,on?IVORY:SAGE);v.setSingleLine(true);v.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
                 v.setEllipsize(android.text.TextUtils.TruncateAt.END);v.setPadding(dp(8),0,0,0);
@@ -785,6 +843,65 @@ public final class ZaxRadial extends FrameLayout {
             }
         }
         choose(2,index,activate);
+    }
+    /** (0.0.5c, Zax: «propuesta 1», PC style) one of a setting page's own controls, as its page builds it, to be changed
+     *  right in the menu's row: a list of choices, a switch or a bar. */
+    private static final class Control{
+        static final int CHOICE=0,TOGGLE=1,RANGE=2;
+        final int kind;final String title;
+        String[] labels;int selected;java.util.function.IntPredicate choose;
+        java.util.function.IntSupplier read;java.util.function.IntConsumer write;
+        int value,min,max,step;SetValue set;Finish finish;java.util.function.IntFunction<String> label;
+        Control(int kind,String title){this.kind=kind;this.title=title;}
+        String shown(){
+            switch(kind){
+            case CHOICE:return selected>=0&&selected<labels.length?labels[selected]:"—";
+            case TOGGLE:return toggleLabel(read.getAsInt()==1);
+            default:return label!=null?label.apply(value):String.valueOf(value);
+            }
+        }
+    }
+    private List<Control> probed;private boolean probeComplex;private String probeSection;
+    /** Whether the last probe found a page of its own (its controls, if any, still shown under the row). */
+    private boolean probePage;
+    /** The focused setting's page built aside, untouched by the eye: its controls when they are only choices, switches and
+     *  bars (five at most) that the menu's row can change; null when the page holds more (a grid, a button, a screen of
+     *  its own), which keeps its page. */
+    private List<Control> probe(){
+        probePage=true;
+        if(editing)return null;
+        ZaxMenuTree.Entry e=tree.focus(2);
+        LinearLayout saved=editContents;Button savedUndo=editorUndo;android.graphics.drawable.Drawable savedBack=editor.getBackground();
+        boolean wasNetwork=callback!=null;
+        editContents=new LinearLayout(game);editContents.setOrientation(LinearLayout.VERTICAL);
+        List<Control> found=new java.util.ArrayList<>();probed=found;probeComplex=false;probeSection=null;
+        try{renderEditorRows();}catch(RuntimeException ex){probeComplex=true;}
+        // after the page's heading and description, anything but plain text means a page of its own
+        for(int i=2;i<editContents.getChildCount();i++){
+            View v=editContents.getChildAt(i);
+            if(v instanceof Button || !(v instanceof TextView))probeComplex=true;
+        }
+        editContents=saved;editorUndo=savedUndo;editor.setBackground(savedBack);probed=null;
+        if(!wasNetwork && callback!=null){probeComplex=true;stopNetwork();}
+        probePage=probeComplex || found.isEmpty() || found.size()>5;
+        if(found.isEmpty() || found.size()>5)return null;
+        return found;
+    }
+    /** A control's arrows: the next or previous choice, a bar's step (a twentieth of it), a switch turned. */
+    private void stepControl(Control c,int by){
+        android.util.Log.i("ZaxRadial","step "+c.title+" kind "+c.kind+" by "+by+" shown "+c.shown());  // (A MEASURE)
+        switch(c.kind){
+        case Control.CHOICE:{
+            int prev=c.selected,next=Math.max(0,Math.min(c.labels.length-1,prev+by));
+            if(next!=prev && c.choose.test(next)){record(()->c.choose.test(prev));burst(2);}
+            break;}
+        case Control.TOGGLE:{
+            int prev=c.read.getAsInt();c.write.accept(prev==1?0:1);record(()->c.write.accept(prev));burst(2);break;}
+        default:{
+            int step=c.step>0?c.step:Math.max(1,(c.max-c.min)/20),prev=c.value,next=Math.max(c.min,Math.min(c.max,prev+by*step));
+            if(next!=prev && c.set.apply(next)){c.finish.apply(prev,next);burst(2);}
+        }}
+        post(this::refresh);
     }
     private void renderEditor(){
         renderEditorRows();
@@ -834,6 +951,12 @@ public final class ZaxRadial extends FrameLayout {
                 toggle(e.name,()->ZaxDeviceSettings.get(game,e.key),v->ZaxDeviceSettings.set(game,e.key,v));
             } else {
                 int current=ZaxDeviceSettings.get(game,e.key);
+                if(probed!=null){
+                    int[] values=ZaxDeviceSettings.choices(game,e.key);String[] labels=new String[values.length];int at=-1;
+                    for(int i=0;i<values.length;i++){labels[i]=ZaxDeviceSettings.label(e.key,values[i]);if(values[i]==current)at=i;}
+                    Control c=new Control(Control.CHOICE,e.name);c.labels=labels;c.selected=at;
+                    c.choose=i->ZaxDeviceSettings.set(game,e.key,values[i]);probed.add(c);return;
+                }
                 for(int value:ZaxDeviceSettings.choices(game,e.key)){
                     String title=ZaxDeviceSettings.label(e.key,value);
                     Button choice=action(title,value==current?"confirm":e.icon,()->{
@@ -1327,6 +1450,7 @@ public final class ZaxRadial extends FrameLayout {
     }
 
     private void toggle(String title, java.util.function.IntSupplier read, java.util.function.IntConsumer write) {
+        if(probed!=null){Control c=new Control(Control.TOGGLE,title);c.read=read;c.write=write;probed.add(c);return;}
         int initial = read.getAsInt();
         Switch control = new Switch(game);
         final boolean themed = themedPage();  // (0.4.42: the resolution's page, in the menu's own colours)
@@ -1371,6 +1495,7 @@ public final class ZaxRadial extends FrameLayout {
         }
     }
     private void tool(String title,String icon,Runnable callback){
+        if(probed!=null){probeComplex=true;return;}
         Button b=action(title,icon,callback);b.setMinimumHeight(dp(44));
         editContents.addView(b,new LinearLayout.LayoutParams(MATCH,WRAP));
     }
@@ -1383,6 +1508,7 @@ public final class ZaxRadial extends FrameLayout {
         range(title,value,min,max,set,finish,v->(v-offset)+unit);
     }
     private void range(String title,int value,int min,int max,SetValue set,Finish finish,java.util.function.IntFunction<String> label){
+        if(probed!=null){Control c=new Control(Control.RANGE,title);c.value=value;c.min=min;c.max=max;c.set=set;c.finish=finish;c.label=label;probed.add(c);return;}
         TextView display=text(label.apply(value),14,IVORY);editContents.addView(display);
         SeekBar seek=new SeekBar(game);seek.setMax(max-min);seek.setProgress(value-min);seek.setContentDescription(title);
         seek.setThumbTintList(ColorStateList.valueOf(IVORY));seek.setProgressTintList(ColorStateList.valueOf(SAGE));
@@ -1488,6 +1614,7 @@ public final class ZaxRadial extends FrameLayout {
         edge=value;game.getSharedPreferences("radial",0).edit().putInt("edge",edge).apply();position(getWidth(),getHeight());
     }
     private void choices(String[] labels,int selected,java.util.function.IntPredicate setter){
+        if(probed!=null){Control c=new Control(Control.CHOICE,probeSection);c.labels=labels;c.selected=selected;c.choose=setter;probed.add(c);return;}
         for(int i=0;i<labels.length;i++){
             final int index=i;
             Button button=action(labels[i],i==selected?"confirm":"setting",()->{
@@ -1529,6 +1656,28 @@ public final class ZaxRadial extends FrameLayout {
     }
     private void addRenderBar(String name,int current,int min,int max,boolean multiplier,String key){
         if(max<min)return;
+        if(probed!=null){
+            // (0.0.5c, Zax: «resolución interna tiene su barra para calibrar el %, considera eso») the bar, in the menu's row
+            java.util.function.IntPredicate apply=v->{
+                boolean ok=ZaxRender.write(key,v);
+                if(ok && (key.equals("base")||key.equals("percent")) && ZaxRender.read("dynamic")==1 && ZaxRender.write("dynamic",0))
+                    record(()->ZaxRender.write("dynamic",1));
+                if(ok)playerQuality();
+                return ok;
+            };
+            if(multiplier){
+                java.util.List<Integer> values=new java.util.ArrayList<>();
+                for(int q=2;q<=max;q+=q<12?2:4)if(q>=min)values.add(q);
+                if(!values.contains(current))values.add(current);java.util.Collections.sort(values);
+                Control c=new Control(Control.CHOICE,name);c.labels=new String[values.size()];
+                for(int i=0;i<values.size();i++)c.labels[i]=scaleLabel(values.get(i));
+                c.selected=values.indexOf(current);c.choose=i->apply.test(values.get(i));probed.add(c);
+            }else{
+                Control c=new Control(Control.RANGE,name);c.value=current;c.min=min;c.max=max;c.step=5;
+                c.set=apply::test;c.finish=(b,a)->record(()->ZaxRender.write(key,b));c.label=v->v+" %";probed.add(c);
+            }
+            return;
+        }
         boolean manual=themedPage();  // (the resolution's page, in the menu's own colours)
         // (0.4.48) the multiplier redraws the page: the fine tuning's top follows it (no step above the engine's ceiling)
         final boolean inPlace=key.equals("percent")||key.equals("town_quarters");
@@ -1713,6 +1862,7 @@ public final class ZaxRadial extends FrameLayout {
     }
     /** (0.4.42) A choice among a few, as chips under its name (the resolution's mode, its target, the shadows' edges). */
     private void segmented(String title,String[] labels,int selected,java.util.function.IntPredicate set){
+        if(probed!=null){Control c=new Control(Control.CHOICE,title);c.labels=labels;c.selected=selected;c.choose=set;probed.add(c);return;}
         final boolean themed=themedPage();
         final int ink=themed?menuTheme.foreground:IVORY, paper=themed?menuTheme.background:0xff000000,
                   line=themed?menuTheme.secondary:DIM;
@@ -1742,6 +1892,7 @@ public final class ZaxRadial extends FrameLayout {
     }
     /** (0.4.42) A switch with its name in sight above it (the switch itself says Activado or Desactivado). */
     private void titledToggle(String title,java.util.function.IntSupplier read,java.util.function.IntConsumer write){
+        if(probed!=null){toggle(title,read,write);return;}
         TextView name=text(title,15,themedPage()?menuTheme.foreground:IVORY);
         name.setPadding(0,dp(6),0,0);
         editContents.addView(name);
@@ -1753,6 +1904,7 @@ public final class ZaxRadial extends FrameLayout {
      */
     private void bar(String title,int value,int min,int max,SetValue set,Finish finish,java.util.function.IntFunction<String> label,
                      String[] ticks,boolean fresh){
+        if(probed!=null){Control c=new Control(Control.RANGE,title);c.value=value;c.min=min;c.max=max;c.set=set;c.finish=finish;c.label=label;probed.add(c);return;}
         final boolean themed=themedPage();
         final int ink=themed?menuTheme.foreground:IVORY,dim=themed?menuTheme.secondary:DIM;
         LinearLayout head=new LinearLayout(game);head.setGravity(Gravity.CENTER_VERTICAL);
@@ -1815,6 +1967,7 @@ public final class ZaxRadial extends FrameLayout {
         editContents.addView(row,new LinearLayout.LayoutParams(MATCH,WRAP));
     }
     private void note(String s){
+        if(probed!=null)return;
         TextView v=text(s,13,themedPage()?menuTheme.secondary:DIM);
         v.setPadding(0,dp(2),0,dp(6));
         editContents.addView(v);
@@ -1872,6 +2025,7 @@ public final class ZaxRadial extends FrameLayout {
         note("Se apaga la forma del juego de llegar al fuerte a mano. Tajo horizontal, Ascendente y Bloqueo siguen en sus teclas y, con «Ajustar los botones», se nombran en ellas cuando se pueden usar. El daño añadido solo se aplica cazando solo (en una sala lo lleva el juego de todos).");
     }
     private void section(String s){
+        if(probed!=null){probeSection=s;return;}
         TextView v=text(s.toUpperCase(java.util.Locale.ROOT),12,themedPage()?menuTheme.secondary:DIM);
         v.setLetterSpacing(.08f);
         v.setPadding(0,dp(12),0,dp(4));
