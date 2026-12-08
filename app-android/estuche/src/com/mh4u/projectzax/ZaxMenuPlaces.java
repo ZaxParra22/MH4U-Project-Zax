@@ -176,7 +176,8 @@ final class ZaxMenuPlaces {
         }
         switch (id) {
             // (158, Zax: «sigue pegado esos verdes de menú y búsqueda de cazador») the bar without its Menu button
-            case "town.bar": return ZaxLang.t("Búsqueda de cazador (barra verde)");
+            case "town.bar": return ZaxLang.t("Búsqueda de cazador · Solo/multijugador (barra verde)");
+            case "town.help": return ZaxLang.t("Ayuda (botón morado)");  // (0.0.5c)
             case "town.menu": return ZaxLang.t("Menú (botón verde)");
             case "town.tabs": return ZaxLang.t("Pestañas (Tarjeta · Gestos · Amigos)");
             case "town.name": return ZaxLang.t("Nombre del pueblo");
@@ -256,6 +257,9 @@ final class ZaxMenuPlaces {
             case "ui409:ui409_button_que00": case "ui409:ui409_button_que01":
                 return ZaxLang.t("Rango alto / bajo (misiones)");
             case "ui422.map": return ZaxLang.t("Mapa del pueblo (rótulos e icono)");  // (133: they go with it)
+            // (0.0.5c, Zax: «que todo sea independiente») the touch screen's pieces brought to the main one, each of its own
+            case "ui002:ui002_custum": return ZaxLang.t("Personalizar paneles");
+            case "ui002:ui002_seach": return ZaxLang.t("Posición de la búsqueda de cazador");
             default: break;
         }
         if (id.isEmpty()) return ZaxLang.t("Bloque") + " " + table;
