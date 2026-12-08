@@ -765,7 +765,7 @@ public final class ZaxMotorControls extends FrameLayout {
         ZaxMotorControls v=overlay(a);
         return v==null?"{}":v.editor!=null?v.editOriginal:v.completeProfile();
     }
-    public static void editarHud(Activity a){editarHud(a,"stick");}
+    public static void editarHud(Activity a){editarHud(a,null);}
     public static void editarHud(Activity a,String id){
         ZaxMotorControls v=overlay(a);if(v!=null)v.beginEdit(id);
     }
@@ -1161,6 +1161,7 @@ public final class ZaxMotorControls extends FrameLayout {
                 if(piece==null){piece=new JSONObject();copy.put(k.posId(),piece);}
                 piece.put("x",(double)k.x).put("y",(double)k.y).put("s",k.scale).put("o",k.opacity).put("toque",k.touchPercent);
             }
+            if(editor!=null){copy.put("hudEscala",todosEscala);copy.put("hudOpacidad",todosOpacidad);}
             JSONObject stick=copy.optJSONObject("joystick");
             if(stick==null){stick=new JSONObject();copy.put("joystick",stick);}
             // (171: a console base's stick is fixed by itself: Zax Control's mode and dead zone stay as they were)
@@ -1618,9 +1619,15 @@ public final class ZaxMotorControls extends FrameLayout {
                          MeasureSpec.makeMeasureSpec(params.height,MeasureSpec.EXACTLY));
         }
         if(editor!=null){
+            // (0.0.5c) a strip on top with nothing chosen; with a button chosen, a column up to 42 % of the width
             float d=getResources().getDisplayMetrics().density;
-            int panelWidth=Math.min(w-Math.round(8*d),Math.round(650*d));
-            int panelHeight=Math.min(h/4,Math.round(60*d));
+            int panelWidth,panelHeight;
+            if(editor.panelShown()){
+                panelWidth=Math.min(Math.round(w*.42f),Math.round(360*d));panelWidth=Math.max(Math.min(w,Math.round(250*d)),panelWidth);
+                panelHeight=h-Math.round(12*d);
+            }else{
+                panelWidth=Math.min(w-Math.round(16*d),Math.round(560*d));panelHeight=Math.round(46*d);
+            }
             editor.measure(MeasureSpec.makeMeasureSpec(panelWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(panelHeight,MeasureSpec.EXACTLY));
         }
         for(Key k:all){
@@ -1639,8 +1646,15 @@ public final class ZaxMotorControls extends FrameLayout {
         for(ItemZone zone:itemZones)zone.layout(0,0,zone.getMeasuredWidth(),zone.getMeasuredHeight());
         moveArea.layout(0,0,w/2,h);
         if(editor!=null){
-            int left=(w-editor.getMeasuredWidth())/2,top=4;
-            editor.layout(left,top,left+editor.getMeasuredWidth(),top+editor.getMeasuredHeight());
+            // (0.0.5c, Zax: «mientras no tape el ajuste») the panel on the side away from the chosen button; Todos in the
+            // middle, where the buttons are not
+            int pw=editor.getMeasuredWidth(),ph=editor.getMeasuredHeight(),m=Math.round(6*getResources().getDisplayMetrics().density);
+            int left=(w-pw)/2,top=editor.panelShown()?(h-ph)/2:m;
+            if(editor.panelShown() && !editor.everyone() && selected!=null){
+                float cx=ZaxTouchGeometry.center(selected.x*w,selected.artSize,selected==joystick?w*.5f:w);
+                left=cx<w*.5f?w-pw-m:m;
+            }
+            editor.layout(left,top,left+pw,top+ph);
         }
         for(Key k:all){
             int width=k.getMeasuredWidth(),height=k.getMeasuredHeight();
@@ -1814,22 +1828,47 @@ public final class ZaxMotorControls extends FrameLayout {
         if(posture!=null)updatePosture();
         for(Key k:all)if(k.id.equals("carrera")||k==joystick)k.invalidate();
     }
+    // (0.0.5c) «Todos» in «Ajustar botones»: the value shown (the profile's hudEscala / hudOpacidad) and each button's
+    // own when Todos was chosen, so that each keeps its proportion
+    private int todosEscala=100,todosOpacidad=100,todos0S=100,todos0O=100;
+    private int[] baseEscala,baseOpacidad;
     private void beginEdit(String id){
         if(editor!=null)return;
         setVisibility(VISIBLE);
         reset();editOriginal=completeProfile();
         try{protectedHud=ZaxHudLayoutPanel.snapshot();}catch(UnsatisfiedLinkError e){protectedHud=null;}
+        todosEscala=layout.optInt("hudEscala",100);todosOpacidad=layout.optInt("hudOpacidad",100);
         ArrayList<String> names=new ArrayList<>();
-        Key first=joystick;for(Key k:all){names.add(k.label);if(k.id.equals(id))first=k;}
+        // (0.0.5c, Zax: «cuando no se seleccione ninguno estén escondidos») it opens with nothing chosen unless a button
+        // was asked for by name
+        Key first=null;for(Key k:all){names.add(k.label);if(id!=null&&k.id.equals(id))first=k;}
         editor=new ZaxHudScene((Activity)getContext(),names,new ZaxHudScene.Listener(){
             public void choose(int index){selectForEdit(all.get(index));}
             public void adjust(int property,int value){
+                if(editor.everyone()){ajustarTodos(property,value);return;}
                 if(selected==null)return;
                 if(property==ZaxHudScene.TOUCH)selected.touchPercent=value;
                 else if(property==ZaxHudScene.OPACITY){selected.opacity=value;selected.setAlpha(value/100f);}
                 else {selected.scale=value;selected.diameter=selected.defaultDiameter*value/100f;}
                 editor.show(selected.scale,selected.opacity,selected.touchPercent);requestLayout();
             }
+            public void nudge(int dx,int dy){
+                if(selected==null)return;
+                selected.x=Math.max(0f,Math.min(1f,(Math.round(selected.x*100)+dx)/100f));
+                selected.y=Math.max(0f,Math.min(1f,(Math.round(selected.y*100)+dy)/100f));
+                editor.place(selected.x,selected.y);requestLayout();invalidate();
+            }
+            public void all(boolean on){
+                selected=null;
+                if(on){
+                    baseEscala=new int[all.size()];baseOpacidad=new int[all.size()];
+                    for(int i=0;i<all.size();i++){baseEscala[i]=all.get(i).scale;baseOpacidad[i]=all.get(i).opacity;}
+                    todos0S=Math.max(1,todosEscala);todos0O=Math.max(1,todosOpacidad);
+                    editor.target(-1,true);editor.show(todosEscala,todosOpacidad,100);
+                }else editor.target(-1,false);
+                requestLayout();invalidate();
+            }
+            public void deselect(){selected=null;editor.target(-1,false);requestLayout();invalidate();}
             public void defaults(){
                 for (Key k : all) {
                     k.scale=100; k.opacity=100; k.touchPercent=100;
@@ -1839,16 +1878,36 @@ public final class ZaxMotorControls extends FrameLayout {
                     if(lock!=null){own=lock;k.scale=70;k.diameter=k.defaultDiameter*.70f;}
                     k.x=own!=null?own[0]:k.defaultX; k.y=own!=null?own[1]:k.defaultY;
                 }
-                if (selected!=null) editor.show(selected.scale,selected.opacity,selected.touchPercent);
+                todosEscala=todosOpacidad=100;
+                if(editor.everyone())all(true);
+                else if (selected!=null){editor.show(selected.scale,selected.opacity,selected.touchPercent);editor.place(selected.x,selected.y);}
                 requestLayout(); invalidate();
             }
             public void close(boolean save){finishEdit(save);}
         });
-        addView(editor);selectForEdit(first);refresh();
+        addView(editor);
+        if(first!=null)selectForEdit(first);
+        refresh();
+    }
+    /** Todos: size and opacity of every button at once, each in its own proportion to what it had. */
+    private void ajustarTodos(int property,int value){
+        if(baseEscala==null||baseEscala.length!=all.size())return;
+        for(int i=0;i<all.size();i++){
+            Key k=all.get(i);
+            if(property==ZaxHudScene.SCALE){
+                k.scale=Math.max(60,Math.min(ZaxHudScene.SCALE_MAX,Math.round(baseEscala[i]*value/(float)todos0S)));
+                k.diameter=k.defaultDiameter*k.scale/100f;
+            }else if(property==ZaxHudScene.OPACITY){
+                k.opacity=Math.max(25,Math.min(100,Math.round(baseOpacidad[i]*value/(float)todos0O)));k.setAlpha(k.opacity/100f);
+            }
+        }
+        if(property==ZaxHudScene.SCALE)todosEscala=value;else if(property==ZaxHudScene.OPACITY)todosOpacidad=value;
+        editor.show(todosEscala,todosOpacidad,100);requestLayout();invalidate();
     }
     private void selectForEdit(Key k){
         if(editor==null)return;
-        selected=k;editor.select(all.indexOf(k));editor.show(k.scale,k.opacity,k.touchPercent);refresh();invalidate();
+        selected=k;editor.target(all.indexOf(k),false);editor.show(k.scale,k.opacity,k.touchPercent);editor.place(k.x,k.y);
+        refresh();requestLayout();invalidate();
     }
     private void finishEdit(boolean save){
         if(editor==null)return;
@@ -1874,13 +1933,21 @@ public final class ZaxMotorControls extends FrameLayout {
             k.x=ZaxTouchGeometry.center(mx,k.artSize,k==joystick?getWidth()*.5f:getWidth())/getWidth();
             k.y=ZaxTouchGeometry.center(my,k.artSize,getHeight())/getHeight();
             guiar(k);
+            if(editor!=null && k==selected)editor.place(k.x,k.y);
             requestLayout();invalidate();
         }else if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP){
             k.releasePointer();dragging=null;guiaX=guiaY=-1;invalidate();
         }
         return true;
     }
-    @Override public boolean onTouchEvent(MotionEvent e){return editor!=null||super.onTouchEvent(e);}
+    @Override public boolean onTouchEvent(MotionEvent e){
+        if(editor!=null){
+            // (0.0.5c) a tap on the scene, away from every button, lets go of the chosen one: the panel hides
+            if(e.getActionMasked()==MotionEvent.ACTION_DOWN && editor.panelShown()){selected=null;editor.target(-1,false);requestLayout();invalidate();}
+            return true;
+        }
+        return super.onTouchEvent(e);
+    }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         // (0.4.32, as Azahar 2127.0 does, #2706) A finger's moves on the controls and the camera as they come, not
         // gathered until the screen's next frame: the stick and the camera take them up to a frame sooner.

@@ -106,7 +106,7 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
         LayoutParams sl=new LayoutParams(ancho,-1,Gravity.START);sl.topMargin=dp(52);sl.bottomMargin=dp(66);sl.leftMargin=dp(12);
         addView(scroll,sl);
         LinearLayout abajo=new LinearLayout(a);abajo.setGravity(Gravity.CENTER_VERTICAL);
-        TextView mover=pastilla(ZaxLang.english()?"Move and resize ›":"Mover y cambiar tamaño ›",0xff000000,0xffffffff,()->{
+        TextView mover=pastilla(ZaxLang.english()?"Adjust buttons ›":"Ajustar botones ›",0xff000000,0xffffffff,()->{
             cerrar(game);ZaxMotorControls.editarHud(game,ZaxTipoControl.tipo(game)==ZaxTipoControl.CLASICO?"c_a":"stick");
         });
         mover.setGravity(Gravity.CENTER);mover.setTypeface(Typeface.DEFAULT_BOLD);

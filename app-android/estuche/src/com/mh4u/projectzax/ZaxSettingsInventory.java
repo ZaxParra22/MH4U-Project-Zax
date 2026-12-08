@@ -94,7 +94,7 @@ final class ZaxSettingsInventory {
             {"Palanca", "Tamaño", "60–160 %."},
             {"Palanca", "Opacidad", "20–100 %."},
             {"Palanca", "Zona muerta", "0–30 %."},
-            {"Botones", "Editor de botones", "Posición, tamaño, área táctil y opacidad."},
+            {"Botones", "Ajustar botones", "Posición, tamaño, área táctil y opacidad."},
             {"Botones", "Guías de alineación", "Sí / No."},
             {"Botones", "Rótulos", "Símbolo, símbolo y texto o sin rótulo."},
             {"Botones", "Atenuar en reposo", "Nunca o tras 3, 5 o 10 s."},

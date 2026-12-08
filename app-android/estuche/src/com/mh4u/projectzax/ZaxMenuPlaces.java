@@ -637,6 +637,10 @@ final class ZaxMenuPlaces {
             for (View x : new View[]{size, hide, reset}) x.setAlpha(x.isEnabled() ? 1f : .4f);
             for (Button x : arrows) x.setAlpha(x.isEnabled() ? 1f : .4f);
             hide.setText(ZaxLang.t(hidden ? "Mostrar" : "Ocultar"));
+            // (0.0.5c, Zax: «cuando no se seleccione ninguno estén escondidos… con todos los hubs») the block's bar only
+            // while a block is chosen (or, with none in the game, to say how to bring one)
+            int bar = on || blocks.isEmpty() ? VISIBLE : GONE;
+            if (footer.getVisibility() != bar) { footer.setVisibility(bar); placeBarsLater(); }
             toggle(gridButton, gridOn); toggle(magnetButton, magnetOn); toggle(severalButton, several);
             int hiddenNow = 0;
             for (Block x : blocks) if (x.state == 4) hiddenNow++;
@@ -1034,8 +1038,7 @@ final class ZaxMenuPlaces {
                         wasChosen = best != null && chosen.contains(best.key);
                         if (best != null) { chosen.add(best.key); selected = best.key; }
                     } else {
-                        // (as in the HUD editor: a drag in free space moves the block chosen, one under a bar too)
-                        if (best == null && selected != 0) best = block(selected);
+                        // (0.0.5c) a tap on the empty scene lets go of the chosen block: its bar hides
                         selected = best == null ? 0 : best.key;
                     }
                     startBoxes.clear();

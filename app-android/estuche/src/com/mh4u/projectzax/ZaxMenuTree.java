@@ -93,14 +93,12 @@ final class ZaxMenuTree {
         g.add("Inicio de carrera","carreraUmbral","stick_mode","Tramo entre la palanca y el icono de correr en el que empieza la carrera.");
         g.add("Umbral de enganche","engancheUmbral","lock","Tramo entre la palanca y el icono de correr a partir del cual queda puesto el candado.");
         g=controls.group("Botones","buttons");
-        g.item("Editor de botones","edit_hud","Recoloca tus botones sobre la escena y guarda la disposición.");
+        g.item("Ajustar botones","edit_hud","Tamaño, opacidad, área táctil y posición de tus botones en un solo sitio, sobre el juego. Toca un botón para ajustarlo (el panel se pone al otro lado para no taparlo) o elige Todos para cambiarlos a la vez. Sin ninguno elegido, el panel se esconde.");  // (0.0.5c: size and opacity are in it, no rows of their own)
         // (0.2.0-beta) «Botones vivos», with its animations and the charge's vibration on its page
         g.item("Botones vivos","live_buttons","Los botones de combate cambian solos según el arma, su modo y lo que acabas de hacer: el nivel de la carga, el golpe que sigue, lo que hacen mientras cubres, los medidores y las cuentas del arma. Desactivado, quedan los de siempre.");
         // (0.2.0-beta 122, Zax: «hagamos un panel donde estará ataques y en él una lista de las armas») ZaxAtaques
         g.add("Ataques","attacks","attacks","La lista de las armas y cómo ataca cada una. Gran espada: su cadena nueva en la tecla de Ataque, con tus botones vivos: Tajo cargado, que avanza con el golpe; mantenla otra vez (dos cargas), Tajo cargado absoluto: la espada se clava delante, el cazador carga su peso, se impulsa apoyado en ella, da la vuelta por encima, sigue adelante y cae en un golpe pesado, con destello de fuego, vibración y pausa de impacto. La patada va en su propio botón. Tajo horizontal, Ascendente y Bloqueo siguen en sus teclas.");
         g.item("Visibilidad de controles","clean_view","Oculta o recupera los controles táctiles. El engranaje se queda siempre en pantalla para volver a abrir el menú.");
-        g.item("Tamaño de botones","button_scale","Cambia el tamaño de los botones táctiles conservando su proporción.");
-        g.item("Opacidad de botones","button_opacity","Ajusta la transparencia del mando superpuesto al juego.");
         g=controls.group("Teclado","keyboard");
         g.item("Entrada de nombre","keyboard","El teclado del port se abre en la vista principal cuando el juego solicita texto.");
         Entry indicadores=hud.group("Indicadores","indicators");g=indicadores;
@@ -110,7 +108,7 @@ final class ZaxMenuTree {
         g.add("Editar elementos del juego","hud_layout","edit_hud","Mueve y cambia el tamaño de las barras, el mapa y los demás indicadores durante la partida.");
         // (171, Zax: «en HUD que haya un atajo para el HUD de controles sin quitar el otro apartado de controles») the
         // button editor from the HUD section too: the same editor (ZaxRadial: hud_buttons), Controles keeps its own row
-        g.add("Ajustar los botones","hud_buttons","edit_hud","Atajo al «Editor de botones»: recoloca tus botones sobre la escena y guarda la disposición. Es el mismo editor de Controles › Botones, que sigue en su sitio.");
+        g.add("Ajustar los botones","hud_buttons","edit_hud","Atajo a «Ajustar botones»: tamaño, opacidad y posición de tus botones sobre la escena. Es el mismo editor de Controles › Botones, que sigue en su sitio.");
         // (0.4.51, Zax approved docs/propuestas/2026-11-25-nuestra-pantalla-menus.png) the player's own places for the
         // menus the game draws on the main screen (ZaxMenuPlaces)
         g.add("Colocar los menús del juego","menu_places","edit_hud","Con un menú del juego abierto: mueve, agranda, achica u oculta cada bloque que el juego dibuja en la pantalla. El juego lo sigue dibujando y lo sigues tocando donde lo pongas. Se aplica al momento y se guarda.");
@@ -238,7 +236,7 @@ final class ZaxMenuTree {
             {"Estilo visual","facet_style","Relieve 3D","Acabado low poly"}}},
         {"Controles","controls","controls",new String[][]{
             {"Tipo de control","controls","Elegir tipo","Perfiles","Mandos"},
-            {"Botones","buttons","Editor de botones","Estilo de los botones","Tamaño de botones","Opacidad de botones","Visibilidad de controles","Macros y botones nuevos"},
+            {"Botones","buttons","Ajustar botones","Estilo de los botones","Visibilidad de controles","Macros y botones nuevos"},
             {"Combate","fn_hunt","Botones vivos","Ataques","Patada"},
             {"Objetos","xx_items","Recoger seguido"},
             {"Movimiento","movement","Modo de palanca","Zona muerta","Carrera","Enganchar carrera","Inicio de carrera","Umbral de enganche"},

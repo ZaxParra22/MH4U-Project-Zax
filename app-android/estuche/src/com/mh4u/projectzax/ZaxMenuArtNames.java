@@ -46,7 +46,7 @@ final class ZaxMenuArtNames {
         group(c, "Movimiento", "movement", "Modo de palanca", "stick_mode", "Zona muerta", "dead_zone",
             "Carrera", "carreraModo", "Enganchar carrera", "carreraEnganche", "Inicio de carrera", "carreraUmbral",
             "Umbral de enganche", "engancheUmbral");
-        group(c, "Botones", "buttons", "Editor de botones", "edit_hud", "Visibilidad de controles", "clean_view",
+        group(c, "Botones", "buttons", "Ajustar botones", "edit_hud", "Visibilidad de controles", "clean_view",
             "Tamaño de botones", "button_scale", "Opacidad de botones", "button_opacity");
         group(c, "Teclado", "keyboard", "Entrada de nombre", "name_entry");
         group(c, "Cámara", "camera_drag", "Campo de visión", "fov", "Giro horizontal", "camaraX", "Giro vertical", "camaraY",

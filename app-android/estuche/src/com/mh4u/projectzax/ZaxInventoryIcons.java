@@ -46,7 +46,7 @@ final class ZaxInventoryIcons {
         put(BY_LABEL, "dead_zone", "Zona muerta del mando", "Zona muerta");
         put(BY_LABEL, "controls", "Táctiles con mando", "Ratón", "Mano dominante", "Toque directo", "Respuesta del toque");
         put(BY_LABEL, "clock", "Hora", "Omitir espera", "Cerrar espera", "Cerrar espera en grupo");
-        put(BY_LABEL, "edit_hud", "Posición del bloque", "Editor de botones", "Ajustar los botones", "Disposición de menú");
+        put(BY_LABEL, "edit_hud", "Posición del bloque", "Editor de botones", "Ajustar botones", "Ajustar los botones", "Disposición de menú");
         put(BY_LABEL, "colour", "Trama de color original", "Tono", "Temperatura de color", "Matiz", "Corrección de color");
         put(BY_LABEL, "brightness", "Brillo", "Gamma");
         put(BY_LABEL, "saturation", "Saturación");

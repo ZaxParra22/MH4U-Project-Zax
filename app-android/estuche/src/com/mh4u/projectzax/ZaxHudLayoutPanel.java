@@ -33,6 +33,13 @@ final class ZaxHudLayoutPanel {
     /** (0.4.38) Each bar on the side of the screen away from the part being placed, when it would cover it. */
     private void placeBars(){
         if(tools==null || footer==null || board.getWidth()<=0)return;
+        // (0.0.5c) nothing chosen: only the thin bar, in the middle of the top
+        if(!chosen){
+            FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)tools.getLayoutParams();
+            int g=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
+            if(lp!=null && lp.gravity!=g){lp.gravity=g;tools.setLayoutParams(lp);}
+            return;
+        }
         board.bounds(selected,selectedBox);
         float mid=board.getWidth()*.5f,band=dp(52);
         boolean partRight=selectedBox.centerX()>mid;
@@ -51,6 +58,11 @@ final class ZaxHudLayoutPanel {
     private final Spinner picker;
     private final TextView status;
     private int selected;
+    // (0.0.5c, Zax: «cuando no se seleccione ninguno estén escondidos… con todos los hubs») a part chosen: its bars show;
+    // none (at the start, or after a tap on the empty scene): only how to choose, Cancelar and Confirmar
+    private boolean chosen;
+    private TextView hint;
+    private View resetButton;
 
     static native float[] snapshot();
     private static native boolean apply(float[] positions, int changed, boolean save);
@@ -138,7 +150,11 @@ final class ZaxHudLayoutPanel {
         ArrayAdapter<String> names = new ArrayAdapter<>(controlTheme, android.R.layout.simple_spinner_dropdown_item, draft.hasGame?java.util.Arrays.copyOf(PARTS,parts):new String[]{PARTS[ZaxHudDraft.METER],PARTS[ZaxHudDraft.TELEMETRY]});
         picker.setAdapter(names); picker.setContentDescription("Elemento del juego");
         tools.addView(picker, new LinearLayout.LayoutParams(dp(196),-1));
-        tools.addView(button("Restablecer", () -> {draft.defaults(); update();}));
+        hint=new TextView(game);hint.setText(ZaxLang.t("Toca un elemento para ajustarlo"));hint.setTextSize(13);
+        hint.setTextColor(theme.foreground);hint.setPadding(dp(8),0,dp(10),0);hint.setGravity(Gravity.CENTER_VERTICAL);
+        tools.addView(hint,new LinearLayout.LayoutParams(-2,-1));
+        resetButton=button("Restablecer", () -> {draft.defaults(); update();});
+        tools.addView(resetButton);
         tools.addView(button("Cancelar", ()->close(activity)));
         tools.addView(button("Confirmar", () -> {
             boolean saved=draft.confirm(new ZaxHudDraft.Writer(){
@@ -199,7 +215,10 @@ final class ZaxHudLayoutPanel {
         this.footer=footer;
         layer.addView(footer,new FrameLayout.LayoutParams(-2,dp(44),Gravity.BOTTOM|Gravity.START));
         picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(AdapterView<?> a,View v,int pos,long id){selected=draft.hasGame?pos:ZaxHudDraft.METER+pos;update();}
+            public void onItemSelected(AdapterView<?> a,View v,int pos,long id){
+                int n=draft.hasGame?pos:ZaxHudDraft.METER+pos;
+                if(n!=selected)chosen=true;  // (the list's first call, and the board's own choice, change nothing)
+                selected=n;update();}
             public void onNothingSelected(AdapterView<?> a){}
         });
         layer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
@@ -245,6 +264,11 @@ final class ZaxHudLayoutPanel {
     }
     private void statusError() {status.setText("No se guardó la distribución. Puedes reintentar.");}
     private void update(){
+        if(picker!=null){
+            picker.setVisibility(chosen?View.VISIBLE:View.GONE);hint.setVisibility(chosen?View.GONE:View.VISIBLE);
+            resetButton.setVisibility(chosen?View.VISIBLE:View.GONE);footer.setVisibility(chosen?View.VISIBLE:View.GONE);
+            placeBars();
+        }
         String position=!ZaxHudDraft.onPicture(selected)
             ? "X "+Math.round(100*draft.overlayX(selected))+" %   Y "+Math.round(100*draft.overlayY(selected))+" %"
             : selected==ZaxHudDraft.MONSTER && draft.monsterX()<0 ? "En su sitio (arriba a la derecha)"
@@ -388,10 +412,10 @@ final class ZaxHudLayoutPanel {
             bounds(n,rect);
             if(draft.hidden[n]){
                 // (0.4.38) hidden in the game: a dashed box where it is, to choose it and show it again
-                paint.setStyle(Paint.Style.FILL);paint.setColor(n==selected?0x30ff873c:0x20141311);
+                paint.setStyle(Paint.Style.FILL);paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?0x30ff873c:0x20141311);
                 c.drawRoundRect(rect,dp(3),dp(3),paint);
-                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(n==selected?dp(2):dp(1));
-                paint.setColor(n==selected?HANDLE_COLOR:GUIDE_COLOR);
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth((ZaxHudLayoutPanel.this.chosen&&n==selected)?dp(2):dp(1));
+                paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?HANDLE_COLOR:GUIDE_COLOR);
                 paint.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(4)},0));
                 c.drawRoundRect(rect,dp(3),dp(3),paint);paint.setPathEffect(null);
                 paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(11));paint.setTextAlign(Paint.Align.CENTER);
@@ -407,7 +431,7 @@ final class ZaxHudLayoutPanel {
                 hit.left=Math.max(inset,hit.left);hit.top=Math.max(inset,hit.top);
                 hit.right=Math.min(getWidth()-inset,hit.right);hit.bottom=Math.min(getHeight()-inset,hit.bottom);
                 if(hit.right-hit.left<dp(12) || hit.bottom-hit.top<dp(12))return;
-                boolean chosen=n==selected;
+                boolean chosen=ZaxHudLayoutPanel.this.chosen&&n==selected;
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(chosen?dp(2):dp(1));paint.setColor(chosen?HANDLE_COLOR:GUIDE_COLOR);
                 if(!mapLive){
@@ -441,9 +465,9 @@ final class ZaxHudLayoutPanel {
                 return;
             }
 
-            paint.setStyle(Paint.Style.FILL);paint.setColor(n==selected?0x30ff873c:0x15141311);
+            paint.setStyle(Paint.Style.FILL);paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?0x30ff873c:0x15141311);
             c.drawRoundRect(rect,dp(3),dp(3),paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(n==selected?dp(2):dp(1));paint.setColor(n==selected?HANDLE_COLOR:GUIDE_COLOR);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth((ZaxHudLayoutPanel.this.chosen&&n==selected)?dp(2):dp(1));paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?HANDLE_COLOR:GUIDE_COLOR);
             c.drawRoundRect(rect,dp(3),dp(3),paint);
             if(ZaxHudDraft.onPicture(n))return; // the original art remains visible inside its live frame (the bars: drawn by the engine)
             int state=c.save(); c.clipRect(rect);
@@ -471,7 +495,9 @@ final class ZaxHudLayoutPanel {
                     bounds(n,rect); hit.set(rect);hit.inset(-dp(5),-dp(5));
                     if(hit.contains(x,y) && rect.width()*rect.height()<area){chosen=n;area=rect.width()*rect.height();}
                 }
-                if(chosen<0)chosen=selected; // drag in free space for elements tucked behind the toolbar
+                // (0.0.5c) a tap on the empty scene lets go of the chosen part: its bars hide
+                if(chosen<0){ZaxHudLayoutPanel.this.chosen=false;pointer=-1;update();return true;}
+                ZaxHudLayoutPanel.this.chosen=true;
                 selected=chosen;picker.setSelection(draft.hasGame?chosen:chosen-ZaxHudDraft.METER);pointer=e.getPointerId(0);downX=x;downY=y;
                 initialX=draft.offsets[chosen*2];initialY=draft.offsets[chosen*2+1];update();return true;
             }
