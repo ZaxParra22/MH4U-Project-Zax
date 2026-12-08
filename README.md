@@ -18,7 +18,7 @@
 
 **[Download MH4U-Project-Zax-0.0.6.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
 
-**What's new in 0.0.6:** <!--notes-en-->Zax, the guide that walks you through every setting; everything on the main screen with the official layout; game menus by touch from the first tap and in a row; quality by your GPU; bow and bowguns without inverted aim; drinking while walking or running; no background tracking.<!--/notes-en-->
+**What's new in 0.0.6:** <!--notes-en-->Zax, the guide that walks you through every setting; everything on the main screen with the official layout; game menus by touch from the first tap and in a…<!--/notes-en-->
 
 > **🧭 Meet Zax, the guide.** In the port's menu (the gear), tap **Settings assistant** and choose what you want to do:
 > Zax appears in a balloon beside the right spot and walks you through it step by step, in real time, in English or
@@ -186,7 +186,7 @@ Each entry is the licence text of something that goes inside the APK.
 
 **Android** disponible (0.0.6) · **PC** próximamente · **Switch** próximamente
 
-**Novedades de la 0.0.6:** <!--notes-es-->Zax, la guía que te lleva en cada ajuste; todo en la pantalla principal con la distribución oficial; menús del juego al toque desde el primer toque y seguidos; calidad según tu gráfica; arco y ballestas sin eje invertido; beber caminando o corriendo; sin seguimiento en segundo plano.<!--/notes-es-->
+**Novedades de la 0.0.6:** <!--notes-es-->Zax, la guía que te lleva en cada ajuste; todo en la pantalla principal con la distribución oficial; menús del juego al toque desde el primer toque y…<!--/notes-es-->
 
 > **🧭 Conoce a Zax, la guía.** En el menú del port (el engranaje), toca **Asistente de ajustes** y elige qué quieres
 > hacer: Zax aparece en un globo junto al sitio justo y te lleva paso a paso, en tiempo real, en español o en inglés.
