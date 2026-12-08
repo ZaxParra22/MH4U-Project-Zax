@@ -119,7 +119,7 @@ final class ZaxControlPages {
         TextView b=k.text(s,13,color);
         b.setPadding(k.dp(12),k.dp(7),k.dp(12),k.dp(7));
         android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();
-        g.setCornerRadius(k.dp(16));g.setColor(0xff262626);b.setBackground(g);
+        g.setCornerRadius(0);g.setColor(0xff262626);b.setBackground(g);
         b.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);r.run();});
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.setMargins(k.dp(6),k.dp(4),0,0);b.setLayoutParams(lp);
         return b;
@@ -374,7 +374,7 @@ final class ZaxControlPages {
             ImageView iv=new ImageView(c);iv.setImageBitmap(bm);iv.setPadding(k.dp(4),k.dp(4),k.dp(4),k.dp(4));
             if(n.equals(elegido)){
                 android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();
-                g.setCornerRadius(k.dp(8));g.setStroke(k.dp(2),NARANJA);iv.setBackground(g);
+                g.setCornerRadius(0);g.setStroke(k.dp(2),NARANJA);iv.setBackground(g);
             }
             iv.setOnClickListener(v->{put(b,"icono",n);guardar.run();k.again();});
             fila.addView(iv,new LinearLayout.LayoutParams(k.dp(48),k.dp(48)));

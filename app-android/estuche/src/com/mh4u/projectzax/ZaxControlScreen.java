@@ -138,7 +138,7 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
         String nombre="";for(String[] s:SECCIONES)if(s[0].equals(key))nombre=s[1];
         if(key.equals("gamepad_manual"))nombre="Ajuste a mano";  // (0.0.5c)
         TextView h=text(nombre,17,IVORY);h.setTypeface(Typeface.DEFAULT_BOLD);h.setPadding(0,0,0,dp(8));box.addView(h);
-        if(key.equals("button_style")){estilo();colores();}
+        if(key.equals("button_style"))estilo();  // (0.0.5c, Zax: «quitamos esos cambios de color, solo cargar estilo»)
         else if(key.equals("control_type")){
             ZaxControlPages.page("control_type",this);
             section("Cambio rápido");ZaxControlPages.page("quick_switch",this);
@@ -286,7 +286,7 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
     }
     private TextView pastilla(String s,int color,int fondo,Runnable r){
         TextView b=text(s,13,color);b.setPadding(dp(12),dp(9),dp(12),dp(9));
-        GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(10));g.setColor(fondo);b.setBackground(g);
+        GradientDrawable g=new GradientDrawable();g.setCornerRadius(0);g.setColor(fondo);b.setBackground(g);
         b.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);r.run();});
         return b;
     }
@@ -306,7 +306,7 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
             final int index=i;boolean on=i==selected;
             TextView chip=text(labels[i],12,on?0xff080808:IVORY);chip.setGravity(Gravity.CENTER);
             chip.setTypeface(Typeface.DEFAULT,on?Typeface.BOLD:Typeface.NORMAL);
-            GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(8));g.setColor(on?ORO:0xff0a0a0a);g.setStroke(dp(1.2f),on?ORO:0xff666666);  // (171, Zax: «esos cuadros… que sean negros»)
+            GradientDrawable g=new GradientDrawable();g.setCornerRadius(0);g.setColor(on?ORO:0xff0a0a0a);g.setStroke(dp(1.2f),on?ORO:0xff666666);  // (171, Zax: «esos cuadros… que sean negros»)
             chip.setBackground(g);
             chip.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);if(index!=selected && set.test(index))again();});
             LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-1,1);cell.setMargins(dp(2),dp(3),dp(2),dp(3));

@@ -82,7 +82,7 @@ final class ZaxMenuTree {
         g.add("Elegir tipo","control_type","buttons","Zax Control, Clásico 3DS o Custom, y el cambio rápido. Cada tipo guarda su propia distribución.");
         g.add("Perfiles","custom_profiles","edit_hud","Hasta cinco perfiles con nombre: su plantilla, duplicar, exportar e importar.");
         g.add("Macros y botones nuevos","custom_lab","setting","Crea un botón que pulsa uno, varios a la vez o una serie en orden (macro), y se dibuja en la pantalla. Pruébalo antes de colocarlo.");
-        g.add("Estilo de los botones","button_color","setting","Carga un .zip con tus dibujos de botones (o guarda la plantilla) y elige su color.");
+        g.add("Estilo de los botones","button_color","setting","Carga un .zip con tus dibujos de botones: guarda la plantilla, dibuja tus botones y cárgala. Los botones son blancos y negros.");
         g=controls.add("Mandos","gamepads","keyboard","");
         g.add("Mandos","gamepad_test","stick_mode","El mando conectado: probar y calibrar, su estilo y botones, sus ajustes y los de la caza, en una sola página.");
         g=controls.group("Movimiento","movement");
