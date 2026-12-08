@@ -534,7 +534,11 @@ constexpr PartDef kParts[] = {
     // (0.0.5c, Zax: «Solo multijugador… y el botón de Ayuda en el principal») its Ayuda button (ui002_bar00, at the
     // bar's left: shown while the world map's menu or the game's menus are open) apart from the bar
     {"town.help", 0x0FC2D1CBu, 0x91A50CC4u, nullptr, 0x91A50CC4u, true, 0, 0, 66, 30},
+    // (0.0.5c, Zax: «que sea independiente: cuando lo muevo se mueve el botón de búsqueda de cazador») the same bar with the
+    // world map's menu open is «Solo/multijugador»: a place of its own then (kSoloKey; its name only here, no group)
+    {"town.solo", 0u, 0u, nullptr, 0u, false, 66, 0, 252, 30},
 };
+constexpr u32 kSoloKey = 0x0FC2D1CBu ^ 0x5A4D0000u;
 constexpr int kPartCount = static_cast<int>(std::size(kParts));
 /// (153) what the town's name and its buttons frame on the placing screen without their pieces (onescreen_boxes.inc's
 /// boxes are the whole groups')
@@ -1835,7 +1839,8 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                                              ? (BlockKey(ruled) != 0 ? BlockKey(ruled)
                                                 : creation_piece >= 0 || dyn_piece >= 0 ? CreationKey(note.hash) : 0)
                                              : 0)
-                                      : BlockKey(ruled);
+                                      : !creating && world_open && rd32(ctx, group) == 0x0FC2D1CBu ? kSoloKey  // (0.0.5c)
+                                                                                                    : BlockKey(ruled);
         Place unhidden = place;  // (where it is, or would be if the player had not hidden it: for the placing screen)
         bool user_hid = false;
         CutMove user_move;  // (132) the player's move of the block, for its cut
@@ -1984,6 +1989,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                                   : dyn_piece >= 0 && BlockKey(ruled) == 0
                                       ? static_cast<int>(Table::kBlockCount) + kPartCount + 1 + kPanelPieceCount + kCreationCount +
                                             2 * kOptionCount + kSexCount + dyn_piece
+                                      : user_key == kSoloKey ? static_cast<int>(Table::kBlockCount) + kPartCount - 1  // (town.solo)
                                       : ruled};
                 } else {
                     b.left = std::min(b.left, left), b.top = std::min(b.top, top);
