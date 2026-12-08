@@ -514,8 +514,13 @@ void Set(Options& o, const std::string& key, const std::string& value) {
         o.horn_songs = IsOn(value);
     } else if (key == "qol_flex_cancel") {
         o.qol_flex_cancel = IsOn(value);
-    } else if (key == "qol_drink_walk" || key == "qol_drink_legs") {
-        (void)value;  // (0.4.37: part of the port, on always)
+    } else if (key == "qol_drink_walk") {
+        // (0.0.5c, Zax: «que los interruptores… respondan activo y desactivo, desde correr bebiendo») the menu's «Beber en
+        // marcha» is obeyed: since 0.4.37 its value was taken and dropped, so the hunter walked as he drank with it off.
+        // On unless the player turns it off
+        o.qol_drink_walk = value.empty() || IsOn(value);
+    } else if (key == "qol_drink_legs") {
+        o.qol_drink_legs = value.empty() || IsOn(value);
     } else if (key == "qol_sharpen_cancel") {
         o.qol_sharpen_cancel = IsOn(value);
     } else if (key == "qol_rewards_no_limit") {
@@ -1644,7 +1649,18 @@ void LayoutObjectConstants(RCtx* ctx, RFunc original) {
     }
     const bool map_icon = screen == 0 && object_index < 0 &&
         std::binary_search(MapIconHashes().begin(), MapIconHashes().end(), hash);
-    if (screen==0 && quest_hud_visible && !map_icon && object_index<0 && QuestMapPanes(ctx,object))
+    // (0.0.5c, Zax: «el mapa en las primeras partidas no se puede ajustar; en arena y partidas avanzadas sí»; his log:
+    // the low rank's map, groups 9A532725 and E9BCCFFD, drawn at -272, -16 as the map's icons, with sprites no list
+    // names) a group the HUD does not know, drawn where the map's icons are drawn, is the map's terrain too: the editor
+    // frames it and moves it with its icons, whatever map it is
+    static float icon_at[2] = {0, 0};
+    static u64 icon_frame = 0;
+    if (map_icon) icon_at[0] = ReadF32(ctx, constants), icon_at[1] = ReadF32(ctx, constants + 4), icon_frame = frames;
+    const auto with_icons = [&] {
+        if (icon_frame == 0 || frames - icon_frame > 30 || (icon_at[0] == 0 && icon_at[1] == 0)) return false;
+        return std::fabs(ReadF32(ctx, constants) - icon_at[0]) < 0.5f && std::fabs(ReadF32(ctx, constants + 4) - icon_at[1]) < 0.5f;
+    };
+    if (screen==0 && quest_hud_visible && !map_icon && object_index<0 && (QuestMapPanes(ctx,object) || with_icons()))
         object_index=HUD_MAP_AREA;
     if (screen==0 && quest_hud_visible) {
         // (log.txt, 0.4.38) what the map is made of in a hunt: the terrain's group when it is first recognised, and the
@@ -4006,6 +4022,32 @@ void UpdateGameState(RCtx* ctx) {
     } else if ((context & 0x1f00) && box_full_window.Known() && rd8(ctx,box_full_window+4)) context &= ~0x1f00;
     // (171, Zax's video: going into the house, the menu pad came up over the loading picture) a load says so (0x20000000:
     // the app shows no pad over it); before, a load was «nothing known», which is where the app shows its menu pad
+    // (0.0.5c, Zax: «cuando se ponga pause que los botones ya no se encuentre presente solo para quitar el pause») the
+    // game paused from its START menu (Menú › Pausa, solo): the list goes, its touch screen stays (OneScreen's
+    // HuntStartPanelShown) and the HUD is no longer the menu's. Said (0x80000) once that has held 0.4 s, so the menu's
+    // own way out (its touch screen fading after the list) is not taken for it: the app then shows its gear and one key,
+    // the one that takes the pause away. Found on Zax's phone: the Start list's row 6 of 7 on its first page is «Pausa»
+    {
+        static int start_row = -1, start_rows = 0, start_page = -1;
+        static u64 paused_since = 0;
+        if (s.place != GameState::PLACE_QUEST) start_row = -1;
+        else if (GAME_MENU.Known() && rd8(ctx, GAME_MENU + GAME_MENU_OPEN) && rd8(ctx, GAME_MENU) == 0 &&
+                 rd8(ctx, GAME_MENU + 11) == 0) {
+            start_rows = rd16(ctx, GAME_MENU + 12);
+            start_page = rd8(ctx, GAME_MENU + 17);
+            start_row = rd16(ctx, GAME_MENU + 20);
+        }
+        const bool looks = !hold && s.place == GameState::PLACE_QUEST && !s.front_end && s.menu == 0 &&
+                           (context & 2) == 0 && start_page == 0 && start_rows == 7 && start_row == 6 &&
+                           OneScreen::HuntStartPanelShown();
+        if (!looks) paused_since = 0;
+        else if (paused_since == 0) paused_since = HostNs();
+        if (paused_since != 0 && HostNs() - paused_since >= 400'000'000ull) {
+            context |= 0x80000;
+            static bool said = false;
+            if (!said) { LogInfo("state: the game is paused (Menú › Pausa): the app shows the key to resume"); said = true; }
+        }
+    }
     context_actions.store(hold ? 0x20000000 : s.front_end ? 0 : context, std::memory_order_relaxed);
     PublishMenuCursor(hold ? MenuCursor{} : ReadMenuCursor(ctx,s,context));
     // every part where it is drawn, or (not drawn now) where it would be: the HUD's 400 pixels centred in a wider

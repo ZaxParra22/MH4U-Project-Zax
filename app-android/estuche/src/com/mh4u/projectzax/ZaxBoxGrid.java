@@ -17,6 +17,9 @@ final class ZaxBoxGrid {
         this.x=x;this.y=y;this.cellWidth=sx;this.cellHeight=sy;this.pitch=Math.round(sy);
         this.cols=cols;this.rows=rows;this.col=col;this.row=row;
     }
+    /** (0.0.5c) Row r's top and a row's height, in the picture's pixels. */
+    float rowTop(int r){return y+r*cellHeight;}
+    float rowHeight(){return cellHeight;}
     /** (0.4.38) The same board with another cell lit: what the last look at it showed, with the cell the game says now. */
     ZaxBoxGrid lit(int col,int row){
         ZaxBoxGrid g=new ZaxBoxGrid(x,y,cellWidth,cellHeight,cols,rows,col,row);
@@ -25,7 +28,9 @@ final class ZaxBoxGrid {
     }
     int cell(float px,float py){
         if(py<y && py>=y-cellHeight*1.1f){
-            float radius=cellHeight*.52f;
+            // (0.0.5c, Zax: «que respondan al touch») a finger's width around each arrow, never past the middle between them
+            float radius=cellHeight*.9f;
+            if(previousPage>=0 && nextPage>=0)radius=Math.min(radius,Math.abs(nextPage-previousPage)*.45f);
             if(previousPage>=0 && Math.abs(px-previousPage)<=radius)return PREVIOUS;
             if(nextPage>=0 && Math.abs(px-nextPage)<=radius)return NEXT;
         }
@@ -38,6 +43,24 @@ final class ZaxBoxGrid {
         if(cy<0 || cy>=h || x<0 || x+length>w)return;
         valueLeft=greenArrow(p,w,x,cy,length/2);
         valueRight=greenArrow(p,w,x+length/2,cy,length-length/2);
+        // (0.0.5c, Zax: «hay opciones dentro de opción para poner sí, no o cambiar los demás», the hunt's Menú › Opciones)
+        // its value's arrows are yellow, both on the row's right half («◄ Sí ►»): the first and the last yellow mark
+        if(valueLeft<0 || valueRight<0){
+            int first=-1,last=-1,run=0;
+            for(int i=2;i<length-2;i++){
+                if(yellow(p[cy*w+x+i])){if(++run==3){int c=x+i-1;if(first<0)first=c;last=c;}}
+                else run=0;
+            }
+            if(first>=0 && last-first>=cellHeight){valueLeft=first;valueRight=last;}
+            // one arrow only (the value at its end, «◄ Máximo»): the right one sits at the row's end, the left one before
+            // the value
+            else if(first>=0 && x+length-first<cellHeight*1.4f)valueRight=first;
+            else if(first>=0)valueLeft=first;
+        }
+    }
+    private static boolean yellow(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        return r>200 && g>120 && b<70 && r-b>150;
     }
     int valueAction(float px,float py){
         if(cell(px,py)!=row)return -1;
@@ -46,9 +69,12 @@ final class ZaxBoxGrid {
         if(valueRight>=0 && Math.abs(px-valueRight)<radius)return -3;
         return row;
     }
+    /** (0.0.5c) Page arrows with the Circle Pad's glyph beside them («◄● 1/2 ●►», the forge's): the pad's stick turns them. */
+    boolean stickPages;
+    static final int STICK_LEFT=0x10000000,STICK_RIGHT=0x20000000;
     int pageKey(int target){
-        if(target==PREVIOUS && previousPage>=0)return shoulderPages?512:32;
-        if(target==NEXT && nextPage>=0)return shoulderPages?256:16;
+        if(target==PREVIOUS && previousPage>=0)return stickPages?STICK_LEFT:shoulderPages?512:32;
+        if(target==NEXT && nextPage>=0)return stickPages?STICK_RIGHT:shoulderPages?256:16;
         return 0;
     }
     boolean sameBoard(ZaxBoxGrid b){
@@ -414,6 +440,90 @@ final class ZaxBoxGrid {
         if(l!=null && l.cols==1 && l.rows>=3 && l.row>=0 && l.row<l.rows)return l;
         return litList(p,w,h);
     }
+    private static boolean green(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        return g>65 && g>r+40 && g>b+30;
+    }
+    /** The rows (from y0 down or up, `dir`) that still have green between x0 and x1: the arrow's height on that side. */
+    private static int greenRows(int[] p,int w,int h,int x0,int x1,int y0,int dir){
+        int n=0;
+        for(int y=y0+dir;y>=0 && y<h && n<20;y+=dir){
+            boolean any=false;
+            for(int x=Math.max(0,x0);x<=Math.min(w-1,x1) && !any;x++)any=green(p[y*w+x]);
+            if(!any)break;
+            n++;
+        }
+        return n;
+    }
+    /** A green triangle pointing `dir` (-1 left, 1 right) around row y, x0 to x1: its back edge straight, its point's side
+     *  narrowing above and below the middle row. */
+    private static boolean arrowPoints(int[] p,int w,int h,int x0,int x1,int y,int dir){
+        int backMin=Integer.MAX_VALUE,backMax=Integer.MIN_VALUE,tipMid=-1,tipFar=-1,rows=0;
+        // (0.0.5c, the forge's weapon list: a greenish frame two rows under the arrow spoilt its back) only the rows joined
+        // to the arrow's middle count: the walk up and the walk down each stop at the first row with no green
+        boolean[] gone=new boolean[2];
+        for(int k=0;k<=16;k++){
+            int dy=k==0?0:((k&1)==1?-(k+1)/2:k/2);
+            int side=dy<0?0:1;if(dy!=0 && gone[side])continue;
+            int yy=y+dy;if(yy<0 || yy>=h){if(dy!=0)gone[side]=true;continue;}
+            int lo=-1,hi=-1;
+            for(int x=Math.max(0,x0-3);x<=Math.min(w-1,x1+3);x++)if(green(p[yy*w+x])){if(lo<0)lo=x;hi=x;}
+            if(lo<0){if(dy!=0)gone[side]=true;continue;}
+            rows++;
+            int back=dir<0?hi:lo,tip=dir<0?lo:hi;
+            backMin=Math.min(backMin,back);backMax=Math.max(backMax,back);
+            if(dy==0)tipMid=tip;
+            if(Math.abs(dy)>=3 && (tipFar<0 || (dir<0?tip>tipFar:tip<tipFar)))tipFar=tip;
+        }
+        if(rows<7 || tipMid<0 || tipFar<0 || backMax-backMin>2)return false;
+        return dir<0?tipFar-tipMid>=2:tipMid-tipFar>=2;
+    }
+    /** Between the two arrows: a dark heading with light figures on it (the page, «2/4»). */
+    private static boolean pageNumber(int[] p,int w,int h,int x0,int x1,int y){
+        int dark=0,light=0,n=0;
+        for(int yy=Math.max(0,y-3);yy<=Math.min(h-1,y+3);yy++)
+            for(int x=x0;x<x1;x++){int l=luma(p[yy*w+x]);n++;if(l<75)dark++;else if(l>165)light++;}
+        return n>0 && dark*100>=n*40 && light>=4 && light*100<=n*45;
+    }
+    /**
+     * (0.0.5c, Zax: «habilitar respuesta por touch… cada opción», the hunt's Menú › Información de misión) a page with no
+     * list, only its heading's two green page arrows («◄ 2/4 ►»): a board of no rows under the heading, whose arrows
+     * answer the finger (the pad's left and right, as a list's arrows). Each arrow 5 to 12 pixels wide at its middle and
+     * 7 to 16 high, the two 24 to 110 apart on one row, nothing else green on that row between them. Null when none.
+     */
+    static ZaxBoxGrid pageArrows(int[] p,int w,int h){
+        for(int y=3;y<h*2/3;y++){
+            int prevEnd=-1,prevStart=-1;
+            for(int x=1;x<w-1;x++){
+                if(!green(p[y*w+x]) || green(p[y*w+x-1]))continue;
+                int end=x;while(end<w-1 && green(p[y*w+end+1]))end++;
+                int run=end-x+1;
+                if(run<5 || run>12){prevStart=prevEnd=-1;x=end;continue;}
+                if(prevEnd>=0){
+                    int gap=x-prevEnd;
+                    if(gap>=24 && gap<=110){
+                        int hl=1+greenRows(p,w,h,prevStart,prevEnd,y,-1)+greenRows(p,w,h,prevStart,prevEnd,y,1);
+                        int hr=1+greenRows(p,w,h,x,end,y,-1)+greenRows(p,w,h,x,end,y,1);
+                        if(hl>=7 && hl<=16 && hr>=7 && hr<=16 && Math.abs(hl-hr)<=3 &&
+                           arrowPoints(p,w,h,prevStart,prevEnd,y,-1) && arrowPoints(p,w,h,x,end,y,1) &&
+                           pageNumber(p,w,h,prevEnd+2,x-2,y)){
+                            int pitch=Math.max(hl,hr)+6;
+                            ZaxBoxGrid g=new ZaxBoxGrid(prevStart,Math.round(y+pitch*.5f),pitch,1,0,0,0);
+                            g.previousPage=(prevStart+prevEnd)/2;g.nextPage=(x+end)/2;
+                            // (0.0.5c, Zax: «que respondan al touch», the forge's «◄● 1/2 ●►») a white disc right after
+                            // the left arrow: the Circle Pad's glyph, the stick turns these pages
+                            int disc=0;
+                            for(int dx=1;dx<=10 && prevEnd+dx<w;dx++){int c=p[y*w+prevEnd+dx];if(luma(c)>200)disc++;}
+                            g.stickPages=disc>=3;
+                            return g;
+                        }
+                    }
+                }
+                prevStart=x;prevEnd=end;x=end;
+            }
+        }
+        return null;
+    }
     private static int luma(int c){return ((c>>16&255)*77+(c>>8&255)*150+(c&255)*29)>>8;}
     private static boolean white(int c){
         int r=c>>16&255,g=c>>8&255,b=c&255;
@@ -530,12 +640,107 @@ final class ZaxBoxGrid {
                 for(int height=14;height<=25 && y+height+1<h;height++){
                     int hits=0;
                     for(int i=2;i<run-2;i+=3)if(focus(p[(y+height)*w+x+i]))hits++;
-                    if(hits*4<run || borderSides(p,w,x,end,y,height)<height/2)continue;
+                    // (0.0.5c, Zax: «habilitar respuesta por touch», the hunt's Menú → Combinar → Fórmulas) the lit row's
+                    // rim on both sides, or on one side most of its height: the rows around it (list) still have to agree
+                    if(hits*4<run || (borderSides(p,w,x,end,y,height)<height/2 && rimSides(p,w,x,end,y,height)<height*.65f))continue;
                     ZaxBoxGrid rows=list(p,w,h,x,y,run,height);
                     if(rows!=null){title(rows,p,w);return rows;}
                 }
             }
             x=end-1;
+        }
+        return null;
+    }
+    private static boolean cream(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        return r>170 && g>160 && b>110 && !focus(c);
+    }
+    /** The row y's plate span (cream, its letters aside): {x0, x1}, or null under 60 pixels or under half cream. */
+    private static int[] creamSpan(int[] p,int w,int y){
+        int best0=-1,best1=-1,start=-1,last=-1;
+        for(int x=0;x<w;x++){
+            if(!cream(p[y*w+x]))continue;
+            if(start<0 || x-last>12){
+                if(start>=0 && last-start>best1-best0){best0=start;best1=last;}
+                start=x;
+            }
+            last=x;
+        }
+        if(start>=0 && last-start>best1-best0){best0=start;best1=last;}
+        if(best0<0 || best1-best0<60)return null;
+        int n=0;for(int x=best0;x<=best1;x++)if(cream(p[y*w+x]))n++;
+        return n*2>=best1-best0+1?new int[]{best0,best1}:null;
+    }
+    /**
+     * (0.0.5c, Zax at the market: «Comprar / Vender / Comprar (a la caja)») a list of plates apart, the cream ones and the
+     * chosen one filled with the lit colour: the plates found by their cream rows, the same left edge and width, at one
+     * pitch; the lit one where a plate is missing and the lit colour fills it. `rows` the engine's count, -1 unknown.
+     */
+    static ZaxBoxGrid plates(int[] p,int w,int h,int rows){
+        // the cream bands: runs of plate rows, each {top, bottom, x0, x1}
+        // (a row of letters inside a plate breaks its cream: the band goes on over up to four such rows, its left edge the
+        // same, its right the widest seen)
+        java.util.List<int[]> bands=new java.util.ArrayList<>();
+        int[] open=null;int miss=0;
+        for(int y=0;y<h;y++){
+            int[] sp=creamSpan(p,w,y);
+            if(open!=null){
+                // (the same plate: its left edge, or just right of an icon at its left, the forge's weapons)
+                if(sp!=null && ((Math.abs(sp[0]-open[2])<=6) || (sp[0]>open[2] && sp[0]<=open[2]+40 && Math.abs(sp[1]-open[3])<=10))){
+                    open[1]=y;if(Math.abs(sp[1]-open[3])<=4)open[3]=Math.max(open[3],sp[1]);miss=0;continue;
+                }
+                // a row of letters: the plate's left or right margin is still cream
+                int m=0,mr=0;
+                for(int x=open[2]+1;x<=open[2]+12 && x<w;x++)if(cream(p[y*w+x]))m++;
+                for(int x=open[3]-12;x<open[3] && x>=0;x++)if(cream(p[y*w+x]))mr++;
+                if(m>=7 || mr>=7){open[1]=y;miss=0;continue;}
+                if(++miss<=2)continue;
+                if(open[1]-open[0]>=8 && open[1]-open[0]<=28)bands.add(open);
+                open=null;
+            }
+            if(sp!=null){open=new int[]{y,y,sp[0],sp[1]};miss=0;}
+        }
+        if(open!=null && open[1]-open[0]>=8 && open[1]-open[0]<=28)bands.add(open);
+        for(int i=0;i<bands.size();i++){
+            int[] a=bands.get(i);
+            // its fellows: the same left edge and width, below it
+            java.util.List<int[]> same=new java.util.ArrayList<>();
+            same.add(a);
+            for(int j=i+1;j<bands.size();j++){
+                int[] b=bands.get(j);
+                // (the same left edge: a plate's right end can be under the touch screen's picture, the forge's)
+                if(Math.abs(b[2]-a[2])<=6)same.add(b);
+            }
+            int pitch=same.size()>1?same.get(1)[0]-a[0]:-1;
+            if(pitch<12 || pitch>40)continue;
+            boolean even=true;
+            for(int k=1;k<same.size() && even;k++){
+                int d=same.get(k)[0]-same.get(k-1)[0];
+                even=Math.abs(d-pitch)<=2 || Math.abs(d-2*pitch)<=3;
+            }
+            if(!even)continue;
+            int widest=a[3];
+            for(int[] b:same)widest=Math.max(widest,b[3]);
+            final int x0=a[2],x1=widest,bh=a[1]-a[0];
+            // the slots from the lit plate above or below them to the last cream one
+            int first=a[0],last=same.get(same.size()-1)[0],lit=-1;
+            for(int dir=-1;dir<=1;dir+=2){
+                int t=dir<0?first-pitch:last+pitch;
+                if(t<0 || t+bh>=h)continue;
+                int f=0,n=0;
+                // (its left part: the chosen plate stands out to the left, and its right end may be covered)
+                for(int y=t+2;y<=t+bh-2;y+=2)for(int x=x0+4;x<=x0+(x1-x0)*3/5;x+=2){n++;if(focus(p[y*w+x]))f++;}
+                if(n>0 && f>=n*.6f){lit=t;if(dir<0)first=t;else last=t;break;}
+            }
+            // a lit plate between cream ones: a gap of one pitch
+            for(int k=1;k<same.size() && lit<0;k++)
+                if(same.get(k)[0]-same.get(k-1)[0]>pitch+pitch/2)lit=same.get(k-1)[0]+pitch;
+            if(lit<0)continue;
+            int count=Math.round((last-first)/(float)pitch)+1;
+            if(rows>0 && count!=rows)continue;
+            int gap=pitch-bh;
+            ZaxBoxGrid g=new ZaxBoxGrid(x0,first-gap/2,x1-x0+1,pitch,1,count,0,Math.round((lit-first)/(float)pitch));
+            return g;
         }
         return null;
     }
@@ -555,10 +760,15 @@ final class ZaxBoxGrid {
             if(L==null)L=Look.of(p,w,h);
             g=squares(L,p);
         }
-        if(g!=null && g.cols==cols && g.rows==rows)return g.col+g.row*cols==cursor?g:null;
+        // (0.0.5c, found on Zax's phone: the Menú's second page lit on «Estado» while the game's word said row 4) a list of
+        // one column is the list whatever row it shows lit: a tap names its row to the game, which takes the cursor there
+        if(g!=null && g.cols==cols && g.rows==rows)return g.col+g.row*cols==cursor || cols==1?g:null;
         // For a short list or a clipped/disabled row the authoritative slot count comes
         // from the live controller. Recover the row pitch from its own selected border.
         if(cols!=1 || rows<1 || rows>32 || cursor<0 || cursor>=rows)return null;
+        // (0.0.5c) a list of plates apart (the market's): found by its cream plates, before a lit rim anywhere
+        ZaxBoxGrid plated=plates(p,w,h,rows);
+        if(plated!=null)return plated;
         if(L==null)L=Look.of(p,w,h);
         for(int y=1;y<h-12;y++)for(int x=1;x<w-70;x++){
             if(!L.focusAt(x,y) || L.focusAt(x-1,y))continue;
@@ -681,6 +891,80 @@ final class ZaxBoxGrid {
 
     // In the stock two-choice prompt the equal brown buttons are mirrored about
     // the centre; only the selected button has a continuous gold outline.
+    private static boolean plateFace(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        return r>=g && g>=b && r>30;
+    }
+    /**
+     * (0.0.5c, Zax's pouch: «X Ordenar» asks «¿Quieres ordenar los objetos?» inside its own window, its «Sí» and «No» at the
+     * window's foot, not about the picture's middle) the yes / no plates anywhere: the lit one, and the other beside it
+     * at its own pitch, a dark gap between them.
+     */
+    private static boolean plateWithWord(int[] p,int w,int cx,int mid,int width){
+        int face=0,light=0,n=0;
+        for(int dy=-2;dy<=2;dy++)for(int dx=-width*2/5;dx<=width*2/5;dx++){
+            int c=p[(mid+dy)*w+cx+dx];n++;
+            int l=((c>>16&255)*77+(c>>8&255)*150+(c&255)*29)>>8;
+            if(l>165)light++;else if(plateFace(c))face++;
+        }
+        return face>=n*.45f && light>=4 && light<=n*.4f;
+    }
+    private static boolean darkish(int c){return (((c>>16&255)*77+(c>>8&255)*150+(c&255)*29)>>8)<14;}
+    private static boolean darkAround(int[] p,int w,int h,int cx,int top,int height){
+        int dark=0,n=0;
+        for(int dx=-6;dx<=6;dx+=2)for(int yy:new int[]{top-3,top-4,top+height+3,top+height+4}){
+            if(yy<0 || yy>=h)continue;
+            int c=p[yy*w+cx+dx];n++;
+            if((((c>>16&255)*77+(c>>8&255)*150+(c&255)*29)>>8)<70)dark++;
+        }
+        return n>0 && dark>=n*.7f;
+    }
+    static ZaxBoxGrid promptAnywhere(int[] p,int w,int h){
+        for(int y=h-14;y>=h/3;y--)for(int x=2;x<w-1;x++){  // (from the foot up: the question sits low)
+            if(!focus(p[y*w+x]) || focus(p[y*w+x-1]))continue;
+            int end=x+1;while(end<w-1 && focus(p[y*w+end]))end++;
+            int width=end-x;
+            if(width<34 || width>92 || (y>0 && focus(p[(y-1)*w+(x+end)/2]))){x=end;continue;}
+            int cx=(x+end)/2;
+            for(int height=13;height<=32 && y+height<h;height++){
+                int bottom=0;
+                for(int i=x+3;i<end-3;i++)if(focus(p[(y+height)*w+i]))bottom++;
+                if(bottom<width*.75f || borderSides(p,w,x,end,y,height)<height*.6f)continue;
+                int mid=y+height/2;
+                boolean face=true;
+                for(int yy=y+3;yy<=y+height-3 && face;yy+=2)
+                    face=plateFace(p[yy*w+cx-width/3]) && plateFace(p[yy*w+cx+width/3]);
+                if(!face)continue;
+                for(int dir=-1;dir<=1;dir+=2)
+                    for(int pitch=width+3;pitch<=width*1.8f;pitch++){
+                        int other=cx+dir*pitch;
+                        if(other-width/2<1 || other+width/2>=w-1)break;
+                        int gap=p[mid*w+cx+dir*pitch/2];
+                        if(((gap>>16&255)*77+(gap>>8&255)*150+(gap&255)*29>>8)>40)continue;
+                        boolean otherFace=true;
+                        for(int yy=y+3;yy<=y+height-3 && otherFace;yy+=2)
+                            otherFace=plateFace(p[yy*w+other-width/3]) && plateFace(p[yy*w+other+width/3]);
+                        if(!otherFace)continue;
+                        // both plates: mostly their face across, with light letters on it («Sí», «No»)
+                        if(!plateWithWord(p,w,cx,mid,width) || !plateWithWord(p,w,other,mid,width))continue;
+                        // on the question's dark window: dark just above and below both plates
+                        if(!darkAround(p,w,h,cx,y,height) || !darkAround(p,w,h,other,y,height))continue;
+                        // the other plate's own middle (its face across the row), so the board is the same whichever
+                        // plate is lit
+                        int l=other,r=other;
+                        while(l>1 && !darkish(p[(mid)*w+l-1]))l--;
+                        while(r<w-2 && !darkish(p[(mid)*w+r+1]))r++;
+                        if(r-l>=width*.7f && r-l<=width*1.4f)other=(l+r)/2;
+                        pitch=Math.abs(other-cx);
+                        ZaxBoxGrid grid=new ZaxBoxGrid(Math.min(cx,other)-pitch/2,y,pitch,height+1,2,1,cx<other?0:1,0);
+                        grid.promptWidth=width;
+                        return grid;
+                    }
+            }
+            x=end;
+        }
+        return null;
+    }
     static ZaxBoxGrid prompt(int[] p,int w,int h){
         for(int y=h/2;y<h*4/5;y++)for(int x=Math.max(2,w/2-110);x<w/2+80 && x<w-1;x++){
             if(!focus(p[y*w+x]) || focus(p[y*w+x-1]))continue;

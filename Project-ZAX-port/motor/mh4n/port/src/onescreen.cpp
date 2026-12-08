@@ -42,6 +42,7 @@ extern "C" {
 #include "recomp.h"
 }
 
+namespace Port::Hooks { int ContextActions(); }  // (0.0.5c: the town walked or not, hooks.cpp)
 namespace Port::OneScreen {
 
 namespace Table {
@@ -107,6 +108,7 @@ void PublishMenuTouch(const MenuTouch& input) {
 
 std::atomic<u32> quest_board_bits{0};
 std::atomic<bool> town_on_top{false};  // (130) TownPanelOnTop(), Frame's
+std::atomic<bool> hunt_start_panel{false};  // (0.0.5c) HuntStartPanelShown(), Frame's
 constexpr u32 UI420_TABS = 0x725B1FEAu;  // ui420_PL_4button: the town's tabs (Guild Card, Gestures, Friends)  // (0.4.60) QuestBoardBits(), Frame's
 // the quest counter's board, lyt\lobby\ui409 (its root groups' name hashes)
 constexpr u32 UI409_TICKET = 0x350E5851u, UI409_LIST = 0xA98B3F04u, UI409_Q_MENU = 0x351037A0u;
@@ -519,6 +521,7 @@ struct PartDef {
     u32 pane;          // the null moved (0: none, the group is moved by its own place)
     bool touched;      // the game hit-tests it (a touch on it goes to its boundary, which stays where the game put it)
     float left, top, right, bottom;  // what it shows as its layout loads, in its touch screen's pixels
+    u32 more[3] = {};  // (0.0.5c) other nulls moved with `pane`, as one piece
 };
 constexpr PartDef kParts[] = {
     // lyt\lobby\ui421: the town's place sign at the foot of its touch screen, apart from the town's name
@@ -542,10 +545,18 @@ constexpr PartDef kParts[] = {
     // their own too (kChatKey, kKeysKey; their names only here)
     {"town.chat", 0u, 0u, nullptr, 0u, false, 66, 0, 252, 30},
     {"town.keys", 0u, 0u, nullptr, 0u, false, 0, 0, 66, 30},
+    // (0.0.5c, Zax, with a picture of the local mode's «Info de jugador»: «desfragmenta esta nota») lyt\...\ui500_PL_list
+    // in three: its title strip (the null 26135EA0), the players' cards (the four nulls of the hunters in the room, one
+    // piece: the game answers a touch on them where it put them) and its board (the null C3BF6F7A): each with its own
+    // place over the group's, which has no box of its own on the placing screen
+    {"info.board", 0xF5D23813u, 0xC3BF6F7Au, nullptr, 0xC3BF6F7Au, false, 3, 74, 261, 238},
+    {"info.title", 0xF5D23813u, 0x26135EA0u, nullptr, 0x26135EA0u, false, 3, 74, 261, 100},
+    {"info.cards", 0xF5D23813u, 0xD59593DCu, nullptr, 0xD59593DCu, true, 3, 100, 261, 234,
+     {0x4C9CC266u, 0x3B9BF2F0u, 0xA5FF6753u}},
 };
 constexpr u32 kSoloKey = 0x0FC2D1CBu ^ 0x5A4D0000u;
 constexpr u32 kChatKey = 0x0FC2D1CBu ^ 0x5A4E0000u, kKeysKey = 0x91A50CC4u ^ 0x5A4E0000u;
-constexpr int kPartChat = 6, kPartKeys = 7;  // (their numbers in kParts)
+constexpr int kPartSolo = 5, kPartChat = 6, kPartKeys = 7;  // (their numbers in kParts)
 bool bar_online = false;  // (Frame's, for PlaceParts: the town's bar is the local / online mode's «Teclado · Chat»)
 constexpr int kPartCount = static_cast<int>(std::size(kParts));
 /// (153) what the town's name and its buttons frame on the placing screen without their pieces (onescreen_boxes.inc's
@@ -656,10 +667,16 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
     for (int i = 0; i < kPartCount; ++i) {
         const PartDef& part = kParts[i];
         const PlacedGroup* g = nullptr;
+        // (0.0.5c, found on the phone: «Info de jugador» is a block of the table and a piece the touch screen brings, two
+        // entries; the last is where it is drawn) the last one placed
         for (const PlacedGroup& p : groups) {
-            if (p.hash == part.group && p.top && p.shown) { g = &p; break; }
+            if (p.hash == part.group && p.top && p.shown) g = &p;
         }
         if (g == nullptr || g->drawn.scale <= 0) continue;
+        // (0.0.5c, found on Zax's phone: in the local and online modes «Teclado» is the left end of the Chat's own bar, not
+        // the Ayuda button's pane, which the game leaves out of sight there) no piece of its own there yet: Teclado goes
+        // with Chat, and no box on the placing screen moves a pane nobody sees
+        if (bar_online && part.key == 0x91A50CC4u) continue;
         // where the group is drawn: touch pixels p to scale * (p - (160, 120)) + (200, 120) + t
         const float S = g->drawn.scale, tx = g->drawn.tx[g->own] + g->ex, ty = g->drawn.ty + g->ey;
         // where the piece is to be: its own place over the table's (the player's key), or another block's
@@ -677,6 +694,10 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
             if (!found) continue;
         } else {
             S2 = g->table.scale, tx2 = g->table.tx[g->own], ty2 = g->table.ty;
+            // (0.0.5c, found on the phone: the table's place of «Info de jugador» is the whole touch screen, and its pieces
+            // went out of sight) its pieces start where the player had the whole of it: the group has no box of its own
+            // on the placing screen any more, so its place no longer moves them
+            if (part.group == 0xF5D23813u) S2 = g->drawn.scale, tx2 = g->drawn.tx[g->own], ty2 = g->drawn.ty;
             const u32 own_key = bar_online && part.key == 0x91A50CC4u ? kKeysKey : part.key;  // (0.0.5c: Teclado apart)
             if (const auto u = users.find(own_key); u != users.end() && u->second.scale > 0) {
                 S2 *= u->second.scale;
@@ -689,16 +710,18 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
         // the move in the group's layout: L' = k L - d (the layout's x and y run against the screen's)
         const float k = S2 / S, dx = (tx2 - tx) / S, dy = (ty2 - ty) / S;
         const bool moved = k != 1.0f || dx != 0 || dy != 0 || hide;
-        if (part.pane != 0) {
-            const u32 pane = FindPane(ctx, g->group, part.pane);
+        for (int m = 0; m < 4; ++m) {  // (0.0.5c: its pane and the ones moved with it)
+            const u32 name = m == 0 ? part.pane : part.more[m - 1];
+            if (name == 0) continue;
+            const u32 pane = FindPane(ctx, g->group, name);
             const u32 data = pane ? rd32(ctx, pane + PANE_DATA) : 0;
             if (data != 0 && moved) {
                 float now[4];
                 PaneValues(ctx, data, NULL_SCALE, now);
                 const auto it = part_notes.find(pane);
                 PartNote& n = part_notes[pane];
-                if (it == part_notes.end() || n.hash != part.pane || std::memcmp(now, n.wrote, sizeof now) != 0) {
-                    n = PartNote{g->group, part.pane, NULL_SCALE};
+                if (it == part_notes.end() || n.hash != name || std::memcmp(now, n.wrote, sizeof now) != 0) {
+                    n = PartNote{g->group, name, NULL_SCALE};
                     std::memcpy(n.game, now, sizeof now);  // (the game's, new or set again)
                 }
                 float want[4] = {k * n.game[0] - dx, k * n.game[1] - dy, k * n.game[2], k * n.game[3]};
@@ -715,7 +738,8 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
             b = Bounds{part.group, part.left, part.top, part.right, part.bottom};
             RoutedGroup r{&b, {true, S2, tx2, ty2}};
             r.first = true;
-            input_groups.push_back(r);
+            // (0.0.5c) before its own group's route: a piece over its group (the cards over «Info de jugador») wins
+            input_groups.insert(input_groups.begin(), r);
         }
         // the placing screen: the piece by itself, while the game shows it (155: no empty frame for a sign it hides)
         bool part_shown = true;
@@ -1108,6 +1132,7 @@ void ClearUserPlaces() {
 }
 std::uint32_t QuestBoardBits() { return quest_board_bits.load(std::memory_order_relaxed); }
 bool TownPanelOnTop() { return town_on_top.load(std::memory_order_relaxed); }
+bool HuntStartPanelShown() { return hunt_start_panel.load(std::memory_order_relaxed); }
 void SetPictureRows(std::uint32_t rows) { picture_rows.store(rows ? rows : CONSOLE_ROWS, std::memory_order_relaxed); }
 void SetExtract(int which, int slot, float scale, float tx, float ty, bool hidden) {
     if (which < 0 || which > 1) return;
@@ -1244,17 +1269,20 @@ bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route) {
         return true;
     }
     bool found = false;
+    // (0.0.5c, Zax: «Mapa del pueblo no responde al touch, al igual que Cazadores a sueldo») with every piece moved by
+    // itself, two of them giving different guest pixels under one finger is common now: the smallest of them on the
+    // screen (the most precise one, a button over a board) takes the touch, where the touch was dropped before
+    float best = 0;
     for (const RoutedGroup& group : menu_groups) {
         if (group.first || group.last) continue;
         float px, py;
         if (!group.touch.Map(x, y, px, py)) continue;
         const Bounds& rect = *group.bounds;
         if (px < rect.left || px >= rect.right || py < rect.top || py >= rect.bottom) continue;
-        // If overlapping layouts produce different guest pixels, leave the touch alone.
-        if (found && (static_cast<int>(px) != static_cast<int>(sx) || static_cast<int>(py) != static_cast<int>(sy)))
-            return false;
-        if(route && !found)*route=group.bounds->hash;
-        sx = px; sy = py; found = true;
+        const float area = (rect.right - rect.left) * (rect.bottom - rect.top) * group.touch.scale * group.touch.scale;
+        if (found && area >= best) continue;
+        if (route) *route = group.bounds->hash;
+        sx = px; sy = py; found = true; best = area;
     }
     // (0.0.5c) the rest of the touch screen brought to the top one (the loose page, Frame): only where no piece took it
     for (const RoutedGroup& group : menu_groups) {
@@ -1266,6 +1294,18 @@ bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route) {
         found = true;
     }
     return found;
+}
+bool PieceTouch(float x, float y) {
+    std::lock_guard lock(menu_input_mutex);
+    if (menu_input.visible) return false;
+    for (const RoutedGroup& group : menu_groups) {
+        if (group.last) continue;
+        float px, py;
+        if (!group.touch.Map(x, y, px, py)) continue;
+        const Bounds& rect = *group.bounds;
+        if (px >= rect.left && px < rect.right && py >= rect.top && py < rect.bottom) return true;
+    }
+    return false;
 }
 
 /// A pane's x and y (nulls and sprites alike: their data's first two floats) at the game's plus (dx, dy) in the touch
@@ -1772,16 +1812,55 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
     bool world_open = false;
     for (u32 i = 0; !creating && !hunting && i < count && !world_open; ++i) {
         const u32 group = rd32(ctx, list + 4 * i);
-        world_open = group != 0 && PanelRole(rd32(ctx, group)) == PANEL_TRIGGER && (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN);
+        // (0.0.5c, found on Zax's phone: «el botón verde se mueve de lugar») the world map itself (ui430_l_worldmap, its
+        // board ui430_l_uraita), not any menu that opens a piece: the local hall's «Info de jugador» (ui500_PL_list) and the
+        // hunters for hire took the bar to Solo/multijugador's place
+        const u32 h = group ? rd32(ctx, group) : 0;
+        world_open = (h == 0x0A4A3626u || h == 0x950F29DDu) && (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN);
+    }
+    // (0.0.5c, Zax, with a video of a hunt: «aquí poder ocupar los ajustes como hicimos en el lobby… solo esto») in a hunt,
+    // the game's own menus of its touch screen open (Personalizar paneles, Grupos de paneles, Posición de la búsqueda de
+    // cazador: lyt ui004_*, ui002_custum / _myset / _seach): their groups are pieces of their own as in the town, each
+    // where the player puts it; the hunt's touch screen otherwise stays as the table has it
+    bool hunt_menu = false;
+    for (u32 i = 0; !creating && hunting && i < count && !hunt_menu; ++i) {
+        const u32 group = rd32(ctx, list + 4 * i);
+        const u32 h = group ? rd32(ctx, group) : 0;
+        switch (h) {
+        case 0x4DCD4A94u: case 0x1EDAA111u: case 0x7C90987Du: case 0x523797F0u:  // ui004_customize, _set_window(01), _myset
+        case 0xB386A59Eu: case 0x31E7A2CAu: case 0xA901EFD9u:                    // ui002_custum, _myset, _seach
+            hunt_menu = (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN) != 0;
+            break;
+        default: break;
+        }
+    }
+    // (0.0.5c, Zax: «cuando se ponga pause que los botones ya no se encuentre presente solo para quitar el pause») the
+    // START menu's touch screen in a hunt (ui002_custum: Personalizar paneles) is shown: with the menu itself up, or with
+    // the game paused from it (Menú › Pausa: the list goes, the touch screen stays, everything dimmed). Hooks tells which
+    {
+        bool custum = false;
+        for (u32 i = 0; !creating && hunting && i < count && !custum; ++i) {
+            const u32 group = rd32(ctx, list + 4 * i);
+            custum = group && rd32(ctx, group) == 0xB386A59Eu && (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN) != 0;
+        }
+        hunt_start_panel.store(custum, std::memory_order_relaxed);
     }
     // (0.0.5c) the local or online mode: the town's online mark of those modes is shown (town.online: 30ED2DE6, 9A8E1D72;
     // C8805DF5 is the offline one's)
-    bar_online = false;
-    for (u32 i = 0; !creating && !hunting && i < count && !bar_online; ++i) {
+    // (found on Zax's phone: with the town's map open the mark is not shown, and the bar went to the offline place) the
+    // mode is kept from the last mark seen: the local / online ones set it, the offline one (C8805DF5) clears it
+    static bool online_mode = false;
+    for (u32 i = 0; !creating && !hunting && i < count; ++i) {
         const u32 group = rd32(ctx, list + 4 * i);
         const u32 h = group ? rd32(ctx, group) : 0;
-        bar_online = (h == 0x30ED2DE6u || h == 0x9A8E1D72u) && (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN);
+        if (h == 0 || !(rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN)) continue;
+        if (h == 0x30ED2DE6u || h == 0x9A8E1D72u) online_mode = true;
+        else if (h == 0xC8805DF5u) online_mode = false;
     }
+    bar_online = !creating && online_mode;
+    // (0.0.5c, found on Zax's phone: in the local mode with the world map open the left button is Ayuda again, and it took
+    // Teclado's place) the world map's menu first: Ayuda and Solo/multijugador there, Teclado and Chat only without it
+    if (world_open) bar_online = false;
     const auto town_place = [&](int ruled, Place& out) {
         if (town_screen < 0) return false;
         const Table::Screen& sc = Table::kScreens[town_screen];
@@ -1886,6 +1965,15 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 user_hid = true;
             }
         }
+        // (0.0.5c, Zax: «el botón búsqueda de cazador siempre está presente, incomoda hasta en pantallas de carga… que esté
+        // presente cuando se le pueda utilizar», «cuando estoy en el cofre o en lugares donde no estoy en el pueblo») the
+        // green «Búsq. cazador» bar (ui002_up_bar00) only while the hunter walks the town: not over a load, a scene, a
+        // talk, a menu (the item box's among them) or a hunt; with the world map open it is «Solo/multijugador», kept
+        if (!creating && !editing && note.hash == 0x0FC2D1CBu && !world_open && !(place.flags & F_HIDDEN)) {
+            const int c = Port::Hooks::ContextActions();
+            if (!(c & 1) || (c & (2 | 32 | 0x20000000)))
+                place.flags = static_cast<u8>((place.flags & ~(F_TOP | F_BOTTOM)) | F_HIDDEN);
+        }
         // (0.2.0-beta 152) the quest counter's levels' page: which rank button the game shows (ui409_button_que01, the
         // red «Alto» of the low rank's page; ui409_button_que00, the blue «Bajo» of the high rank's), wherever it is put
         if (!creating && (flags & GROUP_SHOWN)) {
@@ -1905,6 +1993,9 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         // their papers with sex, money and time, and their balloons) stay on the touch screen during a hunt: on the top
         // one they stood over the hunt in its bottom left corner
         if (hunting && want == VIEW_TOP && note.game_view == VIEW_TOUCH && HunterCards(note.hash)) want = note.game_view;
+        // (0.0.5c) a hunt's menu open: its groups go to the pieces of their own (below), not with the table's block
+        // (seen on Zax's phone: the panels' grid came empty and the bar was missing) every group of its touch screen
+        if (hunt_menu && note.game_view == VIEW_TOUCH) want = note.game_view;
         // (132) a town's piece on the top screen: drawn, touched and shown to the placing screen at the picture's right
         // edge, a margin in (TownDx, kTownMarginY). (133) Every group of the town's blocks: the hunter's mark and the
         // map's other marks were left out of it, and stood the picture's extra half to the left of the map
@@ -1958,13 +2049,19 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         if (!creating && want == VIEW_TOP && note.game_view == VIEW_TOUCH && (flags & GROUP_SHOWN)) {
             const auto* surface = std::lower_bound(std::begin(eligible), std::end(eligible), note.hash,
                 [](const Bounds& bounds, u32 hash){ return bounds.hash < hash; });
+            // (0.0.5c, found on Zax's phone: «Cazadores a sueldo no responde al touch») found or not is said once, here:
+            // a box of its own put in its place (kForHire, kSearchBar) can lie in memory right after the table, where its
+            // address is the table's end, and the group was taken as one with no touch
+            const bool found = surface != std::end(eligible) && surface->hash == note.hash;
             // (153) the town's buttons without their world map (a piece of its own, kParts): only the hunters for hire
             static constexpr Bounds kForHire{0xF64D8AF5u, 258, 94, 320, 166};
-            if (surface != std::end(eligible) && surface->hash == kForHire.hash) surface = &kForHire;
+            // (0.0.5c, Zax: «Mapa del pueblo no responde al touch») in the local and online modes the same group's lower
+            // button is the town map's, not a piece of its own: there the group answers on its whole frame
+            if (found && surface->hash == kForHire.hash && !bar_online) surface = &kForHire;
             // (158) the town's bar without its Menu button (a piece of its own, kParts): only the hunter search
             static constexpr Bounds kSearchBar{0x0FC2D1CBu, 0, 0, 252, 30};
-            if (surface != std::end(eligible) && surface->hash == kSearchBar.hash) surface = &kSearchBar;
-            if (surface != std::end(eligible) && surface->hash == note.hash)
+            if (found && surface->hash == kSearchBar.hash) surface = &kSearchBar;
+            if (found)
                 input_groups.push_back({surface, {true, place.scale,
                     place.tx[1] + (town_piece ? TownDx(picture_rows.load(std::memory_order_relaxed)) : 0.0f),
                     place.ty + (town_piece ? kTownMarginY : 0.0f)}});
@@ -1988,7 +2085,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             }
         }
         // (0.4.51) for the placing screen: the touch-screen groups on the top screen now, or hidden by the player
-        if (editing && user_key != 0 && note.game_view == VIEW_TOUCH && (flags & GROUP_SHOWN) &&
+        if (editing && user_key != 0 && note.game_view == VIEW_TOUCH && (flags & GROUP_SHOWN) && note.hash != 0xF5D23813u &&
             (want == VIEW_TOP || user_hid) && (unhidden.flags & F_TOP)) {
             // (133) every group by what it shows (FrameBox), touched or not
             float bl, bt, br, bb;
@@ -2017,7 +2114,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                                   : dyn_piece >= 0 && BlockKey(ruled) == 0
                                       ? static_cast<int>(Table::kBlockCount) + kPartCount + 1 + kPanelPieceCount + kCreationCount +
                                             2 * kOptionCount + kSexCount + dyn_piece
-                                      : user_key == kSoloKey ? static_cast<int>(Table::kBlockCount) + kPartCount - 3  // (town.solo)
+                                      : user_key == kSoloKey ? static_cast<int>(Table::kBlockCount) + kPartSolo  // (town.solo)
                                       : user_key == kChatKey ? static_cast<int>(Table::kBlockCount) + kPartChat
                                       : ruled};
                 } else {
@@ -2090,7 +2187,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
     {
         static std::unordered_set<u32> now;
         now.clear();
-        bool panel_on = false;
+        bool panel_on = hunt_menu;  // (0.0.5c)
         for (u32 i = 0; !creating && !hunting && i < count; ++i) {
             const u32 group = rd32(ctx, list + 4 * i);
             if (group == 0) continue;
@@ -2157,7 +2254,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             }
             return own;
         };
-        for (u32 i = 0; (panel_on || list_on) && !creating && !hunting && i < count; ++i) {
+        for (u32 i = 0; (panel_on || list_on) && !creating && (!hunting || hunt_menu) && i < count; ++i) {
             const u32 group = rd32(ctx, list + 4 * i);
             if (group == 0 || topped.count(group) != 0) continue;
             const u32 hash = rd32(ctx, group);
@@ -2232,6 +2329,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 input_groups.push_back(r);
             }
             now.insert(group);
+            if (hash == 0xF5D23813u) {  // (0.0.5c) «Info de jugador»'s pieces (kParts) over its place
+                PlacedGroup pg;
+                pg.group = group, pg.hash = hash, pg.table = at, pg.drawn = at, pg.top = true, pg.shown = true;
+                part_groups.push_back(pg);
+            }
         }
         // (0.0.5c, Zax's video and «traer todo esos recursos a la principal»: the panels' editor, their groups, the help's
         // pages, the online state, the menu's side panel… stayed on the hidden touch screen, seen only with its picture
@@ -2242,28 +2344,40 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         {
             static constexpr Bounds kLooseFrame{0, 0, 0, 320, 240};
             static std::unordered_set<u32> told;  // (the log names each such group once: the next pieces are found by them)
-            for (u32 i = 0; !creating && !hunting && !title_menus && !loading && i < count; ++i) {
+            for (u32 i = 0; !creating && (!hunting || hunt_menu) && !title_menus && !loading && i < count; ++i) {
                 const u32 group = rd32(ctx, list + 4 * i);
                 if (group == 0 || topped.count(group) != 0 || now.count(group) != 0) continue;
                 const u32 hash = rd32(ctx, group);
                 if (hash == UI015_BG || hash == 0x2828480Eu || HunterCards(hash)) continue;
+                if (hash == 0x0FC2D1CBu) continue;  // (0.0.5c: «Búsq. cazador»: where the table and its rule put it, above)
                 if (PanelRole(hash) == PANEL_PAGE && !IsPlate(hash)) continue;  // (ui006's page marks: with their list)
                 const u32 flags = rd32(ctx, group + GROUP_FLAGS);
                 // (the table's, but for the common Aceptar / Atrás plates it leaves below: with the menu's side panel, a
                 // piece of their own like the rest, 0.0.5c)
                 // (0.0.5c: and ui006_key_assign, the local and online modes' key assignment, a piece like the rest)
-                if (const int n = NameIndex(hash); n >= 0 && Table::kNames[n].block != 0xFFFF && !(IsPlate(hash) && !keyboard_open) &&
+                // (0.0.5c) in a hunt's menu (hunt_menu) the table's groups too: the whole touch screen in pieces
+                bool backdrop = false;
+                if (const int n = NameIndex(hash); !hunt_menu && n >= 0 && Table::kNames[n].block != 0xFFFF && !(IsPlate(hash) && !keyboard_open) &&
                                                    hash != 0xA45BBB3Fu) {
-                    // (0.0.5c, a measure: a table's group shown by the game and left on the touch screen or hidden by the
-                    // table, named once in the log with its block, so the next ones to bring are known)
-                    static std::unordered_set<u32> left_told;
+                    // (0.0.5c, Zax at his item box: «en todo cofre tiene pantalla inferior», its sets, its looks' screens
+                    // (ropa, peinado, rasgos, color de ojos), its camera) a table's group the game shows on its touch
+                    // screen and the table left there or hid comes to the top one too, a piece like the rest; the
+                    // touch screen's cross (ui006_cross) stays below, and the boards behind (their «_bg», «uraita»,
+                    // «bace») come hidden at first, for the player to show on the placing screen
                     const auto it = notes.find(group);
-                    if ((flags & GROUP_SHOWN) && it != notes.end() && it->second.game_view == VIEW_TOUCH &&
-                        left_told.size() < 96 && left_told.insert(hash).second)
-                        line += (line.empty() ? "" : "; ") +
-                                fmt::format("one screen: left below {:08X} ({}, view {})", hash,
-                                            BlockId(Table::kNames[n].block), (flags & VIEW_MASK) >> VIEW_SHIFT);
-                    continue;
+                    const char* id = BlockId(Table::kNames[n].block);
+                    const bool touch_game = (flags & GROUP_SHOWN) && it != notes.end() && it->second.game_view == VIEW_TOUCH;
+                    if (!touch_game || hash == 0x3A59C5D9u) {
+                        // (a measure: a table's group shown by the game and left below, named once in the log)
+                        static std::unordered_set<u32> left_told;
+                        if (touch_game && left_told.size() < 96 && left_told.insert(hash).second)
+                            line += (line.empty() ? "" : "; ") +
+                                    fmt::format("one screen: left below {:08X} ({}, view {})", hash, id,
+                                                (flags & VIEW_MASK) >> VIEW_SHIFT);
+                        continue;
+                    }
+                    backdrop = std::strstr(id, "_bg") != nullptr || std::strstr(id, "uraita") != nullptr ||
+                               std::strstr(id, "_bace") != nullptr;
                 }
                 if (keyboard_open && IsPlate(hash)) continue;
                 if (!(flags & GROUP_SHOWN)) continue;
@@ -2274,6 +2388,10 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 if (note.game_view != VIEW_TOUCH) continue;
                 bool hid = false;
                 const Place own = independent(hash, hid, hash == 0x0FC2D1CBu ? world_bar : world_icon(hash) ? world : panel);
+                if (backdrop && users.find(hash ^ kPieceKey) == users.end()) {  // (a board behind: hidden at first)
+                    hid = true;
+                    for (OwnPiece& o : own_pieces) if (o.hash == hash) o.hidden = true;
+                }
                 if (told.size() < 96 && told.insert(hash).second)
                     line += (line.empty() ? "" : "; ") + fmt::format("one screen: brought from the touch screen {:08X}{}", hash,
                                                                       hid ? " (hidden by the player)" : "");
@@ -2296,13 +2414,13 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 note.written_priority = target;
                 moves[group] = Move{own.scale, own.tx[1], own.ty};
                 if (wide) cuts[group] = CutMove{own.scale / kPanelScale, own.tx[1]};
-                // its touch: on its own frame where the game's layouts give one (first: it wins), else the whole touch
-                // screen at its place, only where nothing else took the finger
+                // its touch: on its own frame where the game's layouts give one (among the others: the smallest piece
+                // under the finger takes it, MapMenuTouch; a big page no longer covers the town's buttons), else the
+                // whole touch screen at its place, only where nothing else took the finger
                 const auto* surface = std::lower_bound(std::begin(eligible), std::end(eligible), hash,
                     [](const Bounds& b, u32 h) { return b.hash < h; });
                 if (surface != std::end(eligible) && surface->hash == hash) {
                     RoutedGroup r{surface, {true, own.scale, own.tx[1], own.ty}};
-                    r.first = true;
                     input_groups.push_back(r);
                 } else {
                     RoutedGroup r{&kLooseFrame, {true, own.scale, own.tx[1], own.ty}};
@@ -2320,6 +2438,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 [](const Bounds& b, u32 h) { return b.hash < h; });
             if (surface != std::end(eligible) && surface->hash == o.hash) bl = surface->left, bt = surface->top, br = surface->right, bb = surface->bottom;
             else if (!RestBox(o.hash, bl, bt, br, bb) && !FrameBox(o.hash, bl, bt, br, bb)) bl = 0, bt = 0, br = 320, bb = 240;
+            if (o.hash == 0xF5D23813u) continue;  // (0.0.5c: «Info de jugador» is in its pieces, kParts)
             const int d = DynIndex(o.hash, true);
             if (d < 0) continue;
             const u32 key = o.hash ^ kPieceKey;
@@ -2367,7 +2486,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         // (155) a hunt's target camera and Signal panels on the top screen (SetExtract)
         extracted.clear();
         extract_side ^= 1;
-        for (u32 i = 0; !creating && hunting && i < count; ++i) {
+        for (u32 i = 0; !creating && hunting && !hunt_menu && i < count; ++i) {  // (0.0.5c: not with its menu open)
             const u32 group = rd32(ctx, list + 4 * i);
             if (group == 0 || topped.count(group) != 0) continue;
             const u32 hash = rd32(ctx, group);

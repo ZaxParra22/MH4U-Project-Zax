@@ -750,6 +750,19 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxMotorControls_
     u32 grupo = 0;
     return Port::OneScreen::MapMenuTouch(((x - v.x) / v.w - .5f) * ancho + 200, (y - v.y) * 240 / v.h, sx, sy, &grupo);
 }
+// (0.0.5c, found on Zax's phone: the item box's «Cámara» piece lay over its own list, and the list took the finger) a
+// brought piece under the finger: the game's touch has it, not a list under it
+extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxMotorControls_onPiece(JNIEnv*, jclass, jfloat x, jfloat y) {
+    SDL_FRect v;
+    float ancho;
+    {
+        std::lock_guard<std::mutex> l(g_geo.cerrojo);
+        if (!(x >= g_geo.vista.x && y >= g_geo.vista.y && x < g_geo.vista.x + g_geo.vista.w && y < g_geo.vista.y + g_geo.vista.h))
+            return JNI_FALSE;
+        v = g_geo.vista, ancho = g_geo.menu_ancho;
+    }
+    return Port::OneScreen::PieceTouch(((x - v.x) / v.w - .5f) * ancho + 200, (y - v.y) * 240 / v.h) ? JNI_TRUE : JNI_FALSE;
+}
 // (0.4.38) the touch screen's own panel: a finger there is the game's stylus, never a menu's touch
 // (0.2.0-beta, Zax: «extraigas la función como iconos de esos sin depender de la pantalla inferior») The touch controls'
 // own buttons for two of the quest's touch panels. 0 «Señal»: a tap of the stylus on the Signal's panel where the

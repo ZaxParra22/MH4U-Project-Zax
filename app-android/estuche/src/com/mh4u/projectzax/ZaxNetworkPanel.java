@@ -100,7 +100,9 @@ final class ZaxNetworkPanel {
     private static final String[] SECTIONS = {"Salas", "Crear sala", "Unirse", "Amigos", "Bandeja", "Servidores"};
     private static final String[] SECTION_ICONS = {"sala", "mas", "rayo", "personas", "campana", "hub"};
     private static final int SALAS = 0, CREAR = 1, UNIRSE = 2, AMIGOS = 3, BANDEJA = 4, SERVIDORES = 5;
-    static final int ORANGE = 0xffff8a00;
+    // (0.0.5c, Zax: «no anaranjado, no se ve chido»: Ceniza blanca, docs/propuestas/red-propuesta-C-ceniza-blanca.png)
+    // the port's rooms and the invitation in white with a violet touch
+    static final int ORANGE = ZaxCeniza.VIOLET;
     private final TextView[] navItems = new TextView[6];
     private final LinearLayout[] sections = new LinearLayout[6];
     private LinearLayout clipBanner;            // (0.0.2) an invitation on the clipboard, at the top
@@ -116,6 +118,8 @@ final class ZaxNetworkPanel {
     private String chosenRoom = ""; // Salas: the room shown at the right (its address)
     private JSONObject last;        // the last state read
     private String roomsKey = "", friendsKey = "", inboxKey = "", createKey = "";
+    private ZaxCeniza ash;          // (0.0.5c) the search's and the connection's drawing
+    private boolean searchSeen;     // (0.0.5c) «Cancelar» on the search: the panel until the next search
 
     private ZaxNetworkPanel(ZaxJuego a) {
         activity = a;
@@ -179,7 +183,11 @@ final class ZaxNetworkPanel {
         ScrollView sideView = new ScrollView(a);
         side = new LinearLayout(a);
         side.setOrientation(LinearLayout.VERTICAL);
-        side.setPadding(dp(10), dp(4), 0, 0);
+        side.setPadding(dp(10), dp(8), dp(10), dp(8));
+        GradientDrawable sideBox = new GradientDrawable();  // (0.0.5c: a dark box, not see-through)
+        sideBox.setColor(0xe0000000);
+        sideBox.setCornerRadius(dp(12));
+        side.setBackground(sideBox);
         sideView.addView(side);
         sideScroll = sideView;
         columns.addView(sideView, new LinearLayout.LayoutParams(dp(250), -1));
@@ -300,7 +308,13 @@ final class ZaxNetworkPanel {
 
         TextView back = button(body, "Volver");
         back.setOnClickListener(v -> dialog.dismiss());
-        dialog.setContentView(body);
+        // (0.0.5c) the search and the connection drawn over the panel while they last (ZaxCeniza)
+        android.widget.FrameLayout root = new android.widget.FrameLayout(a);
+        root.addView(body, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        ash = new ZaxCeniza(a);
+        ash.setVisibility(View.GONE);
+        root.addView(ash, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        dialog.setContentView(root);
     }
 
     private void open() {
@@ -445,6 +459,7 @@ final class ZaxNetworkPanel {
             lanServer(lan, d.getString("lan"));
             addServer();
         }
+        showAsh(d, on, state);
         // (137) the other sections and the left column's count
         last = d;
         ZaxAmigos.watch(activity, d);
@@ -454,12 +469,61 @@ final class ZaxNetworkPanel {
         paintNav();
     }
 
+    /** (0.0.5c, Zax: «ceniza blanca en el caso de buscar servidores… al conectarte igual») the search while the lists are
+     *  read for the first time, the best room's search, and the connection to a room: drawn over the panel, with the
+     *  servers found so far; nothing over the panel otherwise («en el panel que no haya eso de la partícula»). */
+    private void showAsh(JSONObject d, boolean on, int state) throws JSONException {
+        boolean en = ZaxLang.english();
+        boolean fresh = d.optBoolean("fresh"), searching = d.optBoolean("searching"), connecting = state == 1;
+        if (fresh && !searching) searchSeen = false;
+        boolean show = on && (connecting || ((!fresh || searching) && !searchSeen));
+        // (0.0.5c, seen on Zax's phone: the panel behind the search made it busy) while it shows, only the game behind it
+        if (!show) { ash.setVisibility(View.GONE); body.setVisibility(View.VISIBLE); return; }
+        body.setVisibility(View.INVISIBLE);
+        java.util.List<ZaxCeniza.Server> found = new java.util.ArrayList<>();
+        int total = 0, rooms = 0;
+        JSONArray hub = d.optJSONArray("hubservers"), lobby = d.optJSONArray("servers"), lan = d.optJSONArray("rooms");
+        for (int i = 0; hub != null && i < hub.length(); i++) {
+            JSONObject h = hub.getJSONObject(i);
+            total++;
+            if (h.optBoolean("up")) { found.add(new ZaxCeniza.Server(h.optString("name"), h.optInt("ping", -1))); rooms += h.getJSONArray("hubs").length(); }
+        }
+        JSONArray lists = d.optJSONArray("lobbies");
+        total += lists == null ? 0 : lists.length();
+        for (int i = 0; lobby != null && i < lobby.length(); i++) {
+            JSONObject l = lobby.getJSONObject(i);
+            if (!l.optBoolean("mh", true)) continue;
+            if (found.size() < 6) found.add(new ZaxCeniza.Server(l.optString("name").isEmpty() ? (en ? "Public list" : "Lista pública") : l.optString("name"), l.optInt("ping", -1)));
+            rooms += l.getJSONArray("rooms").length();
+        }
+        if (lan != null && lan.length() > 0) { found.add(new ZaxCeniza.Server("Local (Wi-Fi)", -1)); rooms += lan.length(); }
+        while (found.size() > 6) found.remove(found.size() - 1);
+        String heading, sub;
+        float progress;
+        Runnable cancel;
+        if (connecting) {
+            heading = d.optBoolean("waiting") ? "Esperando al juego para entrar…" : "Conectando…";
+            String room = d.optString("room");
+            sub = room.isEmpty() ? "" : (en ? "Room · " : "Sala · ") + room;
+            progress = -1;
+            cancel = () -> send(4, 0, "");
+        } else {
+            heading = searching ? "Buscando la mejor sala…" : "Buscando servidores…";
+            int n = found.size();
+            sub = en ? n + " found · " + rooms + (rooms == 1 ? " room" : " rooms") : n + (n == 1 ? " encontrado · " : " encontrados · ") + rooms + (rooms == 1 ? " sala" : " salas");
+            progress = Math.min(1f, (float) n / Math.max(1, Math.max(total, n + (fresh ? 0 : 1))));
+            cancel = () -> { searchSeen = true; ash.setVisibility(View.GONE); body.setVisibility(View.VISIBLE); };
+        }
+        ash.set(heading, sub, found, progress, cancel);
+        if (ash.getVisibility() != View.VISIBLE) { ash.setVisibility(View.VISIBLE); ash.invalidate(); }
+    }
+
     // ---- a server's row and its rooms -------------------------------------------------------------------------------
 
     private LinearLayout card(String kind, String name, String sub, int people, int ping, String action, Runnable onAction) {
         LinearLayout c = new LinearLayout(activity);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(ZaxVeil.card(activity, false));  // (138: an even box; no fade)
+        c.setBackground(ZaxVeil.card(activity, true));  // (138: an even box; no fade. 0.0.5c, Zax: «oscurécelos»)
         c.setPadding(dp(10), dp(7), dp(10), dp(7));
         LinearLayout r = row(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -663,7 +727,7 @@ final class ZaxNetworkPanel {
             t.setCompoundDrawablesRelativeWithIntrinsicBounds(ZaxRedIconos.icono(SECTION_ICONS[i], on ? 0xff000000 : SECONDARY, dp(18), false), null, null, null);
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(dp(10));
-            g.setColor(on ? INK : 0x00000000);
+            g.setColor(on ? INK : 0xd0000000);  // (0.0.5c: the others on a dark box, not see-through)
             t.setBackground(g);
         }
     }
@@ -704,12 +768,12 @@ final class ZaxNetworkPanel {
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
         if (chosen) {
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xd9000000, 0x99000000});
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xf0000000, 0xe0000000});  // (0.0.5c, Zax: «cuadros transparentes oscurécelos»)
             g.setCornerRadius(dp(10));
             g.setStroke(dp(2), INK);
             c.setBackground(g);
         } else {
-            c.setBackground(ZaxVeil.card(activity, false));  // (138)
+            c.setBackground(ZaxVeil.card(activity, true));  // (138; 0.0.5c: darker)
         }
         c.setPadding(dp(10), dp(8), dp(10), dp(8));
         parent.addView(c, margins(-1, -2, 0, dp(3), 0, dp(3)));
@@ -853,9 +917,13 @@ final class ZaxNetworkPanel {
         // the port's first (then by ping), then the public lists' rooms with people
         java.util.List<Room> shown = new java.util.ArrayList<>();
         for (Room r : rooms) if (passes(r, roomsFilter)) shown.add(r);
-        java.util.Collections.sort(shown, (x, y) -> x.port != y.port ? (x.port ? -1 : 1)
+        // (0.0.5c, Zax: «mejor ping primero») the ones that can be entered first, by ping; then friends, the port's
+        java.util.Collections.sort(shown, (x, y) -> canEnter(x) != canEnter(y) ? (canEnter(x) ? -1 : 1)
+            : msOf(x) != msOf(y) ? msOf(x) - msOf(y)
             : x.friends != y.friends ? y.friends - x.friends
-            : (x.ping < 0 ? 99999 : x.ping) - (y.ping < 0 ? 99999 : y.ping));
+            : x.port != y.port ? (x.port ? -1 : 1) : 0);
+        best = null;
+        for (Room r : shown) if (canEnter(r) && r.ping >= 0) { best = r; break; }
         Room chosen = null;
         for (Room r : shown) {
             String id = r.port ? "hub:" + r.server + "#" + r.host + "#" + r.addr : r.addr;
@@ -899,7 +967,7 @@ final class ZaxNetworkPanel {
         LinearLayout c = new LinearLayout(activity);
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xd9000000, 0x99000000});
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xf0000000, 0xe0000000});  // (0.0.5c, Zax: «cuadros transparentes oscurécelos»)
         g.setCornerRadius(dp(12));
         g.setStroke(dp(chosen ? 3 : 2), r.port ? ORANGE : chosen ? INK : 0xff555555);
         c.setBackground(g);
@@ -917,6 +985,17 @@ final class ZaxNetworkPanel {
         tag.setBackground(tg);
         LinearLayout tagRow = row(t);
         tagRow.addView(tag);
+        if (r == best) {  // (0.0.5c, Zax: «mejor ping primero… marcada con chispa»)
+            TextView spark = text(ZaxLang.english() ? "✦ Best ping" : "✦ Mejor ping", 10, 0xff000000);
+            spark.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            spark.setShadowLayer(0, 0, 0, 0);
+            spark.setPadding(dp(6), dp(1), dp(6), dp(1));
+            GradientDrawable sg = new GradientDrawable();
+            sg.setCornerRadius(dp(4));
+            sg.setColor(INK);
+            spark.setBackground(sg);
+            tagRow.addView(spark, margins(-2, -2, dp(6), 0, 0, 0));
+        }
         TextView n = text(r.name.isEmpty() ? "Sala" : r.name, 15, INK);
         n.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         n.setSingleLine();
@@ -947,6 +1026,10 @@ final class ZaxNetworkPanel {
         c.setOnClickListener(v -> choose.run());
         parent.addView(c, margins(-1, -2, 0, dp(4), 0, dp(4)));
     }
+
+    private Room best;  // (0.0.5c) the room with the best ping that can be entered, marked «✦ Mejor ping»
+    private static boolean canEnter(Room r) { return !(r.slots > 0 && r.people >= r.slots) && !(r.port && !r.local && r.lock); }
+    private static int msOf(Room r) { return r.ping < 0 ? 99999 : r.ping; }
 
     private void enter(Room r) {
         if (r.port && !r.local) send(10, r.hubIndex, r.server);
@@ -1004,7 +1087,7 @@ final class ZaxNetworkPanel {
         int free = vacancies();
         boolean canInvite = free != 0;
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0xcc000000);
+        g.setColor(0xeb000000);  // (0.0.5c: darker)
         g.setCornerRadius(dp(12));
         g.setStroke(dp(2), canInvite ? ORANGE : 0xff666666);
         c.setBackground(g);
@@ -1159,7 +1242,7 @@ final class ZaxNetworkPanel {
         if (clipInvite == null) { clipBanner.setVisibility(View.GONE); return; }
         clipBanner.setVisibility(View.VISIBLE);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0xcc000000);
+        g.setColor(0xeb000000);  // (0.0.5c: darker)
         g.setCornerRadius(dp(12));
         g.setStroke(dp(2), ORANGE);
         clipBanner.setBackground(g);
@@ -1492,6 +1575,7 @@ final class ZaxNetworkPanel {
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(10), dp(4), dp(10), dp(4));
         GradientDrawable g = new GradientDrawable();
+        g.setColor(0xd9000000);  // (0.0.5c, Zax: «cuadros transparentes oscurécelos»)
         g.setStroke(dp(1), INK);
         g.setCornerRadius(dp(14));
         b.setBackground(g);

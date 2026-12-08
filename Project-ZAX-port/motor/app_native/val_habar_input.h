@@ -197,6 +197,12 @@ inline void val_habar_pulse(int bit, int ms, int after = 0) {
     val_habar::pulse_from[bit] = val_habar::Clock::now() + std::chrono::milliseconds(std::clamp(after, 0, 1000));
     val_habar::pulse_until[bit] = val_habar::pulse_from[bit] + std::chrono::milliseconds(std::clamp(ms, 10, 90));
 }
+// (0.0.5c, Zax: «cuando se ponga pause que los botones ya no se encuentre presente solo para quitar el pause») the pause's
+// key (ZaxMotorControls.resume): START, then A, then B while the game stays paused
+extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxMotorControls_resumeGame(JNIEnv*, jclass, jint step) {
+    static constexpr int kBits[] = {3, 0, 1};
+    if (step >= 0 && step < 3) val_habar_pulse(kBits[step], 80);
+}
 template<typename Input>
 inline void val_habar_apply(Input& in) {
     using namespace val_habar;

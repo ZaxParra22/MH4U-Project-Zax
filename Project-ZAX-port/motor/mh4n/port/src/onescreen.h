@@ -32,6 +32,9 @@ std::uint32_t AnswerPlates(RCtx* ctx);
 /// (0.0.1) The four slots' kinds as they are, one byte each from the first (the log's note of a waiting talk).
 std::uint32_t PromptKinds(RCtx* ctx);
 bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route=nullptr);
+/// (0.0.5c) A piece of the touch screen brought to the top one (its own frame, not the loose page's) is under the
+/// top screen's point x, y: the game's touch takes the finger there, before a menu's list under it. Any thread.
+bool PieceTouch(float x, float y);
 /// (0.2.0-beta 171, Zax: «no responden el R y L… que respondan al tacto desde el inicio») A touch that is a button's
 /// press: on a piece the game shows only as a button's guide (the creation's «L R Category»: its left half L, its right
 /// half R), or anywhere while the game waits for a button with nothing on its touch screen (`waiting`: the title's
@@ -92,6 +95,9 @@ std::uint32_t QuestBoardBits();
 /// (0.2.0-beta 130) The town's pieces (its bar, tabs, map, name, online mark and buttons) are on the top screen, each a
 /// piece of its own (config/onescreen.json, town_panel): the touch screen's corner picture is not needed. Any thread.
 bool TownPanelOnTop();
+/// (0.0.5c) In a hunt, the START menu's touch screen (Personalizar paneles, Grupos de paneles, Posición de la búsqueda de
+/// cazador) is shown this frame: with the menu up, or the game paused from it. False with one screen off. Any thread.
+bool HuntStartPanelShown();
 /// (130) The top screen's picture across, in its pixels (400, or more with a wide picture): the town's pieces stand at
 /// its right edge. The emulation thread, before Frame.
 void SetPictureRows(std::uint32_t rows);

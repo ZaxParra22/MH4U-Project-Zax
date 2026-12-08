@@ -180,6 +180,9 @@ final class ZaxMenuPlaces {
             case "town.solo": return ZaxLang.t("Solo/multijugador (con el mapa abierto)");  // (0.0.5c: its own place)
             case "town.chat": return ZaxLang.t("Chat (modo local / en línea)");
             case "town.keys": return ZaxLang.t("Teclado (modo local / en línea)");
+            case "info.board": return ZaxLang.t("Info de jugador: tablero");
+            case "info.title": return ZaxLang.t("Info de jugador: título");
+            case "info.cards": return ZaxLang.t("Info de jugador: tarjetas de jugador");
             case "town.help": return ZaxLang.t("Ayuda (botón morado)");  // (0.0.5c)
             case "town.menu": return ZaxLang.t("Menú (botón verde)");
             case "town.tabs": return ZaxLang.t("Pestañas (Tarjeta · Gestos · Amigos)");

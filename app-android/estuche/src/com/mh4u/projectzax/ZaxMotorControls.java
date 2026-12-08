@@ -13,12 +13,14 @@ import java.util.HashMap;
 public final class ZaxMotorControls extends FrameLayout {
     private static native boolean huntMode();
     private static native boolean onMap(float x,float y);
+    private static native boolean onPiece(float x,float y);  // (0.0.5c: a brought piece of the touch screen there)
     /** (0.4.38) The touch screen's own panel, where shown (its stylus, never a menu's touch). */
     private static native boolean onLowerPanel(float x,float y);
     private static native boolean itemBar(float[] rect);
     private static native void stepItem(int direction);
     private ZaxBoxTouch boxTouch;
     private int boxKey;
+    private int hintHeld;private long hintSince;  // (0.0.5c) the game's button hint under a finger, and since when
     private final float[] barBounds = new float[4];
     private static native int beltSlot();
     private final ArrayList<ItemZone> itemZones=new ArrayList<>(3);
@@ -170,6 +172,9 @@ public final class ZaxMotorControls extends FrameLayout {
     private boolean partsLinked=true;
     private final Runnable partsHold=this::openParts;
     private static native void skipCinematic();
+    // (0.0.5c, Zax: «cuando se ponga pause que los botones ya no se encuentre presente solo para quitar el pause») the
+    // game paused from its menu: the press that takes the pause away (0 START, then A, then B if it is still paused)
+    private static native void resumeGame(int step);
     private final ZaxWorldActions world=new ZaxWorldActions(ZaxMotorControls::contextActions);
     private int worldFlags=ZaxWorldActions.FRONT;  // (171: the start is the front end before the engine's first word: no pad)
     private static native int targetLock(boolean toggle);
@@ -807,6 +812,7 @@ public final class ZaxMotorControls extends FrameLayout {
                 updateItemZones();
                 // (0.4.38) the touch screen's panel shown or not: the menus on the top screen answer the finger
                 boxTouch.update(isShown() && editor==null ? nextFlags & 0x201f00 : 0);
+                boxTouch.hints(isShown() && editor==null && !keyboard.showing() && (nextFlags&ZaxWorldActions.CINEMATIC)==0);
             }catch(UnsatisfiedLinkError e){ready=false;}
             postDelayed(this,POLL_MS);
         }
@@ -846,7 +852,7 @@ public final class ZaxMotorControls extends FrameLayout {
                 "envainar","rodar","mira_libre","mira_fijada","correr","correr_flechas"}) {
             loadSprite(a, "gran-espada/Materiales/", n);
         }
-        for (String n : new String[]{"confirmar","volver","ajustes","interact","talk","gather","carve","honey","mushroom","mine","bugnet","use","casa","ascendente","guardia","horizontal","candado","saltar","rueda","mapa","mundo","dialogo-rapido","materiales","capas","subir","bajar","izquierda","derecha","municion","pagina","pagina-izquierda","pagina-derecha"}) {
+        for (String n : new String[]{"confirmar","volver","ajustes","interact","talk","gather","carve","honey","mushroom","mine","bugnet","use","casa","ascendente","guardia","horizontal","candado","saltar","reanudar","rueda","mapa","mundo","dialogo-rapido","materiales","capas","subir","bajar","izquierda","derecha","municion","pagina","pagina-izquierda","pagina-derecha"}) {
             loadSprite(a, "gran-espada/portada/", "zax-gs-" + n);
         }
         for(String n:new String[]{"ataque_basico","carga","explosion","impulso","evasion_superior","evasion_inferior",
@@ -981,11 +987,38 @@ public final class ZaxMotorControls extends FrameLayout {
         boardArea=new View(a){
             @Override public boolean onTouchEvent(MotionEvent e){
                 if(editor!=null || keyboard.showing())return false;
+                // (0.0.5c, Zax: «donde haya símbolos… hace un botón») a touch on one of the game's button hints («START
+                // Cámara», «X Ordenar»…) is that button, held while the finger is down
+                int action=e.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN){
+                    int hint=boxTouch.hintAt(e.getX(),e.getY());
+                    if(hint!=0){
+                        hintHeld=hint;hintSince=android.os.SystemClock.uptimeMillis();boxKey=hint;submit();
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        ZaxTouchBurst.emit(this,e.getX(),e.getY(),Math.max(getResources().getDisplayMetrics().density*22f,getHeight()*.055f));
+                        return true;
+                    }
+                }
+                if(hintHeld!=0){
+                    if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
+                        final int held=hintHeld;hintHeld=0;
+                        long left=Math.max(0,70-(android.os.SystemClock.uptimeMillis()-hintSince));
+                        postDelayed(()->{if(boxKey==held){boxKey=0;submit();}},left);
+                    }
+                    return true;
+                }
+                // (0.0.5c, found on Zax's phone: the item box's «Cámara» over its list) a piece of the game's touch screen
+                // brought to the main one keeps its finger: the game's touch, not the list under it
+                if(action==MotionEvent.ACTION_DOWN && getWidth()>0 && getHeight()>0){
+                    boolean piece=false;
+                    try{piece=onPiece(e.getX()/getWidth(),e.getY()/getHeight());}catch(UnsatisfiedLinkError old){}
+                    if(piece)return false;
+                }
                 // With the lower screen shown its panel keeps the finger (the game's own touch screen); the rest of the
                 // picture is the top screen, whose menus (the game's list, its boxes, its questions) are still drawn
                 // there and answer the finger as without the panel (0.4.38: they answered nothing).
                 if(lowerVisible && e.getActionMasked()==MotionEvent.ACTION_DOWN && getWidth()>0 && getHeight()>0 &&
-                   onLowerPanel(e.getX()/getWidth(),e.getY()/getHeight()))return false;
+                   onLowerPanel(e.getX()/getWidth(),e.getY()/getHeight()) && !boxTouch.wants(e.getX(),e.getY()))return false;
                 return boxTouch.touch(e);
             }
         };
@@ -1213,6 +1246,11 @@ public final class ZaxMotorControls extends FrameLayout {
             crouchDeadline=0;pulsePosture(B);
         }
     }
+    /** (0.0.5c) The pause's key: START takes the game's pause away; if it is still paused a little later, A, then B. */
+    private void resume(int step){
+        try{resumeGame(step);}catch(UnsatisfiedLinkError oldRuntime){return;}
+        if(step<2)postDelayed(()->{if((worldFlags&ZaxWorldActions.PAUSED)!=0)resume(step+1);},550);
+    }
     private void refresh(){
         boolean combat=editor!=null && selected!=null && selected.mode!=0?selected.mode==2:
                        hunt && (editor!=null || (worldFlags&ZaxWorldActions.DIALOG)==0);
@@ -1325,6 +1363,9 @@ public final class ZaxMotorControls extends FrameLayout {
             // still showed it) the round «Cámara de objetivo» key with the monster's icon: the game's own target camera
             // panel, on the main screen, is the one; the key is not shown, in the editor neither
             if(k==objetivo)visible=false;
+            // (0.0.5c, Zax: «quita el botón de señal que tenemos por defecto») the round «Señal» key of ours goes the same
+            // way: the game's own Signal panel is on the main screen (and in its menus, in pieces); the key is not shown
+            if(k==senal)visible=false;
             if(k==kick||k==wheel||k==townMap||k==worldMap){
                 // (0.4.40) the mod's: with the mod and its switch only, also in the editor; in play, where it acts
                 // ((0.4.44) the kick: also without the mod, with its switch in our mods panel)
@@ -1350,6 +1391,7 @@ public final class ZaxMotorControls extends FrameLayout {
             // the editor a key's finger is the drag's, not a press of the game's: it was let go here (its pressed mask is a
             // press's), so the key was chosen and never moved
             if(editor==null && k.pointer>=0 && (!visible || k.pressedMask!=k.effectiveMask()))k.releasePointer();
+            if(k.id.equals("cinematica"))k.setContentDescription(editor==null && (worldFlags&ZaxWorldActions.PAUSED)!=0?"Reanudar":k.label);
             k.setVisibility(visible?VISIBLE:GONE);
             int slot=ZaxWeaponProfile.slot(k.id);
             if(slot>=0)k.setContentDescription(weaponProfile==null?k.label:weaponProfile.labels[slot]);
@@ -1490,7 +1532,10 @@ public final class ZaxMotorControls extends FrameLayout {
             if(cy>70)bits|=64;if(cy< -70)bits|=128;
         }
         final boolean back=android.os.SystemClock.uptimeMillis()<backUntil;  // (148: the bow's step back)
-        final int x=back?backX:sprint.running()?sprint.horizontal():cx;
+        // (0.0.5c) a page arrow of the game's that the Circle Pad turns (ZaxBoxGrid.STICK_LEFT / _RIGHT, through boxKey)
+        final int stickPage=(boxKey&ZaxBoxGrid.STICK_LEFT)!=0?-156:(boxKey&ZaxBoxGrid.STICK_RIGHT)!=0?156:0;
+        bits&=~(ZaxBoxGrid.STICK_LEFT|ZaxBoxGrid.STICK_RIGHT);
+        final int x=stickPage!=0?stickPage:back?backX:sprint.running()?sprint.horizontal():cx;
         final int y=back?backY:sprint.running()?sprint.forward():cy;
         if(hunt){
             final int combatMask=A|B|R|X|Y;
@@ -3187,6 +3232,7 @@ public final class ZaxMotorControls extends FrameLayout {
             submit();invalidate();return true;
         }
         private void runAction() {
+            if (id.equals("cinematica") && (worldFlags&ZaxWorldActions.PAUSED)!=0){resume(0);return;}
             if (id.equals("cinematica") && (worldFlags&ZaxWorldActions.CINEMATIC)!=0)skipCinematic();
             if (id.equals("fijar") && hunt && ready) {
                 if (modLock) pressModLock(); else updateTarget(targetLock(true));
@@ -3414,16 +3460,21 @@ final class ZaxWorldActions {
     // (0.2.0-beta, 95) the item box's grid is on the screen, in a town with a menu of the game up (hooks.cpp: the layout
     // object ui400_boxwaku00 drawn in the last frame); one of the engine's menu bits (0x1f00)
     static final int BOX=0x200;
+    // (0.0.5c, Zax: «cuando se ponga pause que los botones ya no se encuentre presente solo para quitar el pause») the game
+    // paused from its menu (Menú › Pausa; hooks.cpp): as over a scene, the gear and one key alone, the scene's key, which
+    // takes the pause away then (its own picture: a play mark)
+    static final int PAUSED=0x80000;
     interface Reader {int get();}
     private final Reader reader;
     private boolean supported=true;
     ZaxWorldActions(Reader reader){this.reader=reader;}
     int poll(){
         if(!supported)return 0;
-        try{return reader.get();}
+        try{int bits=reader.get();return (bits&PAUSED)!=0?bits|CINEMATIC:bits;}
         catch(UnsatisfiedLinkError oldRuntime){supported=false;return 0;}
     }
     static String art(String id,int bits){
+        if(id.equals("cinematica"))return (bits&PAUSED)!=0?"reanudar":null;
         if(id.equals("confirmar")){
             if((bits&DIALOG)!=0)return "talk";
             if((bits&TOWN)!=0)return "interact";

@@ -33,6 +33,11 @@ final class ZaxBaseDeFabrica {
     private static final String ETIQUETA = "ZaxBase";
     private ZaxBaseDeFabrica() {}
 
+    /** (0.0.5c, Zax: «el menú radial siempre aparece con ítems… que esté vacío hasta que el jugador le asigne esos
+     *  recursos») what each player gives himself never comes in the base: the Menú radial's items and its presets' names
+     *  (an older base-zax.json carried Zax's own). */
+    static boolean delJugador(String key) { return key.matches("ruedaObjetos[0-9]*|ruedaNombre[0-9]*"); }
+
     /** True when the base was put. */
     static boolean ponerSiHaceFalta(Context c) {
         try {
@@ -52,6 +57,7 @@ final class ZaxBaseDeFabrica {
                 SharedPreferences.Editor e = c.getSharedPreferences(file, 0).edit();
                 for (Iterator<String> it = keys.keys(); it.hasNext();) {
                     String key = it.next();
+                    if (delJugador(key)) continue;
                     JSONObject v = keys.getJSONObject(key);
                     switch (v.optString("t")) {
                         case "boolean": e.putBoolean(key, v.getBoolean("v")); break;
