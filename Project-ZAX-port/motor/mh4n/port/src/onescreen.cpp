@@ -537,8 +537,16 @@ constexpr PartDef kParts[] = {
     // (0.0.5c, Zax: «que sea independiente: cuando lo muevo se mueve el botón de búsqueda de cazador») the same bar with the
     // world map's menu open is «Solo/multijugador»: a place of its own then (kSoloKey; its name only here, no group)
     {"town.solo", 0u, 0u, nullptr, 0u, false, 66, 0, 252, 30},
+    // (0.0.5c, Zax: «el botón de Solo/multijugador se mueve cuando se pone el Chat y Teclado… funcionan diferente, no
+    // ligados a posición») in the local and online modes the same bar is «Chat», and its left button «Teclado»: places of
+    // their own too (kChatKey, kKeysKey; their names only here)
+    {"town.chat", 0u, 0u, nullptr, 0u, false, 66, 0, 252, 30},
+    {"town.keys", 0u, 0u, nullptr, 0u, false, 0, 0, 66, 30},
 };
 constexpr u32 kSoloKey = 0x0FC2D1CBu ^ 0x5A4D0000u;
+constexpr u32 kChatKey = 0x0FC2D1CBu ^ 0x5A4E0000u, kKeysKey = 0x91A50CC4u ^ 0x5A4E0000u;
+constexpr int kPartChat = 6, kPartKeys = 7;  // (their numbers in kParts)
+bool bar_online = false;  // (Frame's, for PlaceParts: the town's bar is the local / online mode's «Teclado · Chat»)
 constexpr int kPartCount = static_cast<int>(std::size(kParts));
 /// (153) what the town's name and its buttons frame on the placing screen without their pieces (onescreen_boxes.inc's
 /// boxes are the whole groups')
@@ -669,7 +677,8 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
             if (!found) continue;
         } else {
             S2 = g->table.scale, tx2 = g->table.tx[g->own], ty2 = g->table.ty;
-            if (const auto u = users.find(part.key); u != users.end() && u->second.scale > 0) {
+            const u32 own_key = bar_online && part.key == 0x91A50CC4u ? kKeysKey : part.key;  // (0.0.5c: Teclado apart)
+            if (const auto u = users.find(own_key); u != users.end() && u->second.scale > 0) {
                 S2 *= u->second.scale;
                 tx2 = u->second.scale * tx2 + u->second.dx;
                 ty2 = u->second.scale * ty2 + u->second.dy;
@@ -717,10 +726,12 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
             part_shown = bit == 0 || (rd32(ctx, at) & bit) != 0;
         }
         if (editing && part.key != 0 && part_shown) {
-            UserBlock& e = edit_blocks[part.key];
-            e = UserBlock{part.key, hide ? 4 : 1, (part.left - 160) * S2 + 200 + tx2, (part.top - 120) * S2 + 120 + ty2,
+            const bool keys = bar_online && part.key == 0x91A50CC4u;
+            const u32 own_key = keys ? kKeysKey : part.key;
+            UserBlock& e = edit_blocks[own_key];
+            e = UserBlock{own_key, hide ? 4 : 1, (part.left - 160) * S2 + 200 + tx2, (part.top - 120) * S2 + 120 + ty2,
                           (part.right - 160) * S2 + 200 + tx2, (part.bottom - 120) * S2 + 120 + ty2,
-                          static_cast<int>(Table::kBlockCount) + i};
+                          static_cast<int>(Table::kBlockCount) + (keys ? kPartKeys : i)};
         }
     }
     // the panes no piece moves this frame: back as the game had them
@@ -1763,6 +1774,14 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         const u32 group = rd32(ctx, list + 4 * i);
         world_open = group != 0 && PanelRole(rd32(ctx, group)) == PANEL_TRIGGER && (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN);
     }
+    // (0.0.5c) the local or online mode: the town's online mark of those modes is shown (town.online: 30ED2DE6, 9A8E1D72;
+    // C8805DF5 is the offline one's)
+    bar_online = false;
+    for (u32 i = 0; !creating && !hunting && i < count && !bar_online; ++i) {
+        const u32 group = rd32(ctx, list + 4 * i);
+        const u32 h = group ? rd32(ctx, group) : 0;
+        bar_online = (h == 0x30ED2DE6u || h == 0x9A8E1D72u) && (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN);
+    }
     const auto town_place = [&](int ruled, Place& out) {
         if (town_screen < 0) return false;
         const Table::Screen& sc = Table::kScreens[town_screen];
@@ -1785,6 +1804,14 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         // it is the game's own; moved by the player, that boundary goes with it (kParts)
         if (!creating && ruled == rank_button && rank_hit >= 0 && (place.flags & F_HIDDEN)) place = table_place(rank_hit);
         if (!creating && world_open && !(place.flags & F_TOP) && rd32(ctx, group) == 0x0FC2D1CBu) {
+            Place town_at;
+            if (town_place(ruled, town_at)) place = town_at;
+        }
+        // (0.0.5c, Zax in the local mode: «te falta sacar cositas de la pantalla inferior estando en línea») out of the
+        // offline town no screen of the table is in force, and the town's pieces the game shows (its tabs, its map buttons,
+        // its online mark) stayed below: where no screen is in force, each at the town's place and the player's
+        else if (!creating && !hunting && chosen[0] < 0 && !(place.flags & F_TOP) && TownBlock(ruled) &&
+                 (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN)) {
             Place town_at;
             if (town_place(ruled, town_at)) place = town_at;
         }
@@ -1840,6 +1867,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                                                 : creation_piece >= 0 || dyn_piece >= 0 ? CreationKey(note.hash) : 0)
                                              : 0)
                                       : !creating && world_open && rd32(ctx, group) == 0x0FC2D1CBu ? kSoloKey  // (0.0.5c)
+                                      : !creating && bar_online && rd32(ctx, group) == 0x0FC2D1CBu ? kChatKey
                                                                                                     : BlockKey(ruled);
         Place unhidden = place;  // (where it is, or would be if the player had not hidden it: for the placing screen)
         bool user_hid = false;
@@ -1989,7 +2017,8 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                                   : dyn_piece >= 0 && BlockKey(ruled) == 0
                                       ? static_cast<int>(Table::kBlockCount) + kPartCount + 1 + kPanelPieceCount + kCreationCount +
                                             2 * kOptionCount + kSexCount + dyn_piece
-                                      : user_key == kSoloKey ? static_cast<int>(Table::kBlockCount) + kPartCount - 1  // (town.solo)
+                                      : user_key == kSoloKey ? static_cast<int>(Table::kBlockCount) + kPartCount - 3  // (town.solo)
+                                      : user_key == kChatKey ? static_cast<int>(Table::kBlockCount) + kPartChat
                                       : ruled};
                 } else {
                     b.left = std::min(b.left, left), b.top = std::min(b.top, top);
@@ -2222,7 +2251,9 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 const u32 flags = rd32(ctx, group + GROUP_FLAGS);
                 // (the table's, but for the common Aceptar / Atrás plates it leaves below: with the menu's side panel, a
                 // piece of their own like the rest, 0.0.5c)
-                if (const int n = NameIndex(hash); n >= 0 && Table::kNames[n].block != 0xFFFF && !(IsPlate(hash) && !keyboard_open)) {
+                // (0.0.5c: and ui006_key_assign, the local and online modes' key assignment, a piece like the rest)
+                if (const int n = NameIndex(hash); n >= 0 && Table::kNames[n].block != 0xFFFF && !(IsPlate(hash) && !keyboard_open) &&
+                                                   hash != 0xA45BBB3Fu) {
                     // (0.0.5c, a measure: a table's group shown by the game and left on the touch screen or hidden by the
                     // table, named once in the log with its block, so the next ones to bring are known)
                     static std::unordered_set<u32> left_told;

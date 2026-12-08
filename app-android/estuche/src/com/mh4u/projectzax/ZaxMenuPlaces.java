@@ -178,6 +178,8 @@ final class ZaxMenuPlaces {
             // (158, Zax: «sigue pegado esos verdes de menú y búsqueda de cazador») the bar without its Menu button
             case "town.bar": return ZaxLang.t("Búsqueda de cazador (barra verde)");
             case "town.solo": return ZaxLang.t("Solo/multijugador (con el mapa abierto)");  // (0.0.5c: its own place)
+            case "town.chat": return ZaxLang.t("Chat (modo local / en línea)");
+            case "town.keys": return ZaxLang.t("Teclado (modo local / en línea)");
             case "town.help": return ZaxLang.t("Ayuda (botón morado)");  // (0.0.5c)
             case "town.menu": return ZaxLang.t("Menú (botón verde)");
             case "town.tabs": return ZaxLang.t("Pestañas (Tarjeta · Gestos · Amigos)");
