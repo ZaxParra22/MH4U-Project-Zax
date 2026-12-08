@@ -47,6 +47,62 @@ final class ZaxFileLocations {
         }
         return activity.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
+    /** (0.0.5c, Zax: «darle la capacidad de acceder a tarjetas sd, memoria externa; vi que solo accede al de sistema»)
+     *  Every mounted volume besides the phone's own storage: a microSD card, a USB memory. Its root and its name. */
+    static final class Volume { final java.io.File root; final String label; Volume(java.io.File r,String l){root=r;label=l;} }
+    // (a card can come and go: the list is read again after a few seconds, never once per file of a listing)
+    private List<Volume> volumesCache;private long volumesAt;
+    List<Volume> volumes() {
+        long now=android.os.SystemClock.uptimeMillis();
+        if(volumesCache!=null && now-volumesAt<4000)return volumesCache;
+        volumesCache=readVolumes();volumesAt=now;return volumesCache;
+    }
+    private List<Volume> readVolumes() {
+        List<Volume> out=new ArrayList<>();
+        java.io.File primary=android.os.Environment.getExternalStorageDirectory();
+        String primaryPath=null;
+        try{primaryPath=primary==null?null:primary.getCanonicalPath();}catch(IOException ignored){}
+        java.util.Set<String> seen=new java.util.HashSet<>();
+        if(primaryPath!=null)seen.add(primaryPath);
+        int sd=0,usb=0;
+        try{
+            android.os.storage.StorageManager sm=(android.os.storage.StorageManager)activity.getSystemService(android.content.Context.STORAGE_SERVICE);
+            for(android.os.storage.StorageVolume v:sm.getStorageVolumes()){
+                if(v.isPrimary()||!android.os.Environment.MEDIA_MOUNTED.equals(v.getState()))continue;
+                java.io.File root=null;
+                if(android.os.Build.VERSION.SDK_INT>=30)root=v.getDirectory();
+                else if(v.getUuid()!=null)root=new java.io.File("/storage/"+v.getUuid());
+                if(root==null)continue;
+                String path;try{path=root.getCanonicalPath();}catch(IOException e){continue;}
+                if(!seen.add(path))continue;
+                String what=v.getDescription(activity);
+                boolean card=v.isRemovable()&&(what==null||!what.toLowerCase(java.util.Locale.ROOT).contains("usb"));
+                String label=card?"Tarjeta SD":"Memoria USB";
+                int n=card?++sd:++usb;
+                out.add(new Volume(new java.io.File(path),n>1?label+" "+n:label));
+            }
+        }catch(RuntimeException ignored){}
+        // (older ones, or a phone whose list is short: the app's own folders on each volume tell their roots)
+        for(java.io.File own:activity.getExternalFilesDirs(null)){
+            if(own==null)continue;
+            String p=own.getAbsolutePath();int cut=p.indexOf("/Android/data/");
+            if(cut<=0)continue;
+            String path;try{path=new java.io.File(p.substring(0,cut)).getCanonicalPath();}catch(IOException e){continue;}
+            if(!seen.add(path))continue;
+            out.add(new Volume(new java.io.File(path),++sd>1?"Tarjeta SD "+sd:"Tarjeta SD"));
+        }
+        return out;
+    }
+    /** The volume (the phone's own, a card, a USB memory) that holds this file, or null. */
+    private java.io.File volumeOf(java.io.File file) throws IOException {
+        java.util.List<java.io.File> roots=new ArrayList<>();
+        java.io.File shared=android.os.Environment.getExternalStorageDirectory();
+        if(shared!=null)roots.add(shared.getCanonicalFile());
+        for(Volume v:volumes())roots.add(v.root);
+        for(java.io.File r:roots)
+            if(file.equals(r)||file.getPath().startsWith(r.getPath()+java.io.File.separator))return r;
+        return null;
+    }
     private java.io.File ownFolder() {
         return activity.getExternalFilesDir(null);
     }
@@ -56,11 +112,8 @@ final class ZaxFileLocations {
         boolean own=root!=null && (file.equals(root.getCanonicalFile()) ||
             file.getPath().startsWith(root.getCanonicalPath()+java.io.File.separator));
         if(own)return file;
-        java.io.File shared=android.os.Environment.getExternalStorageDirectory();
-        if(shared==null||!storageEnabled())throw new IOException("Ubicación sin acceso.");
-        shared=shared.getCanonicalFile();
-        boolean inShared=file.equals(shared)||file.getPath().startsWith(shared.getPath()+java.io.File.separator);
-        if(!inShared) throw new IOException("Ubicación sin acceso.");
+        // (0.0.5c) the phone's storage or a card / USB memory, all with the files access granted
+        if(!storageEnabled() || volumeOf(file)==null) throw new IOException("Ubicación sin acceso.");
         return file;
     }
     private Entry local(java.io.File f,String parent,String label) throws IOException {
@@ -71,6 +124,11 @@ final class ZaxFileLocations {
         List<Entry> dirs=new ArrayList<>();
         if(storageEnabled()) dirs.add(local(android.os.Environment.getExternalStorageDirectory(),LOCATIONS,"Almacenamiento interno"));
         else dirs.add(new Entry(Uri.parse("zax://acceso-almacenamiento"),null,LOCATIONS,"Almacenamiento interno",true,-1));
+        // (0.0.5c) the microSD card and USB memories, beside the phone's storage
+        for(Volume v:volumes()){
+            if(storageEnabled()){try{dirs.add(local(v.root,LOCATIONS,v.label));}catch(IOException unreadable){}}
+            else dirs.add(new Entry(Uri.parse("zax://acceso-almacenamiento"),null,LOCATIONS,v.label,true,-1));
+        }
         java.io.File own=ownFolder();
         if(own!=null) dirs.add(local(own,LOCATIONS,"Carpeta de la app"));
         for(android.content.UriPermission grant:activity.getContentResolver().getPersistedUriPermissions()) {
@@ -109,8 +167,12 @@ final class ZaxFileLocations {
             if (destino.startsWith("file:")) {
                 java.io.File carpeta = checkedFile(new java.io.File(destino.substring(5)));
                 if (!carpeta.isDirectory()) return null;
+                // (0.0.5c) the volume that holds it: the phone's own, or a card / USB memory
+                java.io.File raiz = volumeOf(carpeta);
                 java.io.File shared = android.os.Environment.getExternalStorageDirectory();
-                java.io.File raiz = shared == null ? null : shared.getCanonicalFile();
+                String nombreRaiz = "Almacenamiento interno";
+                if (raiz != null && (shared == null || !raiz.equals(shared.getCanonicalFile())))
+                    for (Volume v : volumes()) if (v.root.equals(raiz)) nombreRaiz = v.label;
                 List<java.io.File> pasos = new ArrayList<>();
                 for (java.io.File f = carpeta; f != null; f = f.getParentFile()) {
                     pasos.add(0, f);
@@ -123,7 +185,7 @@ final class ZaxFileLocations {
                 }
                 String padre = LOCATIONS;
                 for (int i = 0; i < pasos.size(); i++) {
-                    Entry e = local(pasos.get(i), padre, i == 0 ? "Almacenamiento interno" : pasos.get(i).getName());
+                    Entry e = local(pasos.get(i), padre, i == 0 ? nombreRaiz : pasos.get(i).getName());
                     cadena.add(e);
                     padre = e.token;
                 }

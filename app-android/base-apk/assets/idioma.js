@@ -14,7 +14,7 @@
     'Archivos del juego': 'Game files', '☼ Claro': '☼ Light', '☾ Oscuro': '☾ Dark', 'Tema': 'Theme',
     'Ubicación': 'Location', 'Volver': 'Back', 'Subir un nivel': 'Up one level',
     'Ninguna carpeta seleccionada': 'No folder selected', 'Ubicaciones': 'Locations', 'Cancelar': 'Cancel',
-    '＋ Añadir carpeta': '＋ Add folder', 'Acceso al teléfono': 'Phone access', 'Almacenamiento interno': 'Internal storage',
+    '＋ Añadir carpeta': '＋ Add folder', 'Acceso al teléfono': 'Phone access', 'Almacenamiento interno': 'Internal storage', 'Tarjeta SD': 'SD card', 'Tarjeta SD 2': 'SD card 2', 'Memoria USB': 'USB memory', 'Memoria USB 2': 'USB memory 2', 'Carpeta de la app': 'App folder',
     'Autoriza una carpeta para usarla también en partida o configura el acceso al almacenamiento interno.':
       'Allow a folder to use it in game too, or set up access to the internal storage.',
     'Autorizar una carpeta': 'Allow a folder', 'Abrir ajuste de acceso': 'Open the access setting',
