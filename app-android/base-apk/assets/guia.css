@@ -31,15 +31,12 @@
 .zg-hint[hidden]{display:none}
 
 /* ── the light on the next tap ── */
-.zg-next{position:relative;outline:2px solid #fff!important;outline-offset:2px;
-  box-shadow:0 0 0 5px rgba(255,255,255,.16),0 0 22px rgba(255,255,255,.55)!important;animation:zgLatido 1.4s ease-in-out infinite}
-@keyframes zgLatido{50%{box-shadow:0 0 0 8px rgba(255,255,255,.08),0 0 30px rgba(255,255,255,.75)}}
-#files .zg-next{outline-offset:-3px;box-shadow:inset 0 0 0 1px #fff,inset 0 0 18px rgba(255,255,255,.35)!important;animation:zgLatidoIn 1.4s ease-in-out infinite}
-@keyframes zgLatidoIn{50%{box-shadow:inset 0 0 0 1px #fff,inset 0 0 28px rgba(255,255,255,.55)}}
+.zg-next{--zg-latido:0;position:relative;outline:2px solid #fff!important;outline-offset:2px;
+  box-shadow:0 0 0 calc(5px + 3px * var(--zg-latido)) rgba(255,255,255,.14),0 0 calc(22px + 8px * var(--zg-latido)) rgba(255,255,255,calc(.5 + .25 * var(--zg-latido)))!important}
+#files .zg-next{outline-offset:-3px;box-shadow:inset 0 0 0 1px #fff,inset 0 0 calc(18px + 10px * var(--zg-latido)) rgba(255,255,255,calc(.35 + .2 * var(--zg-latido)))!important}
 .zg-chispas{position:fixed;pointer-events:none;z-index:60}
 .zg-chispas[hidden]{display:none}
-.zg-chispas i{position:absolute;background:#fff;animation:zgSube 1.6s linear infinite}
-@keyframes zgSube{from{transform:translateY(0);opacity:1}to{transform:translateY(-22px);opacity:0}}
+.zg-chispas i{position:absolute;background:#fff;will-change:transform,opacity}  /* (moved by guia.js, frame by frame) */
 
 /* ── the start screen, everything installed (B) ── */
 .zg-inicio{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
@@ -61,5 +58,5 @@ body.zg-en-inicio .brand,body.zg-en-inicio .manager{visibility:hidden}
 .zg-pie img{width:16px;height:16px}
 .zg-pie .act-nota{font-size:.66em;color:var(--sub);max-width:28vw}
 
-@media (prefers-reduced-motion:reduce){.zg-next,.zg-chispas i{animation:none}}
-html[data-reduce-fx="1"] .zg-next,html[data-reduce-fx="1"] .zg-chispas i{animation:none}
+/* (0.0.5c, Zax: «las partículas no se mueven»: a phone with its animations reduced, battery saver among them, stopped
+   them; the light and the sparks are the guide itself, they always move) */

@@ -49,14 +49,14 @@
   const chispas = el('div', 'zg-chispas'); chispas.hidden = true; chispas.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < 46; i++) {
     const s = el('i'), z = 2 + Math.random() * 3;
-    s.style.width = s.style.height = z + 'px'; s.style.animationDelay = (-Math.random() * 1.6) + 's';
+    s.style.width = s.style.height = z + 'px'; s.dataset.f = String(Math.random());  // (its phase in the rise)
     s.dataset.e = String(i % 4); s.dataset.t = String(Math.random()); s.dataset.o = String(Math.random() * 8);
     chispas.append(s);
   }
   let marcado = null, sigue = 0;
   function marcar(e) {
     if (marcado === e) return;
-    if (marcado) marcado.classList.remove('zg-next');
+    if (marcado) { marcado.classList.remove('zg-next'); marcado.style.removeProperty('--zg-latido'); }
     marcado = e && e.isConnected && !e.hidden ? e : null;
     if (marcado) { marcado.classList.add('zg-next'); if (!sigue) sigue = requestAnimationFrame(seguir); }
     else chispas.hidden = true;
@@ -72,12 +72,20 @@
       const w = r.width + 28, h = r.height + 28;
       chispas.style.left = (r.left - 14) + 'px'; chispas.style.top = (r.top - 14) + 'px';
       chispas.style.width = w + 'px'; chispas.style.height = h + 'px';
+      // (0.0.5c, Zax: «las partículas no se mueven») each spark rises and fades by the clock, here, frame by frame: no CSS
+      // animation, which a phone with its animations reduced (battery saver) holds still
+      const ahora = performance.now() / 1600;
       for (const s of chispas.children) {
-        const e = +s.dataset.e, t = +s.dataset.t, o = +s.dataset.o;
+        const e = +s.dataset.e, t = +s.dataset.t, o = +s.dataset.o, f = (ahora + +s.dataset.f) % 1;
         s.style.left = (e < 2 ? t * w : e === 2 ? o : w - 8 + o) + 'px';
         s.style.top = (e >= 2 ? t * h : e === 0 ? o : h - 8 + o) + 'px';
+        s.style.transform = 'translateY(' + (-22 * f).toFixed(1) + 'px)';
+        s.style.opacity = (1 - f).toFixed(2);
       }
     }
+    // the light's beat, by the clock as well
+    const latido = (Math.sin(performance.now() / 1400 * 2 * Math.PI) + 1) / 2;
+    marcado.style.setProperty('--zg-latido', latido.toFixed(3));
     sigue = requestAnimationFrame(seguir);
   }
 
