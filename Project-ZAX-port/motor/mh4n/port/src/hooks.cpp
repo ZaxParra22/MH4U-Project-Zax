@@ -3394,13 +3394,34 @@ void QolDrinkWalk(RCtx* ctx, u32 pad, u32 hunter, u32 state) {
     LogHunterMotions(ctx, hunter, state, f);
     ZaxDrinkWalk::Drink drink;
     bool ended = false;
+    // (0.0.5c, Zax: «beber corriendo o caminando: incluso cuando el personaje está quieto hace esa animación») the legs
+    // walk only while the hunter really goes somewhere: the step written last frame has to be seen in his place now (a
+    // wall, a slope or the game holding him undoes it, and then he stands in the drink's own pose)
+    static float seen_x = 0.0f, seen_z = 0.0f, wrote = 0.0f;
+    static bool seen = false;
+    static u64 went_at = 0;
+    if (f.hunting) {
+        const float dx = f.x - seen_x, dz = f.z - seen_z, went = std::sqrt(dx * dx + dz * dz);
+        if (seen && wrote > 0.0f && went >= wrote * 0.35f && went <= wrote * 4.0f) went_at = frames;
+        seen_x = f.x, seen_z = f.z, seen = true;
+    } else {
+        seen = false;
+    }
     const ZaxDrinkWalk::Step step = drink_walk.Advance(f, &drink, &ended);
+    wrote = 0.0f;
     if (step.move) {
+        const float sx = step.x - f.x, sz = step.z - f.z;
+        wrote = std::sqrt(sx * sx + sz * sz);
         WriteF32(ctx, state + STATE_PLACE_X, step.x);
         WriteF32(ctx, state + STATE_PLACE_X + 8, step.z);
     }
+    // (the first step of a drink is let walk: its place is seen next frame; after that, only steps that took)
+    static u64 stepping_since = 0;
+    if (!step.move) stepping_since = 0;
+    else if (stepping_since == 0) stepping_since = frames;
+    const bool goes = step.move && (frames - stepping_since <= 2 || frames - went_at <= 3);
     if (options.qol_drink_legs || drink_legs.Busy()) {
-        QolDrinkLegs(ctx, hunter, f, step.move);
+        QolDrinkLegs(ctx, hunter, f, goes);
     }
     static constexpr const char* kWays[] = {"taken as the camera's angles", "seen in the hunter's own walking",
                                             "seen mirrored in the hunter's own walking"};
