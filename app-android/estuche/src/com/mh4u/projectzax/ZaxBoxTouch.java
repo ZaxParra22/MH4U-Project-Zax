@@ -137,7 +137,11 @@ final class ZaxBoxTouch {
         if(next!=mode){reset();mode=next;}
         if(mode==0 || busy)return;
         int key=menuKey(ticket());
-        if(key!=menuKey){menuKey=key;if(key!=0)sample();}
+        if(key!=menuKey){menuKey=key;menuSince=SystemClock.uptimeMillis();if(key!=0)sample();}
+        // (0.0.5c, Zax: «aunque salga y entres al baúl o vendedor»: the box sliding in, the first looks find no board and
+        // the first taps went by) while this menu's board is not found yet, in its first 4 s: a look every 120 ms
+        else if(key!=0 && !busy && fingerTicket==0 && !held(ticket()) && SystemClock.uptimeMillis()-menuSince<4000 &&
+                SystemClock.uptimeMillis()-lastRefresh>=120){lastRefresh=SystemClock.uptimeMillis();sample();}
         // (0.0.5c, found on Zax's phone: Notas de cazador's own list opened over the Menú, and a finger on it went by: the
         // look was the Menú's, taken before the new list was drawn) a menu only the picture shows: looked at again while
         // it is up, every 0.4 s, so the board under a finger is the one on the screen
@@ -190,6 +194,17 @@ final class ZaxBoxTouch {
                 if(epoch!=generation || result!=PixelCopy.SUCCESS){busy=false;retry();return;}
                 bitmap.getPixels(pixels,0,width,0,0,width,height);
                 scanner.execute(()->{
+                    // (0.0.5c, Zax: «el touch debe estar siempre presente aunque salga y entres al baúl o vendedor») a look
+                    // that throws (an odd picture mid-slide) left `busy` set for good: no look ever again, the touch gone
+                    // until the game was opened anew; now it gives the look up and the next one comes
+                    try{look(pixels,width,height,ticket,cols,rows,cursor,kind,source,entire,projection,sampledSurface,epoch,key);}
+                    catch(RuntimeException odd){ui.post(()->{busy=false;if(epoch==generation)grid=null;retry();});}
+                });
+            },ui);
+        }catch(IllegalArgumentException invalid){busy=false;grid=null;retry();}
+    }
+    private void look(int[] pixels,int width,int height,int ticket,int cols,int rows,int cursor,int kind,Rect source,Rect entire,
+                      Rect projection,SurfaceView sampledSurface,int epoch,int key){
                     ZaxBoxGrid candidate=ticket==VISUAL_PROMPT?ZaxBoxGrid.prompt(pixels,width,height):ticket==VISUAL_GRID?ZaxBoxGrid.squares(pixels,width,height):ZaxBoxGrid.find(pixels,width,height,cols,rows,cursor);
                     ZaxBoxGrid seenNow=ticket==VISUAL_GRID && candidate!=null && (candidate.cols!=10 || candidate.rows!=10)?null:candidate;
                     // (0.4.40) no board: a list with its lit row (the quest counter's): a tap goes to the row and confirms it
@@ -250,12 +265,9 @@ final class ZaxBoxTouch {
                         retry();
                         if(confirmCell>=0)ui.postDelayed(retryLook,30);
                     });
-                });
-            },ui);
-        }catch(IllegalArgumentException invalid){busy=false;grid=null;retry();}
     }
     /** A look again at the menu that is up (sample() keeps a fresh look of an engine's menu as it is). */
-    private long lastRefresh;
+    private long lastRefresh,menuSince;
     private void refresh(){
         long now=SystemClock.uptimeMillis();
         if(now-lastRefresh<300)return;
