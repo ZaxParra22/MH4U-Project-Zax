@@ -292,7 +292,8 @@ public final class ZaxRadial extends FrameLayout {
     private final TextView undo,handle,description,descriptionTitle,pendingInfo,pendingNote;
     private final LinearLayout descriptionPane,helpView;
     private final FrameLayout paneBody;
-    private final Button reportButton,helpButton,applyButton,discardButton;
+    private final ZaxBotonVivo reportButton,helpButton;
+    private final Button applyButton,discardButton;
     private boolean narrow;
     private final ArrayDeque<Runnable> history=new ArrayDeque<>();
     private int edge,lastW,lastH,lastEdge=-1,lastRows=-1;
@@ -357,11 +358,14 @@ public final class ZaxRadial extends FrameLayout {
         helpView=new LinearLayout(game);helpView.setOrientation(LinearLayout.VERTICAL);helpView.setVisibility(GONE);
         paneBody.addView(helpView,new FrameLayout.LayoutParams(MATCH,MATCH));
         descriptionPane.addView(paneBody,new LinearLayout.LayoutParams(MATCH,0,1));
-        LinearLayout corner=new LinearLayout(game);corner.setOrientation(LinearLayout.VERTICAL);corner.setGravity(Gravity.END);
-        reportButton=cornerButton(L("Reporte","Report"),"report",()->ZaxReporte.abrir(game));reportButton.setTag("zax:report");
-        helpButton=cornerButton(L("Ayuda","Help"),"help",this::toggleHelp);helpButton.setTag("zax:help");
-        LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(WRAP,dp(34));cb.topMargin=dp(6);cb.bottomMargin=dp(6);
-        corner.addView(reportButton,cb);corner.addView(helpButton,new LinearLayout.LayoutParams(WRAP,dp(34)));
+        // (0.0.5c, Zax: «el botón de ayuda que sea grande, con partículas, al igual que el reporte… notables, con efectos»)
+        LinearLayout corner=new LinearLayout(game);corner.setOrientation(LinearLayout.VERTICAL);
+        reportButton=new ZaxBotonVivo(game,L("Reporte","Report"),null,true,()->ZaxReporte.abrir(game));  // (Zax: «blanco con ese efecto… quita esos iconos»)
+        reportButton.setTag("zax:report");
+        helpButton=new ZaxBotonVivo(game,L("Ayuda de Zax","Zax's help"),null,true,this::toggleHelp);
+        helpButton.setTag("zax:help");
+        LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(MATCH,dp(56));cb.topMargin=dp(4);
+        corner.addView(reportButton,cb);corner.addView(helpButton,new LinearLayout.LayoutParams(MATCH,dp(60)));
         descriptionPane.addView(corner,new LinearLayout.LayoutParams(MATCH,WRAP));
         LinearLayout.LayoutParams paneCell=new LinearLayout.LayoutParams(0,MATCH,.34f);paneCell.leftMargin=dp(8);
         columns.addView(descriptionPane,paneCell);
@@ -789,7 +793,7 @@ public final class ZaxRadial extends FrameLayout {
                         if(controls!=null)for(Control c:controls){
                             if(c==main)continue;
                             LinearLayout sub=subSetting(c);
-                            LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(MATCH,dp(36));sp.bottomMargin=dp(4);sp.leftMargin=dp(18);
+                            LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(MATCH,dp(c.kind==Control.COLOR?58:36));sp.bottomMargin=dp(4);sp.leftMargin=dp(18);
                             list.addView(sub,sp);
                         }
                     }
@@ -832,8 +836,54 @@ public final class ZaxRadial extends FrameLayout {
             b.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);stepControl(c,back?-1:1);});
             return b;
         }
+        /** What the page opens (its own screen): its name and «›»; a touch opens it. */
+        private LinearLayout toolRow(Control c){
+            LinearLayout row=new LinearLayout(game);row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(surface(false));row.setPadding(dp(12),0,dp(8),0);row.setClickable(true);
+            TextView name=text(ZaxLang.t(c.title),15,IVORY);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setCompoundDrawablesRelative(ZaxMenuArt.of(game,c.icon,c.icon,IVORY,dp(16)),null,null,null);name.setCompoundDrawablePadding(dp(6));
+            row.addView(name,new LinearLayout.LayoutParams(0,MATCH,1));
+            TextView open=text("›",22,IVORY);open.setPadding(dp(8),0,dp(2),dp(3));row.addView(open,new LinearLayout.LayoutParams(WRAP,MATCH));
+            row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);c.run.run();});
+            row.setContentDescription(ZaxLang.t(c.title));
+            return row;
+        }
+        /** A colour: its name, the eight ready colours as squares to touch (the chosen one outlined), and «›» for every tone
+         *  (the setting's page, with its selector). */
+        private LinearLayout colorRow(Control c){
+            LinearLayout box=new LinearLayout(game);box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackground(surface(false));box.setPadding(dp(12),dp(4),dp(6),dp(4));
+            boolean mark=pendingFor(c);
+            TextView name=text((mark?"• ":"")+ZaxLang.t(c.title!=null?c.title:"Color"),14,SAGE);name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            box.addView(name,new LinearLayout.LayoutParams(MATCH,WRAP));
+            LinearLayout row=new LinearLayout(game);row.setGravity(Gravity.CENTER_VERTICAL);
+            box.addView(row,new LinearLayout.LayoutParams(MATCH,0,1));
+            for(int sw:Control.SWATCHES){
+                View v=new View(game);
+                android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(0);
+                g.setColor(sw==0?c.min:sw);g.setStroke(dp(sw==c.value?2.5f:1),sw==c.value?0xffffffff:0xff5a5a5a);v.setBackground(g);
+                v.setContentDescription(Control.colorName(sw));
+                v.setOnClickListener(x->{
+                    ZaxDeviceSettings.feedback(x);
+                    int prev=c.value;if(prev==sw)return;
+                    String label=pendingLabel(c);String key=pendingKey(c);
+                    c.paint.accept(sw);record(()->c.paint.accept(prev));burst(2);
+                    notePending(key,label,Control.colorName(prev),Control.colorName(sw));
+                    post(ZaxRadial.this::refresh);
+                });
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(24),1);lp.rightMargin=dp(5);
+                row.addView(v,lp);
+            }
+            TextView more=text(L("Más tonos","More shades")+" ›",14,IVORY);more.setPadding(dp(8),0,dp(2),0);
+            more.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);choose(2,tree.at(2),true);});
+            row.addView(more,new LinearLayout.LayoutParams(WRAP,MATCH));
+            return box;
+        }
         /** One of the page's other controls, under the chosen row: its name, and its value to change. */
         private LinearLayout subSetting(Control c){
+            if(c.kind==Control.TOOL)return toolRow(c);
+            if(c.kind==Control.COLOR)return colorRow(c);
             LinearLayout row=new LinearLayout(game);row.setGravity(Gravity.CENTER_VERTICAL);
             row.setBackground(surface(false));row.setPadding(dp(12),0,dp(6),0);row.setClickable(true);
             TextView name=text(ZaxLang.t(c.title!=null?c.title:""),15,SAGE);name.setSingleLine(true);
@@ -892,16 +942,21 @@ public final class ZaxRadial extends FrameLayout {
     /** (0.0.5c, Zax: «propuesta 1», PC style) one of a setting page's own controls, as its page builds it, to be changed
      *  right in the menu's row: a list of choices, a switch or a bar. */
     private static final class Control{
-        static final int CHOICE=0,TOGGLE=1,RANGE=2;
+        static final int CHOICE=0,TOGGLE=1,RANGE=2,TOOL=3,COLOR=4;
+        static final int[] SWATCHES={0,0xffffcd82,0xffff8c28,0xff6eaaff,0xfff06e5a,0xffc896ff,0xff9fe8ff,0xffeeeeee};
+        Runnable run;String icon;java.util.function.IntConsumer paint;
         final int kind;final String title;
         String[] labels;int selected;java.util.function.IntPredicate choose;
         java.util.function.IntSupplier read;java.util.function.IntConsumer write;
         int value,min,max,step;SetValue set;Finish finish;java.util.function.IntFunction<String> label;
         Control(int kind,String title){this.kind=kind;this.title=title;}
+        static String colorName(int c){return c==0?"Original":String.format(java.util.Locale.ROOT,"#%06X",c&0xffffff);}
         String shown(){
             switch(kind){
             case CHOICE:return selected>=0&&selected<labels.length?labels[selected]:"—";
             case TOGGLE:return toggleLabel(read.getAsInt()==1);
+            case TOOL:return "";
+            case COLOR:return colorName(value);
             default:return label!=null?label.apply(value):String.valueOf(value);
             }
         }
@@ -928,8 +983,8 @@ public final class ZaxRadial extends FrameLayout {
         }
         editContents=saved;editorUndo=savedUndo;editor.setBackground(savedBack);probed=null;
         if(!wasNetwork && callback!=null){probeComplex=true;stopNetwork();}
-        probePage=probeComplex || found.isEmpty() || found.size()>5;
-        if(found.isEmpty() || found.size()>5)return null;
+        probePage=probeComplex || found.isEmpty() || found.size()>10;
+        if(found.isEmpty() || found.size()>10)return null;
         return found;
     }
     /** A control's arrows: the next or previous choice, a bar's step (a twentieth of it), a switch turned. */
@@ -1119,12 +1174,12 @@ public final class ZaxRadial extends FrameLayout {
         helpView.addView(sc,new LinearLayout.LayoutParams(MATCH,0,1));
         fillHelp("");
         paneBody.getChildAt(0).setVisibility(GONE);helpView.setVisibility(VISIBLE);
-        styleplate(helpButton,true,true);
+        helpButton.setActive(true);
     }
     private void closeHelp(){
         if(helpSearch!=null){android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)game.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
             if(im!=null)im.hideSoftInputFromWindow(helpSearch.getWindowToken(),0);}
-        helpView.setVisibility(GONE);paneBody.getChildAt(0).setVisibility(VISIBLE);styleplate(helpButton,false,true);
+        helpView.setVisibility(GONE);paneBody.getChildAt(0).setVisibility(VISIBLE);helpButton.setActive(false);
     }
     /** The topics that answer what was typed (all of them for nothing typed), best first. */
     private void fillHelp(String query){
@@ -1665,6 +1720,8 @@ public final class ZaxRadial extends FrameLayout {
 
     /** (171) A colour of the wheel's: eight to tap (the first, `original`, is «as it comes»: 0) and the selector. */
     private void colorDeRueda(int actual,int original,java.util.function.IntConsumer poner){
+        // (0.0.5c, Zax: «el color no se puede ajustar directamente en esta nueva forma») its colours, in the row too
+        if(probed!=null){probeComplex=true;Control c=new Control(Control.COLOR,probeSection);c.value=actual;c.min=original;c.paint=poner;probed.add(c);return;}
         LinearLayout fila=new LinearLayout(game);
         int[] pre={0,0xffffcd82,0xffff8c28,0xff6eaaff,0xfff06e5a,0xffc896ff,0xff9fe8ff,0xffeeeeee};
         for(int c:pre){
@@ -1754,7 +1811,8 @@ public final class ZaxRadial extends FrameLayout {
         }
     }
     private void tool(String title,String icon,Runnable callback){
-        if(probed!=null){probeComplex=true;return;}
+        // (0.0.5c, Zax: «asignar objetos tampoco aparece»: what a page opens, a row under the setting too)
+        if(probed!=null){probeComplex=true;Control c=new Control(Control.TOOL,title);c.run=callback;c.icon=icon;probed.add(c);return;}
         Button b=action(title,icon,callback);b.setMinimumHeight(dp(44));
         editContents.addView(b,new LinearLayout.LayoutParams(MATCH,WRAP));
     }

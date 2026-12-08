@@ -181,6 +181,8 @@ public final class ZaxInGamePicker extends LinearLayout {
         if(marking()||"destino".equals(mode))return e.directory;
         if("partidas".equals(mode))return e.directory||name.endsWith(".zip");
         if("contenido".equals(mode))return e.directory||name.endsWith(".zip")||name.endsWith(".cia");  // (148: DLC y eventos)
+        // (0.0.5c) the report's own picture: an image of the phone's
+        if("imagen".equals(mode))return e.directory||name.endsWith(".png")||name.endsWith(".jpg")||name.endsWith(".jpeg")||name.endsWith(".webp");
         return e.directory||name.endsWith(".png")||name.endsWith(".zip");
     }
     /** (marking) What a folder of the device's storage holds: a pack.json, how many tex1_ files right in it. */

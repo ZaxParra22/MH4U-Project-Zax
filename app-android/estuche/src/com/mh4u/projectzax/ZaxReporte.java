@@ -66,6 +66,19 @@ final class ZaxReporte {
             PixelCopy.request(surface, pic, r -> show(a, r == PixelCopy.SUCCESS ? pic : null), new Handler(Looper.getMainLooper()));
         } catch (IllegalArgumentException | OutOfMemoryError e) { show(a, null); }
     }
+    /** Back: the image browser first, then the report itself. False when no report is open. */
+    static boolean cerrar(Activity a) {
+        FrameLayout host = a.findViewById(android.R.id.content);
+        if (host == null) return false;
+        for (int i = host.getChildCount() - 1; i >= 0; i--) {
+            if (!(host.getChildAt(i) instanceof Panel)) continue;
+            Panel p = (Panel) host.getChildAt(i);
+            if (p.picker != null) { ZaxInGamePicker k = p.picker; p.picker = null; k.release(); p.removeView(k); }
+            else p.close();
+            return true;
+        }
+        return false;
+    }
     private static SurfaceView find(View v) {
         if (v instanceof SurfaceView) return (SurfaceView) v;
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
@@ -84,22 +97,29 @@ final class ZaxReporte {
     /** The scene with the player's strokes over it, in the picture's own pixels. */
     static final class Drawing extends View {
         static final class Stroke { final Path path = new Path(); final int color; final float width; Stroke(int c, float w) { color = c; width = w; } }
-        final Bitmap scene; final List<Stroke> strokes = new ArrayList<>(); final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Bitmap scene; final List<Stroke> strokes = new ArrayList<>(); final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Matrix fit = new Matrix(), back = new Matrix(); final RectF box = new RectF();
         int color = 0xffff2a2a; float width = 6; Stroke drawing; float lx, ly;
         Drawing(Activity a, Bitmap scene) {
             super(a); this.scene = scene;
             pen.setStyle(Paint.Style.STROKE); pen.setStrokeCap(Paint.Cap.ROUND); pen.setStrokeJoin(Paint.Join.ROUND);
         }
+        void setScene(Bitmap b) { scene = b; strokes.clear(); onSizeChanged(getWidth(), getHeight(), 0, 0); invalidate(); }
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            if (scene == null) return;
+            if (scene == null || w == 0) return;
             box.set(0, 0, w, h);
             fit.setRectToRect(new RectF(0, 0, scene.getWidth(), scene.getHeight()), box, Matrix.ScaleToFit.CENTER);
             fit.invert(back);
         }
         @Override protected void onDraw(Canvas c) {
             c.drawColor(0xff000000);
-            if (scene == null) return;
+            if (scene == null) {
+                Paint t = new Paint(Paint.ANTI_ALIAS_FLAG); t.setColor(0xffbdbdbd); t.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity); t.setTextAlign(Paint.Align.CENTER);
+                c.drawText(L("Sin captura: sácala del juego o pon una imagen", "No screenshot: take it from the game or put an image"), getWidth() / 2f, getHeight() / 2f, t);
+                Paint edge = new Paint(); edge.setStyle(Paint.Style.STROKE); edge.setColor(0xff6a6a6a); edge.setStrokeWidth(2);
+                c.drawRect(1, 1, getWidth() - 1, getHeight() - 1, edge);
+                return;
+            }
             c.save(); c.concat(fit); c.drawBitmap(scene, 0, 0, null);
             for (Stroke s : strokes) { pen.setColor(s.color); pen.setStrokeWidth(s.width); c.drawPath(s.path, pen); }
             c.restore();
@@ -134,7 +154,7 @@ final class ZaxReporte {
     }
 
     private static final class Panel extends FrameLayout {
-        final Activity game; final Bitmap scene; Drawing drawing; EditText text; int kind = 0; boolean attach, log = true, wide;
+        final Activity game; Bitmap scene; Drawing drawing; ZaxInGamePicker picker; android.widget.Switch attachSwitch; EditText text; int kind = 0; boolean attach, log = true, wide;
         final List<Button> kindButtons = new ArrayList<>(), colorButtons = new ArrayList<>(), widthButtons = new ArrayList<>();
         LinearLayout left, right;
         Panel(Activity a, Bitmap scene) {
@@ -180,47 +200,49 @@ final class ZaxReporte {
             // the scene and the pen
             left = new LinearLayout(game); left.setOrientation(LinearLayout.VERTICAL);
             drawing = new Drawing(game, scene);
-            if (scene == null) {
-                TextView none = label(L("No hay captura: la escena todavía no tenía imagen. Puedes enviar el reporte solo con tu descripción.",
-                        "No screenshot: the scene had no picture yet. You can send the report with your description alone."), 14, 0xffbdbdbd);
-                left.addView(none, new LinearLayout.LayoutParams(-1, -2));
-            } else {
-                left.addView(drawing, new LinearLayout.LayoutParams(-1, 0, 1));
-                LinearLayout tools = new LinearLayout(game); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(0, dp(8), 0, 0);
-                int[] colors = {0xffff2a2a, 0xffffffff, 0xff000000};
-                String[][] names = {{"Rojo", "Red"}, {"Blanco", "White"}, {"Negro", "Black"}};
-                for (int i = 0; i < 3; i++) {
-                    final int c = colors[i];
-                    Button b = plate("", false, v -> { drawing.color = c; marks(); });
-                    b.setContentDescription(L(names[i][0], names[i][1]));
-                    b.setTag(c); colorButtons.add(b);
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34)); lp.rightMargin = dp(6);
-                    tools.addView(b, lp);
-                }
-                float[] widths = {3, 6, 11};
-                String[][] wn = {{"Fino", "Thin"}, {"Medio", "Medium"}, {"Grueso", "Thick"}};
-                for (int i = 0; i < 3; i++) {
-                    final float w = widths[i];
-                    Button b = plate(L(wn[i][0], wn[i][1]), false, v -> { drawing.width = w; marks(); });
-                    b.setTag(w); widthButtons.add(b);
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(34)); lp.rightMargin = dp(6);
-                    tools.addView(b, lp);
-                }
-                tools.addView(new View(game), new LinearLayout.LayoutParams(0, 1, 1));
-                tools.addView(plate(L("Deshacer trazo", "Undo stroke"), false, v -> { if (!drawing.strokes.isEmpty()) { drawing.strokes.remove(drawing.strokes.size() - 1); drawing.invalidate(); } }),
-                        new LinearLayout.LayoutParams(-2, dp(34)));
-                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(34)); cl.leftMargin = dp(6);
-                tools.addView(plate(L("Borrar todo", "Clear all"), false, v -> { drawing.strokes.clear(); drawing.invalidate(); }), cl);
-                tools.addView(plate(L("Ampliar", "Enlarge"), false, v -> { wide = !wide; layoutWide(); }), new LinearLayout.LayoutParams(cl));
-                HorizontalScroll hs = new HorizontalScroll(game); hs.addView(tools);
-                left.addView(hs, new LinearLayout.LayoutParams(-1, -2));
-                left.addView(toggle(L("Adjuntar la captura (con lo que marcaste)", "Attach the screenshot (with your marks)"), attach, c -> attach = c),
-                        new LinearLayout.LayoutParams(-1, dp(40)));
-                TextView tip = label(L("Dibuja con el dedo sobre la captura para señalar justo dónde está el problema.",
-                        "Draw with your finger on the screenshot to point at exactly where the problem is."), 12, 0xffbdbdbd);
-                left.addView(tip, new LinearLayout.LayoutParams(-1, -2));
-                marks();
+            // (0.0.5c, Zax: «en el apartado de la captura, que el usuario la ponga o la saque del juego») where the picture
+            // comes from: the game's scene now, an image of the phone, or none
+            LinearLayout source = new LinearLayout(game); source.setGravity(Gravity.CENTER_VERTICAL); source.setPadding(0, 0, 0, dp(8));
+            source.addView(plate(L("Sacar del juego", "Take from the game"), false, v -> retake()), new LinearLayout.LayoutParams(-2, dp(34)));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, dp(34)); sl.leftMargin = dp(6);
+            source.addView(plate(L("Poner una imagen", "Put an image"), false, v -> pickImage()), sl);
+            source.addView(plate(L("Quitar", "Remove"), false, v -> setScene(null)), new LinearLayout.LayoutParams(sl));
+            HorizontalScroll ss = new HorizontalScroll(game); ss.addView(source);
+            left.addView(ss, new LinearLayout.LayoutParams(-1, -2));
+            left.addView(drawing, new LinearLayout.LayoutParams(-1, 0, 1));
+            LinearLayout tools = new LinearLayout(game); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(0, dp(8), 0, 0);
+            int[] colors = {0xffff2a2a, 0xffffffff, 0xff000000};
+            String[][] names = {{"Rojo", "Red"}, {"Blanco", "White"}, {"Negro", "Black"}};
+            for (int i = 0; i < 3; i++) {
+                final int c = colors[i];
+                Button b = plate("", false, v -> { drawing.color = c; marks(); });
+                b.setContentDescription(L(names[i][0], names[i][1]));
+                b.setTag(c); colorButtons.add(b);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34)); lp.rightMargin = dp(6);
+                tools.addView(b, lp);
             }
+            float[] widths = {3, 6, 11};
+            String[][] wn = {{"Fino", "Thin"}, {"Medio", "Medium"}, {"Grueso", "Thick"}};
+            for (int i = 0; i < 3; i++) {
+                final float w = widths[i];
+                Button b = plate(L(wn[i][0], wn[i][1]), false, v -> { drawing.width = w; marks(); });
+                b.setTag(w); widthButtons.add(b);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(34)); lp.rightMargin = dp(6);
+                tools.addView(b, lp);
+            }
+            tools.addView(plate(L("Deshacer trazo", "Undo stroke"), false, v -> { if (!drawing.strokes.isEmpty()) { drawing.strokes.remove(drawing.strokes.size() - 1); drawing.invalidate(); } }),
+                    new LinearLayout.LayoutParams(-2, dp(34)));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(34)); cl.leftMargin = dp(6);
+            tools.addView(plate(L("Borrar trazos", "Clear strokes"), false, v -> { drawing.strokes.clear(); drawing.invalidate(); }), cl);
+            tools.addView(plate(L("Ampliar", "Enlarge"), false, v -> { wide = !wide; layoutWide(); }), new LinearLayout.LayoutParams(cl));
+            HorizontalScroll hs = new HorizontalScroll(game); hs.addView(tools);
+            left.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+            attachSwitch = toggle(L("Adjuntar la imagen (con lo que marcaste)", "Attach the image (with your marks)"), attach, c -> attach = c);
+            left.addView(attachSwitch, new LinearLayout.LayoutParams(-1, dp(40)));
+            TextView tip = label(L("Dibuja con el dedo sobre la imagen para señalar justo dónde está el problema.",
+                    "Draw with your finger on the image to point at exactly where the problem is."), 12, 0xffbdbdbd);
+            left.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+            marks();
             // the words
             right = new LinearLayout(game); right.setOrientation(LinearLayout.VERTICAL);
             right.addView(label(L("¿De qué trata?", "What is it about?"), 13, 0xffdcdcdc), new LinearLayout.LayoutParams(-1, -2));
@@ -258,6 +280,56 @@ final class ZaxReporte {
             page.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
             addView(page, new FrameLayout.LayoutParams(-1, -1));
         }
+        void setScene(Bitmap b) {
+            scene = b; drawing.setScene(b); attach = b != null;
+            if (attachSwitch != null) { attachSwitch.setChecked(attach); attachSwitch.setEnabled(b != null); }
+        }
+        /** The game's scene as it is now (the game alone: this page is not in it). */
+        void retake() {
+            SurfaceView surface = find(game.getWindow().getDecorView());
+            if (surface == null || !surface.getHolder().getSurface().isValid() || surface.getWidth() <= 0) {
+                Toast.makeText(game, L("La escena todavía no tiene imagen.", "The scene has no picture yet."), Toast.LENGTH_SHORT).show(); return;
+            }
+            int w = Math.min(1280, surface.getWidth()), h = Math.max(1, Math.round((float) w * surface.getHeight() / surface.getWidth()));
+            try {
+                Bitmap pic = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                PixelCopy.request(surface, pic, r -> { if (r == PixelCopy.SUCCESS) setScene(pic); }, new Handler(Looper.getMainLooper()));
+            } catch (IllegalArgumentException | OutOfMemoryError e) {
+                Toast.makeText(game, L("No se pudo sacar la imagen del juego.", "Couldn't take the game's picture."), Toast.LENGTH_SHORT).show();
+            }
+        }
+        /** An image of the phone, chosen in the port's own browser. */
+        void pickImage() {
+            if (picker != null) return;
+            picker = new ZaxInGamePicker(game, "imagen", choice -> {
+                ZaxInGamePicker p = picker; picker = null;
+                if (p != null) { p.release(); removeView(p); }
+                if (choice == null || choice.getBooleanExtra("directory", false)) return;
+                String local = choice.getStringExtra("localPath"), uri = choice.getStringExtra("uri");
+                new Thread(() -> {
+                    Bitmap b = load(local, uri);
+                    game.runOnUiThread(() -> {
+                        if (b == null) Toast.makeText(game, L("No se pudo abrir esa imagen.", "Couldn't open that image."), Toast.LENGTH_SHORT).show();
+                        else setScene(b);
+                    });
+                }, "zax-reporte-imagen").start();
+            });
+            addView(picker, new FrameLayout.LayoutParams(-1, -1));
+        }
+        Bitmap load(String local, String uri) {
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options(); o.inJustDecodeBounds = true;
+                java.io.InputStream in = local != null ? new java.io.FileInputStream(local) : game.getContentResolver().openInputStream(Uri.parse(uri));
+                if (in == null) return null;
+                android.graphics.BitmapFactory.decodeStream(in, null, o); in.close();
+                int sample = 1; while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) sample *= 2;
+                o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = sample;
+                in = local != null ? new java.io.FileInputStream(local) : game.getContentResolver().openInputStream(Uri.parse(uri));
+                if (in == null) return null;
+                Bitmap b = android.graphics.BitmapFactory.decodeStream(in, null, o); in.close();
+                return b == null ? null : b.copy(Bitmap.Config.ARGB_8888, false);
+            } catch (Exception e) { return null; }
+        }
         void layoutWide() {
             if (right == null) return;
             right.setVisibility(wide ? GONE : VISIBLE);
@@ -279,7 +351,7 @@ final class ZaxReporte {
         }
         void save() {
             String words = text.getText().toString().trim();
-            if (words.isEmpty() && !(attach && drawing != null && scene != null)) {
+            if (words.isEmpty() && !(attach && scene != null)) {
                 Toast.makeText(game, L("Escribe qué pasó o adjunta la captura marcada.", "Write what happened or attach the marked screenshot."), Toast.LENGTH_SHORT).show();
                 return;
             }
