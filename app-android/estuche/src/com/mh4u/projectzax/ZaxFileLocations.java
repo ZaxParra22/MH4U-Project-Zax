@@ -49,7 +49,10 @@ final class ZaxFileLocations {
     }
     /** (0.0.5c, Zax: «darle la capacidad de acceder a tarjetas sd, memoria externa; vi que solo accede al de sistema»)
      *  Every mounted volume besides the phone's own storage: a microSD card, a USB memory. Its root and its name. */
-    static final class Volume { final java.io.File root; final String label; Volume(java.io.File r,String l){root=r;label=l;} }
+    static final class Volume {
+        final java.io.File root; final String label; final android.os.storage.StorageVolume system;
+        Volume(java.io.File r,String l,android.os.storage.StorageVolume v){root=r;label=l;system=v;}
+    }
     // (a card can come and go: the list is read again after a few seconds, never once per file of a listing)
     private List<Volume> volumesCache;private long volumesAt;
     List<Volume> volumes() {
@@ -79,7 +82,7 @@ final class ZaxFileLocations {
                 boolean card=v.isRemovable()&&(what==null||!what.toLowerCase(java.util.Locale.ROOT).contains("usb"));
                 String label=card?"Tarjeta SD":"Memoria USB";
                 int n=card?++sd:++usb;
-                out.add(new Volume(new java.io.File(path),n>1?label+" "+n:label));
+                out.add(new Volume(new java.io.File(path),n>1?label+" "+n:label,v));
             }
         }catch(RuntimeException ignored){}
         // (older ones, or a phone whose list is short: the app's own folders on each volume tell their roots)
@@ -89,9 +92,19 @@ final class ZaxFileLocations {
             if(cut<=0)continue;
             String path;try{path=new java.io.File(p.substring(0,cut)).getCanonicalPath();}catch(IOException e){continue;}
             if(!seen.add(path))continue;
-            out.add(new Volume(new java.io.File(path),++sd>1?"Tarjeta SD "+sd:"Tarjeta SD"));
+            out.add(new Volume(new java.io.File(path),++sd>1?"Tarjeta SD "+sd:"Tarjeta SD",null));
         }
         return out;
+    }
+    /** (0.0.5c) Android's folder picker, opened on that volume when the phone can (Android 10 and later). */
+    android.content.Intent accesoVolumen(int i){
+        List<Volume> vols=volumes();
+        android.content.Intent pick=null;
+        if(i>=0 && i<vols.size() && vols.get(i).system!=null && android.os.Build.VERSION.SDK_INT>=29)
+            pick=vols.get(i).system.createOpenDocumentTreeIntent();
+        if(pick==null)pick=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+        return pick.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION|android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                |android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
     }
     /** The volume (the phone's own, a card, a USB memory) that holds this file, or null. */
     private java.io.File volumeOf(java.io.File file) throws IOException {
@@ -125,10 +138,32 @@ final class ZaxFileLocations {
         if(storageEnabled()) dirs.add(local(android.os.Environment.getExternalStorageDirectory(),LOCATIONS,"Almacenamiento interno"));
         else dirs.add(new Entry(Uri.parse("zax://acceso-almacenamiento"),null,LOCATIONS,"Almacenamiento interno",true,-1));
         // (0.0.5c) the microSD card and USB memories, beside the phone's storage
-        for(Volume v:volumes()){
-            if(storageEnabled()){try{dirs.add(local(v.root,LOCATIONS,v.label));}catch(IOException unreadable){}}
-            else dirs.add(new Entry(Uri.parse("zax://acceso-almacenamiento"),null,LOCATIONS,v.label,true,-1));
+        // (0.0.5c, Zax: «no reconoce unidad de almacenamiento externo, como memoria SD») a volume the files access
+        // cannot read (a USB memory on Android 11 and later, a card some phones keep apart): Android's own picker opened on
+        // it, once; what it grants stays among the locations (and this one is not listed twice)
+        List<Volume> vols=volumes();
+        StringBuilder said=new StringBuilder("Ubicaciones: acceso="+storageEnabled()+" volúmenes="+vols.size());
+        try{
+            android.os.storage.StorageManager sm=(android.os.storage.StorageManager)activity.getSystemService(android.content.Context.STORAGE_SERVICE);
+            for(android.os.storage.StorageVolume v:sm.getStorageVolumes())
+                said.append(" | ").append(v.getDescription(activity)).append(" ").append(v.getState()).append(v.isPrimary()?" primario":"")
+                    .append(v.isRemovable()?" extraíble":"").append(" uuid=").append(v.getUuid())
+                    .append(android.os.Build.VERSION.SDK_INT>=30&&v.getDirectory()!=null?" "+v.getDirectory():"");
+        }catch(RuntimeException ignored){}
+        java.util.Set<String> concedidos=new java.util.HashSet<>();
+        for(android.content.UriPermission g:activity.getContentResolver().getPersistedUriPermissions()){
+            try{if(DocumentsContract.isTreeUri(g.getUri()))concedidos.add(DocumentsContract.getTreeDocumentId(g.getUri()).split(":",2)[0]);}
+            catch(RuntimeException ignored){}
         }
+        for(int i=0;i<vols.size();i++){
+            Volume v=vols.get(i);
+            java.io.File[] dentro=storageEnabled()?v.root.listFiles():null;
+            said.append(" || ").append(v.label).append(" ").append(v.root).append(dentro!=null?" legible":" sin lectura");
+            if(dentro!=null){try{dirs.add(local(v.root,LOCATIONS,v.label));continue;}catch(IOException unreadable){}}
+            if(concedidos.contains(v.root.getName()))continue;  // (granted before: listed below with its own name)
+            dirs.add(new Entry(Uri.parse("zax://acceso-volumen/"+i),null,LOCATIONS,v.label,true,-1));
+        }
+        android.util.Log.i("MH4U-Zax",said.toString());
         java.io.File own=ownFolder();
         if(own!=null) dirs.add(local(own,LOCATIONS,"Carpeta de la app"));
         for(android.content.UriPermission grant:activity.getContentResolver().getPersistedUriPermissions()) {

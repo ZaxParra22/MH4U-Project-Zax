@@ -1,10 +1,10 @@
 {
-  "code": 244,
-  "name": "0.0.5b",
-  "notes_es": "Corrección menor.",
-  "notes_en": "Minor fix.",
-  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.5b/MH4U-Project-Zax-0.0.5b.apk",
-  "sha256": "c06d21e72c912e85c9bb3ba97c7f51c294dbe4c408445f041df1d810f834377c",
-  "size": 50092649,
+  "code": 330,
+  "name": "0.0.6",
+  "notes_es": "Pantalla inferior en la principal, menú nuevo a toda la pantalla, asistente de ajustes y Reporte, menús del juego al tacto, un solo panel para tamaño, opacidad y posición de los botones, calidad gráfica según el dispositivo con aviso, beber sin frenar la carrera fija, y launcher nuevo: guía paso a paso, juego .cci y update .cia, tarjetas SD y pantalla de inicio con Jugar.",
+  "notes_en": "Bottom screen on the main one, new full-screen menu, settings assistant and Report, game menus by touch, one panel for button size, opacity and position, graphics quality by device with a notice, drinking without stopping the locked run, and a new launcher: step-by-step guide, .cci game and .cia update, SD cards and a start screen with Play.",
+  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.6/MH4U-Project-Zax-0.0.6.apk",
+  "sha256": "5c49bf24a9ee590e75dc95fd4d5e7d078a8c5cb9964afadba3767c723a9014c5",
+  "size": 50219831,
   "engine": "0.1.0"
 }

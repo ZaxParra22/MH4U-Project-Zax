@@ -175,7 +175,9 @@
       ? [['Carpeta', 'carpeta'], ['Juego', 'base'], ['Update', 'update'], ['.so', 'library'], ['.id', 'identity'], ['Jugar', 'jugar']]
       : [['Carpeta', 'carpeta'], ['Juego', 'base'], ['Update', 'update'], ['Recompilar', 'recompilar'], ['Jugar', 'jugar']];
     // (the formats are in «Selección» and in the line below: the steps stay short in both languages)
-    const hecho = k => k === 'carpeta' ? (ctx.carpeta || ['base', 'update', 'library', 'identity'].some(ctx.tiene))
+    // (0.0.5c, seen on Zax's phone: the game installed, «Archivos» opened from the start screen began again at «1 · Carpeta»)
+    // everything installed: every step done but «Jugar»
+    const hecho = k => ctx.instalada && k !== 'jugar' ? true : k === 'carpeta' ? (ctx.carpeta || ['base', 'update', 'library', 'identity'].some(ctx.tiene))
       : k === 'recompilar' ? ctx.instalada : k === 'jugar' ? false : ctx.tiene(k);
     let ahora = lista.findIndex(([, k]) => !hecho(k));
     if (ahora < 0) ahora = lista.length - 1;

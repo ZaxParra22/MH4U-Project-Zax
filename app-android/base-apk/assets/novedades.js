@@ -5,19 +5,20 @@
 // Los iconos son propios, de trazo blanco sobre el negro del tema.
 (() => {
   const NOVEDADES = {
-    version: '0.0.5c', actualizacion: '0.0.5c', fecha: '7-12-2026',  // (the public version: no beta, no build number)
-    // (0.0.5) what it changes since 0.0.4 (that version's sheet is in git history)
+    version: '0.0.6', actualizacion: '0.0.6', fecha: '8-12-2026',  // (the public version: no beta, no build number)
+    // (0.0.6) what it changes since 0.0.5b (0.0.5's sheet is in git history)
     items: [
-      ["pantalla", "Pad direccional", "Corrección menor."],
-      ["rayo", "Más fluida en todos los teléfonos", "La app ya no va marcada como «depurable». Android dejaba de optimizarla y revisaba cada paso entre la app y el motor, varias veces en cada cuadro; ahora corre como una app normal."],
-      ["vida", "Vida «Estilo Rise», nueva", "Cada barra mide tu máximo real y crece al comer. Las dos con el mismo grosor y marco negro fino; empiezan en «>» junto al reloj; lo que falta se ve oscuro con un filo claro. Al final, el corte, dos rayas y el triángulo, amarillos con la barra llena."],
-      ["boton", "Mando: arco y ballestas", "Con el arco o una ballesta fuera, la palanca derecha gira al cazador y la cámara con él, así el disparo va a donde miras. En la mira, la palanca arriba apunta arriba."],
-      ["boton", "Mandos que no se reconocían", "Un mando que Android no conocía ya no se queda sin botones: la app le da un reparto y lo abre como los demás. Si un botón queda en otro sitio, se cambia en «Estilo y botones»."],
-      ["gema", "Menú radial primero en Rápidos", "En Rápidos, el menú radial va el primero. Si ya tenías tus ajustes fijados, sube al inicio una sola vez; si lo habías quitado, sigue fuera."],
-      ["disco", "Menos espacio ocupado", "La app borra sola lo que dejaba atrás: los archivos temporales de la recompilación, su trabajo tras dos días sin usarlo o al cancelarla, la copia de una actualización ya instalada y la caché de shaders si pasa de 600 MB. «Copiar registro» dice cuánto ocupa cada carpeta."],
-      ["escudo", "Tus ajustes sin errores viejos", "Al abrir una versión nueva, la app corrige en tus ajustes lo que una versión anterior dejó mal, una sola vez. También con los ajustes que vuelven del respaldo."],
-      ["ajustes", "Todo conectado", "Cada versión comprueba antes de salir que cada ajuste del menú, cada acción del mando y cada función llegan al motor: si algo queda suelto, no se publica."],
-      ["escudo", "Actualizar sin cortes en Xiaomi", "En Xiaomi, Redmi y POCO la actualización va directo a la pantalla de instalación de Android. Si falta el permiso de instalar apps, se abre su ajuste y, al volver con él activado, la instalación sigue sola."],
+      ["pantalla", "Todo en la pantalla principal", "La pantalla inferior pasa a la principal: el mapa, los objetos, Ayuda y Solo/multijugador van por separado y cada uno se coloca donde quieras."],
+      ["ajustes", "Menú nuevo a toda la pantalla", "Categorías, ajustes por subgrupos y una descripción grande. Un toque dice qué hace y el segundo lo abre; los valores se cambian en la misma fila, con Aplicar, Descartar y un aviso si sales sin aplicar."],
+      ["gema", "Asistente de ajustes y Reporte", "Zax te guía paso a paso con un globo, en tiempo real. En Reporte describes un problema, sacas una captura o pones una imagen, y dibujas sobre ella."],
+      ["boton", "Menús del juego al tacto", "El baúl, las tiendas, la forja y los demás menús responden al toque en toda la casilla, con flechas de página y botones en pantalla. El toque ya no se pierde al salir y volver a entrar."],
+      ["boton", "Mandos", "Probar mando a pantalla completa, ajuste automático, símbolos de PlayStation, Xbox o Nintendo, el menú se maneja con el mando y Select + Start abre el menú del port."],
+      ["pantalla", "Zax Control y Control básico", "Dos tipos de controles, cada uno con su distribución. «Ajustar botones» reúne tamaño, opacidad y posición en un solo panel que nunca tapa el botón, con guías para alinear."],
+      ["rayo", "Calidad para cada teléfono", "Ocho niveles, de ×0.75 a ×3, repartidos en la escala de tu teléfono, con FPS según tu pantalla (30, 60, 90 o 120) y un aviso sobre FPS, calor y calidad."],
+      ["vida", "Beber en marcha", "Usar un objeto corriendo o con la carrera bloqueada ya no te frena, y las piernas solo caminan si de verdad te mueves."],
+      ["disco", "Launcher guiado", "Eliges cómo jugar (sin recompilar o recompilando) y los pasos te marcan con partículas qué tocar. Juego solo .cci y update solo .cia; la tarjeta SD y las memorias USB aparecen en Ubicaciones."],
+      ["escudo", "Inicio directo", "Con todo instalado, el launcher abre con el logo y «Jugar»; abajo, Novedades, Actualizar, Copiar registro y Enviar reporte."],
+      ["escudo", "Más estable", "Revisión completa: sin fugas de memoria ni procesos que quedaban activos, bordes rectos en blanco y negro y todo en español e inglés."],
     ],
   };
   const ICONOS = {

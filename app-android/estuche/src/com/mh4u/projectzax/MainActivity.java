@@ -294,7 +294,13 @@ public final class MainActivity extends Activity {
                 if(importing||buildBusy())return;
                 if(LOCATIONS.equals(id)){locations();return;}
                 Entry e=entries.get(id);
-                if(e!=null && "zax".equals(e.uri.getScheme()))event(message("acceso-requerido"));
+                // (0.0.5c) a card / USB memory the files access cannot read: Android's picker, opened on it
+                if(e!=null && "zax".equals(e.uri.getScheme()) && "acceso-volumen".equals(e.uri.getHost())){
+                    int i;try{i=Integer.parseInt(e.uri.getLastPathSegment());}catch(RuntimeException bad){i=-1;}
+                    try{startActivityForResult(locations.accesoVolumen(i),32);}
+                    catch(android.content.ActivityNotFoundException failure){error("No hay un selector de carpetas instalado.");}
+                }
+                else if(e!=null && "zax".equals(e.uri.getScheme()))event(message("acceso-requerido"));
                 else if(e!=null && e.directory)list(e); else error("Esta carpeta ya no está disponible.");
             });
         }

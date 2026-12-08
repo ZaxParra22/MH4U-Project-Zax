@@ -1,11 +1,11 @@
-<p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.5b · Motor Zax 0.1.0" width="100%"></p>
+<p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.6 · Motor Zax 0.1.0" width="100%"></p>
 
 <p align="center"><b>Unofficial fan-made version. Distributed only through GitHub.</b></p>
 
 ## // Platforms
 
 <p align="center">
-<a href="#android"><img src="media/android.png" alt="Android: available, 0.0.5b" width="32%"></a>
+<a href="#android"><img src="media/android.png" alt="Android: available, 0.0.6" width="32%"></a>
 <a href="#pc"><img src="media/pc.png" alt="PC: coming soon" width="32%"></a>
 <a href="#switch"><img src="media/switch.png" alt="Switch: coming soon" width="32%"></a>
 </p>
@@ -14,11 +14,11 @@
 
 ## // Android
 
-**Available · 0.0.5b** · Android 9 or later · 64-bit (arm64)
+**Available · 0.0.6** · Android 9 or later · 64-bit (arm64)
 
-**[Download MH4U-Project-Zax-0.0.5b.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
+**[Download MH4U-Project-Zax-0.0.6.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
 
-**What's new in 0.0.5b:** <!--notes-en-->Minor fix.<!--/notes-en-->
+**What's new in 0.0.6:** <!--notes-en-->Bottom screen on the main one, new full-screen menu, settings assistant and Report, game menus by touch, one panel for button size, opacity and position, graphics quality by device with a notice, drinking without stopping the locked run, and a new launcher: step-by-step guide, .cci game and .cia update, SD cards and a start screen with Play.<!--/notes-en-->
 
 The official version is downloaded only from this repository, under **Releases**. Any other page, link or profile using this name is an impersonation.
 
@@ -83,7 +83,7 @@ Not here, on purpose: the game, the signing key and the compiled engine library 
 
 ## // Credits
 
-**MH4U-Project Zax 0.0.5b · Motor Zax 0.1.0**
+**MH4U-Project Zax 0.0.6 · Motor Zax 0.1.0**
 
 Unofficial fan-made version. Distributed only through GitHub.
 
@@ -180,9 +180,9 @@ Each entry is the licence text of something that goes inside the APK.
 
 **Versión no oficial hecha por fans. Solo se distribuye por GitHub.**
 
-**Android** disponible (0.0.5b) · **PC** próximamente · **Switch** próximamente
+**Android** disponible (0.0.6) · **PC** próximamente · **Switch** próximamente
 
-**Novedades de la 0.0.5b:** <!--notes-es-->Corrección menor.<!--/notes-es-->
+**Novedades de la 0.0.6:** <!--notes-es-->Pantalla inferior en la principal, menú nuevo a toda la pantalla, asistente de ajustes y Reporte, menús del juego al tacto, un solo panel para tamaño, opacidad y posición de los botones, calidad gráfica según el dispositivo con aviso, beber sin frenar la carrera fija, y launcher nuevo: guía paso a paso, juego .cci y update .cia, tarjetas SD y pantalla de inicio con Jugar.<!--/notes-es-->
 
 ### Descarga
 
@@ -233,7 +233,7 @@ No va aquí, a propósito: el juego, la llave de firma y la biblioteca compilada
 
 ### Créditos
 
-**MH4U-Project Zax 0.0.5b · Motor Zax 0.1.0**
+**MH4U-Project Zax 0.0.6 · Motor Zax 0.1.0**
 
 Versión no oficial hecha por fans. Solo se distribuye por GitHub.
 
@@ -327,4 +327,4 @@ Cada entrada es el texto de licencia de algo que va dentro del APK.
 
 </details>
 
-<!-- page: 0.0.5b · 0.1.0 -->
+<!-- page: 0.0.6 · 0.1.0 -->

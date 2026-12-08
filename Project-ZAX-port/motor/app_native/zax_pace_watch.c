@@ -93,7 +93,9 @@ float zax_pace_battery_c(void) {  // (the battery's sysfs; NAN: none. 0.4.73: no
     static int failures = 0;  // (two threads may read it: a lost count only asks once more)
     if (failures >= 3) return NAN;
     long tenths = zax_sys_number("/sys/class/power_supply/battery/temp");
-    if (tenths > -400 && tenths < 1500) {
+    // (0.0.6) -1 is zax_sys_number's «could not read»: it used to pass the range as -0.1 C, so the count never reached
+    // three and the denial went on every 2 s (POCO F3's log again)
+    if (tenths != -1 && tenths > -400 && tenths < 1500) {
         failures = 0;
         return (float)tenths / 10.0f;
     }
