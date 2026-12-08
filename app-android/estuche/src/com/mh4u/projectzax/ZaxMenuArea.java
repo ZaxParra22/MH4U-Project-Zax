@@ -48,7 +48,10 @@ final class ZaxMenuArea {
             else for (float[] other : moved.values())
                 if (touches(me, other[0], other[1], other[2], other[3])) { hit = true; hitTop = other[1]; hitBottom = other[3]; break; }
             if (!hit) break;
-            float under = hitBottom + gap, to = under + h <= hostH ? under : Math.max(0, hitTop - gap - h);
+            float under = hitBottom + gap, over = hitTop - gap - h;
+            // (0.0.5c: the menu now covers the whole screen) no room under it nor over it: the piece steps out of sight
+            // while the menu shows, and comes back when it closes
+            float to = under + h <= hostH ? under : over >= 0 ? over : -h - 10000;
             me[1] = to; me[3] = to + h;
             shifted = true;
         }

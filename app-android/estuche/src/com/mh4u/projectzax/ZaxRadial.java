@@ -727,7 +727,9 @@ public final class ZaxRadial extends FrameLayout {
                     for(int i=0;i<group.children.size();i++){
                         final int gg=g,ii=i;ZaxMenuTree.Entry e=group.children.get(i);boolean on=g==ag&&i==active;
                         LinearLayout row=setting(e,on,tree.hasQuick()&&pinnedNow.contains(e.key));
-                        row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);pick(gg,ii,true);});
+                        // (0.0.5c, Zax: «el tacto en el submenú que sea 2: uno para ver la descripción y el otro para acceder») the first
+                        // touch chooses the row and shows its description; a touch on the chosen row opens it
+                        row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);boolean chosen=tree.at(1)==gg&&tree.at(2)==ii;pick(gg,ii,chosen);});
                         row.setOnLongClickListener(v->{pick(gg,ii,false);togglePin(tree.focus(2));return true;});
                         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,dp(42));lp.bottomMargin=dp(4);
                         list.addView(row,lp);if(on)selected=row;
