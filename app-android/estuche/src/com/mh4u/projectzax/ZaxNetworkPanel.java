@@ -186,7 +186,7 @@ final class ZaxNetworkPanel {
         side.setPadding(dp(10), dp(8), dp(10), dp(8));
         GradientDrawable sideBox = new GradientDrawable();  // (0.0.5c: a dark box, not see-through)
         sideBox.setColor(0xe0000000);
-        sideBox.setCornerRadius(dp(12));
+        sideBox.setCornerRadius(0);
         side.setBackground(sideBox);
         sideView.addView(side);
         sideScroll = sideView;
@@ -216,7 +216,7 @@ final class ZaxNetworkPanel {
         playButton.setPadding(dp(12), dp(10), dp(12), dp(10));
         GradientDrawable white = new GradientDrawable();
         white.setColor(INK);
-        white.setCornerRadius(dp(12));
+        white.setCornerRadius(0);
         playButton.setBackground(white);
         playButton.addView(icon("rayo", 0xff000000, 22, false));
         LinearLayout playText = new LinearLayout(a);
@@ -453,7 +453,7 @@ final class ZaxNetworkPanel {
             for (int i = 0; d.optBoolean("fresh") && lists != null && i < lists.length(); i++) {
                 JSONObject l = lists.getJSONObject(i);
                 if (!l.optBoolean("up"))
-                    card("sala", "Lista pública de salas", "No responde ahora · revisa tu conexión · " + l.optString("id"), -1, Integer.MIN_VALUE,
+                    card("sala", "Lista pública de salas", (ZaxLang.english() ? "Not answering now · check your connection · " : "No responde ahora · revisa tu conexión · ") + l.optString("id"), -1, Integer.MIN_VALUE,
                          "Reintentar", () -> send(11, 0, ""));
             }
             lanServer(lan, d.getString("lan"));
@@ -726,7 +726,7 @@ final class ZaxNetworkPanel {
             t.setTypeface(Typeface.DEFAULT, on ? Typeface.BOLD : Typeface.NORMAL);
             t.setCompoundDrawablesRelativeWithIntrinsicBounds(ZaxRedIconos.icono(SECTION_ICONS[i], on ? 0xff000000 : SECONDARY, dp(18), false), null, null, null);
             GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dp(10));
+            g.setCornerRadius(0);
             g.setColor(on ? INK : 0xd0000000);  // (0.0.5c: the others on a dark box, not see-through)
             t.setBackground(g);
         }
@@ -769,7 +769,7 @@ final class ZaxNetworkPanel {
         c.setGravity(Gravity.CENTER_VERTICAL);
         if (chosen) {
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xf0000000, 0xe0000000});  // (0.0.5c, Zax: «cuadros transparentes oscurécelos»)
-            g.setCornerRadius(dp(10));
+            g.setCornerRadius(0);
             g.setStroke(dp(2), INK);
             c.setBackground(g);
         } else {
@@ -809,7 +809,7 @@ final class ZaxNetworkPanel {
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
         GradientDrawable g = new GradientDrawable();
         g.setColor(INK);
-        g.setCornerRadius(dp(10));
+        g.setCornerRadius(0);
         b.setBackground(g);
         return b;
     }
@@ -968,7 +968,7 @@ final class ZaxNetworkPanel {
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xf0000000, 0xe0000000});  // (0.0.5c, Zax: «cuadros transparentes oscurécelos»)
-        g.setCornerRadius(dp(12));
+        g.setCornerRadius(0);
         g.setStroke(dp(chosen ? 3 : 2), r.port ? ORANGE : chosen ? INK : 0xff555555);
         c.setBackground(g);
         c.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -980,7 +980,7 @@ final class ZaxNetworkPanel {
         tag.setShadowLayer(0, 0, 0, 0);
         tag.setPadding(dp(6), dp(1), dp(6), dp(1));
         GradientDrawable tg = new GradientDrawable();
-        tg.setCornerRadius(dp(4));
+        tg.setCornerRadius(0);
         tg.setColor(r.port ? ORANGE : 0xff666666);
         tag.setBackground(tg);
         LinearLayout tagRow = row(t);
@@ -991,7 +991,7 @@ final class ZaxNetworkPanel {
             spark.setShadowLayer(0, 0, 0, 0);
             spark.setPadding(dp(6), dp(1), dp(6), dp(1));
             GradientDrawable sg = new GradientDrawable();
-            sg.setCornerRadius(dp(4));
+            sg.setCornerRadius(0);
             sg.setColor(INK);
             spark.setBackground(sg);
             tagRow.addView(spark, margins(-2, -2, dp(6), 0, 0, 0));
@@ -1088,7 +1088,7 @@ final class ZaxNetworkPanel {
         boolean canInvite = free != 0;
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xeb000000);  // (0.0.5c: darker)
-        g.setCornerRadius(dp(12));
+        g.setCornerRadius(0);
         g.setStroke(dp(2), canInvite ? ORANGE : 0xff666666);
         c.setBackground(g);
         c.setPadding(dp(12), dp(10), dp(12), dp(10));
@@ -1097,7 +1097,7 @@ final class ZaxNetworkPanel {
         tag.setShadowLayer(0, 0, 0, 0);
         tag.setPadding(dp(6), dp(1), dp(6), dp(1));
         GradientDrawable tg = new GradientDrawable();
-        tg.setCornerRadius(dp(4));
+        tg.setCornerRadius(0);
         tg.setColor(canInvite ? ORANGE : 0xff666666);
         tag.setBackground(tg);
         row(c).addView(tag);
@@ -1243,7 +1243,7 @@ final class ZaxNetworkPanel {
         clipBanner.setVisibility(View.VISIBLE);
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xeb000000);  // (0.0.5c: darker)
-        g.setCornerRadius(dp(12));
+        g.setCornerRadius(0);
         g.setStroke(dp(2), ORANGE);
         clipBanner.setBackground(g);
         clipBanner.setPadding(dp(12), dp(6), dp(12), dp(6));
@@ -1254,7 +1254,7 @@ final class ZaxNetworkPanel {
         tag.setShadowLayer(0, 0, 0, 0);
         tag.setPadding(dp(6), dp(1), dp(6), dp(1));
         GradientDrawable tg = new GradientDrawable();
-        tg.setCornerRadius(dp(4));
+        tg.setCornerRadius(0);
         tg.setColor(ORANGE);
         tag.setBackground(tg);
         row(t).addView(tag);
@@ -1334,7 +1334,7 @@ final class ZaxNetworkPanel {
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
         GradientDrawable g = new GradientDrawable();
         g.setColor(ORANGE);
-        g.setCornerRadius(dp(10));
+        g.setCornerRadius(0);
         b.setBackground(g);
         return b;
     }
@@ -1577,7 +1577,7 @@ final class ZaxNetworkPanel {
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xd9000000);  // (0.0.5c, Zax: «cuadros transparentes oscurécelos»)
         g.setStroke(dp(1), INK);
-        g.setCornerRadius(dp(14));
+        g.setCornerRadius(0);
         b.setBackground(g);
         return b;
     }

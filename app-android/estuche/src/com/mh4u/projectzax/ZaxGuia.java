@@ -111,8 +111,8 @@ final class ZaxGuia {
             "Ready levels that set resolution, edges, sharpness and shadows at once.",
             "calidad quality grafica graphics preset nivel level bajo medio alto low medium high ultra custom",
             go("quality_profile"),
-            say("Cada nivel pone su resolución (de ×1 a ×3), el suavizado de bordes, la nitidez y las sombras, con los FPS sin límite. No toca los efectos (resplandor, desenfoques). «Custom» es lo que tú has ajustado a mano.",
-                "Each level sets its resolution (×1 to ×3), edge smoothing, sharpness and shadows, with unlimited FPS. It doesn't touch the effects (glow, blurs). «Custom» is what you set by hand.", "set:quality_profile"),
+            say("Cada nivel pone su resolución (de ×0.75 a ×3), el suavizado de bordes, la nitidez y sus FPS según tu pantalla: 30 hasta Bajo +, 60 en Medio y 90 o 120 desde Alto. Si tu teléfono no llega a toda la escala, los niveles se reparten en la que tiene. No toca los efectos. «Custom» es lo que tú has ajustado a mano.",
+                "Each level sets its resolution (×0.75 to ×3), edge smoothing, sharpness and its FPS by your screen: 30 up to Low +, 60 in Medium and 90 or 120 from High. If your phone does not reach the whole scale, the levels are spread over the one it has. It doesn't touch the effects. «Custom» is what you set by hand.", "set:quality_profile"),
             say("Si el teléfono se calienta o va lento, baja un nivel. Después puedes afinar a mano en «Resolución interna».",
                 "If the phone gets hot or slow, go down a level. Then you can fine-tune by hand in «Internal resolution».")),
         new Topic("resolucion", "Resolución interna y su porcentaje", "Internal resolution and its percentage",
@@ -171,19 +171,19 @@ final class ZaxGuia {
             open("edit_hud"),
             say("Arrastra los botones a su sitio o usa las flechas de Posición. Toca la escena para esconder el panel y pulsa Guardar al terminar.", "Drag the buttons into place or use the Position arrows. Tap the scene to hide the panel and press Save when done.")),
         new Topic("tipo", "Cambiar el tipo de control", "Change the control type",
-            "Zax Control, Clásico 3DS o Custom, y el cambio rápido entre ellos.",
-            "Zax Control, Classic 3DS or Custom, and the quick switch between them.",
+            "Zax Control o Control básico, y el cambio rápido entre ellos.",
+            "Zax Control or Basic control, and the quick switch between them.",
             "tipo control type clasico classic 3ds custom zax perfil profile cambio rapido",
             go("control_type"),
-            say("Zax Control: botones que cambian según el arma. Clásico 3DS: los de la consola. Custom: los tuyos, con perfiles. Cada tipo guarda su distribución.",
-                "Zax Control: buttons that change with the weapon. Classic 3DS: the console's. Custom: your own, with profiles. Each type keeps its layout.", "set:control_type")),
+            say("Zax Control: botones que cambian según el arma. Control básico: los botones de la 3DS, a los que puedes asignar macros y ponerles tu skin. Cada tipo guarda su distribución.",
+                "Zax Control: buttons that change with the weapon. Basic control: the 3DS buttons, which you can give macros and your own skin. Each type keeps its layout.", "set:control_type")),
         new Topic("mando", "Conectar y probar un mando", "Connect and test a controller",
             "Prueba, calibra y ajusta tu mando y sus botones para la caza.",
             "Test, calibrate and tune your controller and its buttons for the hunt.",
             "mando gamepad controller joystick bluetooth xbox playstation calibrar calibrate botones",
             go("gamepad_test"),
-            say("Conecta el mando por Bluetooth o cable y abre esta página: lo pruebas, lo calibras, eliges su estilo y botones y sus ajustes para la caza, todo junto.",
-                "Connect the controller by Bluetooth or cable and open this page: test it, calibrate it, pick its style and buttons and its hunt settings, all together.", "set:gamepad_test")),
+            say("Conecta el mando por Bluetooth o cable. Toca otra vez «Mandos» y se abre el probador a pantalla completa. Debajo de la fila tienes Ajuste automático, Símbolos en pantalla, Asignar botones y Ajuste a mano.",
+                "Connect the controller by Bluetooth or cable. Tap «Controllers» again and the full-screen tester opens. Under the row you have Automatic tuning, On-screen symbols, Assign buttons and Manual tuning.", "set:gamepad_test")),
         new Topic("hud", "Mover las barras, el mapa y los indicadores", "Move the bars, the map and the indicators",
             "Coloca y cambia el tamaño de los elementos del juego durante la partida.",
             "Place and resize the game's elements during play.",
@@ -383,6 +383,12 @@ final class ZaxGuia {
             if (main) { s.setColor(0xff000000); b.setTextColor(0xffffffff); b.setTypeface(Typeface.DEFAULT_BOLD); }
             else { s.setColor(0xffffffff); s.setStroke(dp(1), 0xff000000); b.setTextColor(0xff000000); }
             b.setBackground(s); return b;
+        }
+        // (0.0.5c review: no leaks) its own clock stops with the view, also when the game's screen closes mid-guide
+        @Override protected void onDetachedFromWindow() {
+            ended = true; handler.removeCallbacksAndMessages(null);
+            if (running == this) running = null;
+            super.onDetachedFromWindow();
         }
         void finish() {
             ended = true; handler.removeCallbacksAndMessages(null);

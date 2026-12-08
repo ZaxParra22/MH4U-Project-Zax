@@ -16,7 +16,7 @@ final class ZaxHudLayoutPanel {
         "Contador de FPS", "Hora, batería y temperatura",
         "Barra del monstruo"};
     private final int parts;   // (the monsters' bars only while they are on: the mod)
-    private static final int HANDLE_COLOR = 0xffff873c, GUIDE_COLOR = 0xfff2e8d5;
+    private static final int HANDLE_COLOR = 0xffffffff, GUIDE_COLOR = 0xfff2e8d5;
     private final ZaxMenuTheme theme;
     private final ZaxJuego activity;
     private final ZaxHudDraft draft;
@@ -312,7 +312,7 @@ final class ZaxHudLayoutPanel {
         row.setPadding(dp(4),0,dp(4),0);
         // (see-through: the game's parts under it stay in sight)
         android.graphics.drawable.GradientDrawable face=new android.graphics.drawable.GradientDrawable();
-        face.setColor((theme.background&0x00ffffff)|0xd0000000);face.setCornerRadius(dp(6));
+        face.setColor((theme.background&0x00ffffff)|0xd0000000);face.setCornerRadius(0);
         row.setBackground(face);return row;
     }
     private Button button(String label,Runnable action){
@@ -323,7 +323,7 @@ final class ZaxHudLayoutPanel {
         android.graphics.drawable.GradientDrawable face=new android.graphics.drawable.GradientDrawable();
         face.setColor(primary?theme.foreground:theme.panel);
         face.setStroke(dp(1),primary?theme.foreground:theme.line);
-        face.setCornerRadius(dp(4));
+        face.setCornerRadius(0);
         b.setBackground(new android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(theme.ripple),face,null));
         b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);b.setMaxLines(1);
@@ -412,12 +412,12 @@ final class ZaxHudLayoutPanel {
             bounds(n,rect);
             if(draft.hidden[n]){
                 // (0.4.38) hidden in the game: a dashed box where it is, to choose it and show it again
-                paint.setStyle(Paint.Style.FILL);paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?0x30ff873c:0x20141311);
-                c.drawRoundRect(rect,dp(3),dp(3),paint);
+                paint.setStyle(Paint.Style.FILL);paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?0x30ffffff:0x20141311);
+                c.drawRect(rect,paint);
                 paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth((ZaxHudLayoutPanel.this.chosen&&n==selected)?dp(2):dp(1));
                 paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?HANDLE_COLOR:GUIDE_COLOR);
                 paint.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(4)},0));
-                c.drawRoundRect(rect,dp(3),dp(3),paint);paint.setPathEffect(null);
+                c.drawRect(rect,paint);paint.setPathEffect(null);
                 paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(11));paint.setTextAlign(Paint.Align.CENTER);
                 c.drawText(ZaxLang.t("Oculto"),rect.centerX(),rect.centerY()+dp(4),paint);
                 return;
@@ -436,11 +436,11 @@ final class ZaxHudLayoutPanel {
                 paint.setStrokeWidth(chosen?dp(2):dp(1));paint.setColor(chosen?HANDLE_COLOR:GUIDE_COLOR);
                 if(!mapLive){
                     // not on the screen now: a dashed frame where it is kept, and what it is
-                    paint.setStyle(Paint.Style.FILL);paint.setColor(0x30ff873c);
-                    c.drawRoundRect(hit,dp(3),dp(3),paint);
+                    paint.setStyle(Paint.Style.FILL);paint.setColor(0x30ffffff);
+                    c.drawRect(hit,paint);
                     paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(HANDLE_COLOR);
                     paint.setPathEffect(new DashPathEffect(new float[]{dp(6),dp(4)},0));
-                    c.drawRoundRect(hit,dp(3),dp(3),paint);paint.setPathEffect(null);
+                    c.drawRect(hit,paint);paint.setPathEffect(null);
                     paint.setStyle(Paint.Style.FILL);paint.setColor(GUIDE_COLOR);paint.setTextAlign(Paint.Align.CENTER);
                     paint.setTextSize(dp(11));paint.setShadowLayer(dp(2),0,dp(1),0xc0000000);
                     c.drawText(ZaxLang.t("Mapa"),hit.centerX(),hit.centerY()-dp(3),paint);
@@ -449,7 +449,7 @@ final class ZaxHudLayoutPanel {
                     paint.clearShadowLayer();
                     return;
                 }
-                c.drawRoundRect(hit,dp(3),dp(3),paint);
+                c.drawRect(hit,paint);
                 if(chosen){
                     // its four corners, solid, to see at a glance what is being moved and sized
                     float span=Math.min(dp(12),Math.min(hit.width(),hit.height())*.3f);
@@ -465,10 +465,10 @@ final class ZaxHudLayoutPanel {
                 return;
             }
 
-            paint.setStyle(Paint.Style.FILL);paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?0x30ff873c:0x15141311);
-            c.drawRoundRect(rect,dp(3),dp(3),paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?0x30ffffff:0x15141311);
+            c.drawRect(rect,paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth((ZaxHudLayoutPanel.this.chosen&&n==selected)?dp(2):dp(1));paint.setColor((ZaxHudLayoutPanel.this.chosen&&n==selected)?HANDLE_COLOR:GUIDE_COLOR);
-            c.drawRoundRect(rect,dp(3),dp(3),paint);
+            c.drawRect(rect,paint);
             if(ZaxHudDraft.onPicture(n))return; // the original art remains visible inside its live frame (the bars: drawn by the engine)
             int state=c.save(); c.clipRect(rect);
             float l=rect.left,t=rect.top,w=rect.width(),h=rect.height();

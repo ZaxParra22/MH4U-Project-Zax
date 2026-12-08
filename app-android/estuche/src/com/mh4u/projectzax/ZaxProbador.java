@@ -39,6 +39,13 @@ final class ZaxProbador extends FrameLayout {
         ZaxMotorControls.syncVisibility(a, false);
         return true;
     }
+    // (0.0.5c review: no leaks) gone from the window by any way (the game's screen closed): its watch stops and the static
+    // reference is let go, so neither keeps the game's screen alive
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(vigila);
+        if (abierto == this) abierto = null;
+        super.onDetachedFromWindow();
+    }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private Button boton(String t, boolean main, View.OnClickListener l) {
         Button b = new Button(game); b.setAllCaps(false); b.setText(t); b.setTextSize(15); b.setMinWidth(0); b.setMinimumWidth(0);

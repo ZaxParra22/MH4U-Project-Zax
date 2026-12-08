@@ -217,7 +217,7 @@ final class ZaxBoxTouch {
                     final ZaxBoxGrid observed=seenNow;
                     // (0.0.5c) page arrows beside the board (the forge's «◄● 1/2 ●►» over its equipment box): their own
                     final ZaxBoxGrid pageArrows=observed!=null && observed.rows>0?ZaxBoxGrid.pageArrows(pixels,width,height):null;
-                    android.util.Log.i("ZaxBoxTouch","look ticket="+ticket+" kind="+kind+" "+cols+"x"+rows+" cursor="+cursor+" found="+(observed==null?"no":observed.cols+"x"+observed.rows)+" size "+width+"x"+height);  // (0.0.5c, A MEASURE)
+
                     if(observed!=null && kind==9)observed.locateValueArrows(pixels,width,height);
                     // A board the engine follows but the image shows lit elsewhere: tell it, so it stops trusting the pair.
                     final ZaxBoxGrid stray=ticket>0 && kind==BOARD && observed==null?ZaxBoxGrid.squares(pixels,width,height):null;
@@ -353,7 +353,7 @@ final class ZaxBoxTouch {
             float top=g.rowTop(g.row),height=g.rowHeight();
             int k=Math.round((y-(top+height*.5f))/height);
             int target=Math.max(0,Math.min(geometry[1]-1,geometry[2]+k));
-            android.util.Log.i("ZaxBoxTouch","seek: finger "+y+" lit "+top+" k "+k+" walk to "+target);  // (A MEASURE)
+
             if(target==geometry[2]){pulse(1);return;}
             walk(target);return;
         }
@@ -366,7 +366,7 @@ final class ZaxBoxTouch {
         int now=ticket();
         if(g==null || g.cols!=1 || now==0 || (now<0)!=(seekToken<0) || SystemClock.uptimeMillis()>seekDeadline){seekY=-1;return;}
         final float top=g.rowTop(g.row),height=g.rowHeight(),bottom=top+height;
-        android.util.Log.i("ZaxBoxTouch","seek: finger "+seekY+" lit "+top+"-"+bottom+" row "+g.row+"/"+g.rows);  // (A MEASURE)
+
         if(seekY>=top-1 && seekY<=bottom+1){seekY=-1;pulse(1);return;}
         // (0.0.5c, Zax: «se pasa y no le da exacto», found on his phone: a board taken from the wrong place, its lit row
         // said to move while the picture's stayed) the lit row must move in the picture as the cursor does: if it does
@@ -429,7 +429,7 @@ final class ZaxBoxTouch {
         if(++walkSteps>geometry[1]*2+4){walkTarget=-1;return;}
         final int down=walkTarget/cols-now/cols,across=walkTarget%cols-now%cols;
         final int key=down>0?128:down<0?64:across>0?16:32;
-        android.util.Log.i("ZaxBoxTouch","walk: at "+now+" to "+walkTarget+" key "+key);  // (A MEASURE)
+
         pagePressed=true;pad.accept(key);
         pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;pageHandler.postDelayed(()->walkStep(which),80);},55);
     }
@@ -450,14 +450,14 @@ final class ZaxBoxTouch {
         },55);
     }
     private void finish(){
-        if(!released || !viewport() || !cached(fingerTicket)){android.util.Log.i("ZaxBoxTouch","finish: not ready released="+released+" cached="+cached(fingerTicket));return;}  // (0.0.5c, A MEASURE)
+        if(!released || !viewport() || !cached(fingerTicket)){return;}
         int token=fingerTicket;fingerTicket=0;released=false;
         if(ticket()!=token || SystemClock.uptimeMillis()>deadline ||
            surface!=touchedSurface || surface.getWidth()!=touchWidth || surface.getHeight()!=touchHeight ||
            !frame.equals(touchFrame) || !nativeViewport.equals(touchViewport) ||
-           !locate(downX,downY) || !inverse.equals(touchTransform)){android.util.Log.i("ZaxBoxTouch","finish: changed ticket="+ticket()+" token="+token+" late="+(SystemClock.uptimeMillis()>deadline));return;}  // (A MEASURE)
+           !locate(downX,downY) || !inverse.equals(touchTransform)){return;}
         int target=cell(downX,downY);
-        android.util.Log.i("ZaxBoxTouch","finish: target="+target+" up="+cell(upX,upY)+" token="+token+" kind="+geometry[3]);  // (A MEASURE)
+
         if(target==-1 || target!=cell(upX,upY))return;
         int page=grid.pageKey(target);
         if(page!=0){
@@ -476,7 +476,7 @@ final class ZaxBoxTouch {
             final boolean moveOnly=geometry[3]==BOARD;
             final int kindNow=geometry[3];
             final boolean took=input.choose(token,target);
-            android.util.Log.i("ZaxBoxTouch","finish: choose "+target+" -> "+took);  // (A MEASURE)
+
             if(!took){
                 // (0.0.5c, Zax: «cada opción, cada asunto», found on his phone: the town's Menú answered no tap, though its
                 // rows were found) the game's own arrows to the row, then the confirm
@@ -556,9 +556,6 @@ final class ZaxBoxTouch {
         if(action==MotionEvent.ACTION_DOWN){
             int now=live.getAsInt();
             if(now!=mode){reset();mode=now;}
-            // (0.0.5c, A MEASURE: «habilitar respuesta por touch» on the hunt's Menú list) what a finger finds
-            android.util.Log.i("ZaxBoxTouch","down mode="+Integer.toHexString(now)+" ticket="+(now==0?0:ticket())+" geo="+geometry[0]+","+geometry[1]+","+geometry[2]+","+geometry[3]
-                +" control="+controlAt(e.getX(),e.getY())+" view="+viewport()+" crop="+crop+" grid="+(grid==null?"none":grid.cols+"x"+grid.rows)+" at "+e.getX()+","+e.getY());
             if(now==0)return false;
             if(controlAt(e.getX(),e.getY()))return false;
             targetSlot=expectedSlot=-1;
@@ -573,7 +570,7 @@ final class ZaxBoxTouch {
                     return true;
                 }
             }
-            if(token==0 || !viewport() || !locate(e.getX(),e.getY())){android.util.Log.i("ZaxBoxTouch","down: no place token="+token);return false;}  // (A MEASURE)
+            if(token==0 || !viewport() || !locate(e.getX(),e.getY())){return false;}
             boolean ready=cached(token),known=held(token);
             looksLeft=LOOKS_A_TAP;
             // (0.4.63) a board only the picture shows and none seen in this menu yet: the finger goes on to the game, and a
@@ -583,7 +580,7 @@ final class ZaxBoxTouch {
             // phone: the item box's sets, a menu the engine named but whose board no look could find, kept every finger
             // and gave none to the game) no board seen for this menu: the finger goes on to the game, and a look is taken
             if(!known){sample();return false;}
-            if(known && cell(e.getX(),e.getY())==-1){android.util.Log.i("ZaxBoxTouch","down: off the board");return false;}  // (A MEASURE)
+            if(known && cell(e.getX(),e.getY())==-1){return false;}
             touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
             touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
             downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
@@ -605,7 +602,7 @@ final class ZaxBoxTouch {
             if(i<0 || Math.hypot(e.getX(i)-downX,e.getY(i)-downY)>slop)fingerTicket=0;
         }else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL)fingerTicket=0;
         if(action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_UP){
-            android.util.Log.i("ZaxBoxTouch","up: action="+action+" finger="+fingerTicket+" mode="+Integer.toHexString(mode)+" live="+Integer.toHexString(live.getAsInt()));  // (A MEASURE)
+
             if(action==MotionEvent.ACTION_UP && fingerTicket!=0 && mode==live.getAsInt()){
                 upX=e.getX();upY=e.getY();
                 released=Math.hypot(upX-downX,upY-downY)<=slop;

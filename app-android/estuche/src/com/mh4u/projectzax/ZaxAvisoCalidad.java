@@ -39,6 +39,17 @@ final class ZaxAvisoCalidad {
             root.addView(new Capa(a, what), new FrameLayout.LayoutParams(-1, -1));
         });
     }
+    /** Whether it is on the screen now. */
+    static boolean abierto(Activity a) {
+        ViewGroup root = a.findViewById(android.R.id.content);
+        return root != null && root.findViewWithTag(TAG) != null;
+    }
+    /** (0.0.5c review) With a controller: the confirm button is «Entendí». */
+    static void entender(Activity a) {
+        ViewGroup root = a.findViewById(android.R.id.content);
+        View v = root == null ? null : root.findViewWithTag(TAG);
+        if (v instanceof Capa) ((Capa) v).entendi();
+    }
     /** Back closes it without «Entendí» (it comes back at the next change). */
     static boolean cerrar(Activity a) {
         ViewGroup root = a.findViewById(android.R.id.content);

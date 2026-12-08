@@ -538,8 +538,11 @@ public final class ZaxRadial extends FrameLayout {
             lastOpened=tree.focus(2).key;
             switch(tree.focus(2).key){
             // (98) Controles' own pages on a screen of their own, with the buttons' preview
+            // (0.0.5c, Zax: «probar mando para ver el probador… directo») «Mandos» opened the old Controls panel (seen in
+            // 316): its row opens the full-screen tester; its other rows stay under it in the menu
+            case "gamepad_test":dismiss();ZaxProbador.abrir(game);return;
             case "control_type":case "custom_profiles":case "custom_lab":case "quick_switch":
-            case "gamepad_test":case "gamepad_map":case "gamepad_settings":case "gamepad_hunt":case "button_color":
+            case "gamepad_map":case "gamepad_settings":case "gamepad_hunt":case "button_color":
                 dismiss();ZaxControlScreen.show(game,tree.focus(2).key);return;
             case "manage_mods":dismiss();ZaxModsPanel.show(game);return;
             case "texture_optimize":case "texture_packs":dismiss();ZaxTexturePanel.show(game);return;
@@ -1263,6 +1266,10 @@ public final class ZaxRadial extends FrameLayout {
     }
     private boolean helpBefore,applyBefore;
     private void padPress(int b){
+        // (0.0.5c review) a notice or a report over the menu takes the controller: confirm is «Entendí», back closes it;
+        // nothing reaches the menu under it, which cannot be seen
+        if(ZaxAvisoCalidad.abierto(game)){if(b==4)ZaxAvisoCalidad.entender(game);else if(b==5)ZaxAvisoCalidad.cerrar(game);return;}
+        if(ZaxReporte.abierto(game)){if(b==5)ZaxReporte.cerrar(game);return;}
         padActive=true;
         if(dialog!=null){padDialog(b);invalidate();return;}
         if(b==5){leave();invalidate();return;}
@@ -2691,5 +2698,7 @@ public final class ZaxRadial extends FrameLayout {
         if(callback!=null&&manager!=null)try{manager.unregisterNetworkCallback(callback);}catch(IllegalArgumentException ignored){}
         callback=null;networkValue=null;
     }
-    @Override protected void onDetachedFromWindow(){stopNetwork();super.onDetachedFromWindow();}
+    // (0.0.5c review: no leaks) the controller's reading and the static reference end with the view, also when the game's
+    // screen goes without the menu being closed
+    @Override protected void onDetachedFromWindow(){stopNetwork();padStop();if(live==this)live=null;super.onDetachedFromWindow();}
 }

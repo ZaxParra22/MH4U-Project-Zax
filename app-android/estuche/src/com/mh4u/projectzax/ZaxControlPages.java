@@ -71,7 +71,7 @@ final class ZaxControlPages {
             case "custom_lab":laboratorio(k);break;
             case "quick_switch":
                 k.toggle("Cambio rápido",()->ZaxTipoControl.cambioRapido(k.game())?1:0,v->ZaxTipoControl.cambioRapido(k.game(),v==1));
-                k.note("Mantén el engranaje un segundo durante la partida: sale la lista de tipos y de perfiles Custom para cambiar sin abrir el menú.");
+                k.note(L("Mantén el engranaje un segundo durante la partida: sale la lista de tipos para cambiar sin abrir el menú.","Hold the gear for a second while playing: the list of types shows, to switch without opening the menu."));
                 break;
             case "gamepad_test":prueba(k);break;
             case "gamepad_map":mapa(k);break;

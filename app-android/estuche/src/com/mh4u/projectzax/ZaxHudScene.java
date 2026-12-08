@@ -145,7 +145,8 @@ final class ZaxHudScene extends FrameLayout {
         v.setClickable(true);v.setContentDescription(left?"−":"+");
         // held, it repeats (a step every 70 ms after 380 ms)
         final Runnable[] again=new Runnable[1];
-        again[0]=()->{step.run();v.postDelayed(again[0],70);};
+        // (only while the finger is still on it and it is on the screen: a panel hidden under the finger stops it)
+        again[0]=()->{if(!v.isPressed()||!v.isShown())return;step.run();v.postDelayed(again[0],70);};
         v.setOnTouchListener((view,e)->{
             switch(e.getActionMasked()){
                 case android.view.MotionEvent.ACTION_DOWN:view.setPressed(true);step.run();view.postDelayed(again[0],380);view.invalidate();return true;

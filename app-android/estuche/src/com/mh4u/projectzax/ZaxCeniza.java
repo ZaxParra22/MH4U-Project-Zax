@@ -213,19 +213,19 @@ final class ZaxCeniza extends View {
         if (progress >= 0) {
             float bw = 300 * d, bx = cx - bw / 2, by = ty + 28 * d;
             fill.setColor(0x2effffff);
-            c.drawRoundRect(bx, by, bx + bw, by + 4 * d, 2 * d, 2 * d, fill);
+            c.drawRect(bx, by, bx + bw, by + 4 * d, fill);
             fill.setColor(0xffffffff);
-            c.drawRoundRect(bx, by, bx + bw * Math.min(1, progress), by + 4 * d, 2 * d, 2 * d, fill);
+            c.drawRect(bx, by, bx + bw * Math.min(1, progress), by + 4 * d, fill);
         }
         if (onCancel != null) {
             String label = ZaxLang.t("Cancelar");
             float tw = small.measureText(label) + 52 * d, bh = 30 * d;
             cancel.set(cx - tw / 2, h - bh - 14 * d, cx + tw / 2, h - 14 * d);
             fill.setColor(0xb3000000);
-            c.drawRoundRect(cancel, 10 * d, 10 * d, fill);
+            c.drawRect(cancel, fill);
             line.setStrokeWidth(d);
             line.setColor(0x88ffffff);
-            c.drawRoundRect(cancel, 10 * d, 10 * d, line);
+            c.drawRect(cancel, line);
             float size = small.getTextSize();
             small.setTextSize(13 * d);
             small.setColor(0xffffffff);

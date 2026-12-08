@@ -66,6 +66,13 @@ final class ZaxReporte {
             PixelCopy.request(surface, pic, r -> show(a, r == PixelCopy.SUCCESS ? pic : null), new Handler(Looper.getMainLooper()));
         } catch (IllegalArgumentException | OutOfMemoryError e) { show(a, null); }
     }
+    /** (0.0.5c review) Whether a report is open (the menu's controller leaves it alone then). */
+    static boolean abierto(Activity a) {
+        FrameLayout host = a.findViewById(android.R.id.content);
+        if (host == null) return false;
+        for (int i = 0; i < host.getChildCount(); i++) if (host.getChildAt(i) instanceof Panel) return true;
+        return false;
+    }
     /** Back: the image browser first, then the report itself. False when no report is open. */
     static boolean cerrar(Activity a) {
         FrameLayout host = a.findViewById(android.R.id.content);
@@ -281,7 +288,10 @@ final class ZaxReporte {
             addView(page, new FrameLayout.LayoutParams(-1, -1));
         }
         void setScene(Bitmap b) {
+            // (0.0.5c review: no leaks) a picture replaced (taken again, another image) gives its memory back at once
+            Bitmap old = scene;
             scene = b; drawing.setScene(b); attach = b != null;
+            if (old != null && old != b && !old.isRecycled()) old.recycle();
             if (attachSwitch != null) { attachSwitch.setChecked(attach); attachSwitch.setEnabled(b != null); }
         }
         /** The game's scene as it is now (the game alone: this page is not in it). */
@@ -345,9 +355,13 @@ final class ZaxReporte {
             for (Button b : widthButtons) style(b, (Float) b.getTag() == drawing.width);
         }
         void close() {
+            if (picker != null) { ZaxInGamePicker k = picker; picker = null; k.release(); }
             android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) game.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
             if (im != null && text != null) im.hideSoftInputFromWindow(text.getWindowToken(), 0);
             if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
+            // (0.0.5c review) the scene's memory with the report gone (a copy was made before, for the one being sent)
+            Bitmap s = scene; scene = null; drawing.scene = null;
+            if (s != null && !s.isRecycled()) s.recycle();
         }
         void save() {
             String words = text.getText().toString().trim();
@@ -398,6 +412,7 @@ final class ZaxReporte {
             if (picture != null) {
                 try (FileOutputStream o = new FileOutputStream(new File(dir, "captura.png"))) { picture.compress(Bitmap.CompressFormat.PNG, 100, o); }
                 image = publish(a, picture, "MH4U-Zax-reporte-" + stamp);
+                picture.recycle();  // (0.0.5c review: the marked copy is written: its memory goes back now)
             }
             saved = L("Reporte guardado en Android/data/", "Report saved in Android/data/") + a.getPackageName() + "/files/Reportes/reporte-" + stamp;
         } catch (IOException | SecurityException e) {

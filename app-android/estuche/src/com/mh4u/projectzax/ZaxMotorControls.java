@@ -781,6 +781,8 @@ public final class ZaxMotorControls extends FrameLayout {
     public static boolean cerrarEditor(Activity a) {
         ZaxMotorControls v=overlay(a);
         if(v==null||v.editor==null)return false;
+        // (0.0.5c review) back with a button chosen hides its panel first; with none chosen, it leaves without saving
+        if(v.editor.panelShown()){v.selected=null;v.editor.target(-1,false);v.requestLayout();v.invalidate();return true;}
         v.finishEdit(false);return true;
     }
     private final ZaxTilt tilt=new ZaxTilt(getContext());

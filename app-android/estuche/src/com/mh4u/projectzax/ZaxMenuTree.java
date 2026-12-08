@@ -79,8 +79,8 @@ final class ZaxMenuTree {
         g=controls.add("Tipo de control","control_types","buttons","");
         // (135, Zax: «simplifícalo») four rows for the five sections of the controls' screen (ZaxControlScreen): the quick
         // switch is on «Elegir tipo»'s page, the colour on «Estilo de los botones», the controller's four pages are one
-        g.add("Elegir tipo","control_type","buttons","Zax Control, Clásico 3DS o Custom, y el cambio rápido. Cada tipo guarda su propia distribución.");
-        g.add("Perfiles","custom_profiles","edit_hud","Hasta cinco perfiles con nombre: su plantilla, duplicar, exportar e importar.");
+        g.add("Elegir tipo","control_type","buttons","Zax Control o Control básico, y el cambio rápido. Cada tipo guarda su propia distribución.");
+        // (0.0.5c review) «Perfiles» (Custom's profiles) gone with the Custom type: Zax Control and Control básico keep theirs
         g.add("Macros y botones nuevos","custom_lab","setting","Crea un botón que pulsa uno, varios a la vez o una serie en orden (macro), y se dibuja en la pantalla. Pruébalo antes de colocarlo.");
         g.add("Estilo de los botones","button_color","setting","Carga un .zip con tus dibujos de botones: guarda la plantilla, dibuja tus botones y cárgala. Los botones son blancos y negros.");
         g=controls.add("Mandos","gamepads","keyboard","");
@@ -188,7 +188,7 @@ final class ZaxMenuTree {
         g.add("Posición del bloque","telemetry_corner","edit_hud","Selecciona la esquina de los indicadores de hora, batería y red.");
         g=menu.group("Apariencia y respuesta","controls");
         g.add("Mostrar Rápidos","quick_menu","quick","Pon «Rápidos» al inicio del menú con tus ajustes fijados. Mantén pulsado un ajuste en cualquier apartado para fijarlo o quitarlo (hasta 8). Apagado, el menú empieza en Red.");
-        g.add("Posición del menú","menu_edge","edit_hud","Ancla el menú al borde izquierdo, derecho, superior o inferior.");
+        // (0.0.5c review) «Posición del menú» gone: the menu fills the whole screen since 308 (C2), it has no edge to anchor to
         g.add("Animaciones reducidas","reduce_fx","motion","Desactiva la animación de foco de este menú.");
         g.add("Vibración de navegación","menu_haptics","vibration","Elige la respuesta háptica de navegación en este menú. Respeta los ajustes hápticos de Android.");
         // (0.4.39) not in a private test build (ZaxBuild.PRUEBA_PRIVADA, Zax 24/11): back in any build that is shared
@@ -235,7 +235,7 @@ final class ZaxMenuTree {
             {"Efectos","lighting","Resplandor","Distorsión por calor","Desenfoque de movimiento","Profundidad de campo","Desenfoque radial"},
             {"Estilo visual","facet_style","Relieve 3D","Acabado low poly"}}},
         {"Controles","controls","controls",new String[][]{
-            {"Tipo de control","controls","Elegir tipo","Perfiles","Mandos"},
+            {"Tipo de control","controls","Elegir tipo","Mandos"},
             {"Botones","buttons","Ajustar botones","Estilo de los botones","Visibilidad de controles","Macros y botones nuevos"},
             {"Combate","fn_hunt","Botones vivos","Ataques","Patada"},
             {"Objetos","xx_items","Recoger seguido"},
@@ -252,7 +252,7 @@ final class ZaxMenuTree {
             {"Pueblo","fn_town","Árbol de armas"}}},
         {"Sistema","more","more",new String[][]{
             {"Capturas","captures","Captura de pantalla","Incluir controles"},
-            {"Menú","appearance","Mostrar Rápidos","Posición del menú","Animaciones reducidas","Vibración de navegación"},
+            {"Menú","appearance","Mostrar Rápidos","Animaciones reducidas","Vibración de navegación"},
             {"Registro","log","Registro detallado","Copiar registro"},
             {"Acerca de","info","Créditos y licencias"}}},
         {"Sonido","sound","sound",new String[][]{

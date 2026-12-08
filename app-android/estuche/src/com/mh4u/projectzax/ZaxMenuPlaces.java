@@ -510,7 +510,7 @@ final class ZaxMenuPlaces {
             row.setPadding(dp(4), dp(4), dp(4), dp(4));
             android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable();
             face.setColor((theme.background & 0x00ffffff) | 0xd0000000);
-            face.setCornerRadius(dp(6));
+            face.setCornerRadius(0);
             row.setBackground(face);
             return row;
         }
@@ -525,7 +525,7 @@ final class ZaxMenuPlaces {
             android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable();
             face.setColor(primary ? theme.foreground : theme.panel);
             face.setStroke(dp(1), primary ? theme.foreground : theme.line);
-            face.setCornerRadius(dp(4));
+            face.setCornerRadius(0);
             b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(theme.ripple), face, null));
             b.setTextColor(primary ? theme.background : theme.foreground);
             b.setTextSize(label.length() == 1 ? 21 : 14);
@@ -653,8 +653,8 @@ final class ZaxMenuPlaces {
             chosen.removeIf(k -> block(k) == null);
             aligner.setVisibility(several && chosen.size() >= 2 ? VISIBLE : GONE);
             chooserFace.setColor(theme.panel);
-            chooserFace.setStroke(dp(on ? 2 : 1), on ? 0xffff873c : theme.line);
-            chooserFace.setCornerRadius(dp(4));
+            chooserFace.setStroke(dp(on ? 2 : 1), on ? 0xffffffff : theme.line);
+            chooserFace.setCornerRadius(0);
             if (chooser.getBackground() != chooserFace) chooser.setBackground(chooserFace);
             if (blocks.isEmpty()) {
                 chooser.setText(ZaxLang.t("Sin bloques") + "  ▾");
@@ -800,6 +800,12 @@ final class ZaxMenuPlaces {
         /** Each bar to the corner where it covers the least of the blocks (the chosen one above all), the panel first;
          *  where they tie, the place it has (no jumping back and forth). */
         private void placeBars() {
+            // (0.0.5c review) the block's bar hidden (nothing chosen): only the top bar is placed, away from the blocks
+            int[] top = {Gravity.TOP | Gravity.START, Gravity.TOP | Gravity.END, Gravity.BOTTOM | Gravity.END, Gravity.BOTTOM | Gravity.START};
+            if (footer.getVisibility() != VISIBLE) {
+                if (getWidth() > 0 && tools.getWidth() > 0) gravity(tools, best(tools, top, null));
+                return;
+            }
             if (getWidth() <= 0 || footer.getWidth() <= 0 || tools.getWidth() <= 0) { post(this::placeBarsLater); return; }
             int[] down = {Gravity.BOTTOM | Gravity.START, Gravity.BOTTOM | Gravity.END, Gravity.TOP | Gravity.START, Gravity.TOP | Gravity.END};
             int f = best(footer, down, null);
@@ -810,7 +816,7 @@ final class ZaxMenuPlaces {
             gravity(tools, t);
         }
         private boolean laterPosted;
-        private void placeBarsLater() { if (laterPosted) return; laterPosted = true; postDelayed(() -> { laterPosted = false; if (getWidth() > 0 && footer.getWidth() > 0) placeBars(); }, 60); }
+        private void placeBarsLater() { if (laterPosted) return; laterPosted = true; postDelayed(() -> { laterPosted = false; if (getWidth() > 0 && (footer.getWidth() > 0 || footer.getVisibility() != VISIBLE)) placeBars(); }, 60); }
         private int best(View bar, int[] gravities, android.graphics.Rect avoid) {
             int now = ((LayoutParams) bar.getLayoutParams()).gravity, chosen = gravities[0];
             long least = Long.MAX_VALUE;
@@ -864,7 +870,7 @@ final class ZaxMenuPlaces {
             android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable();
             face.setColor(on ? theme.foreground : theme.panel);
             face.setStroke(dp(1), on ? theme.foreground : theme.line);
-            face.setCornerRadius(dp(4));
+            face.setCornerRadius(0);
             b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(theme.ripple), face, null));
             int ink = on ? theme.background : theme.foreground;
             b.setTextColor(ink);
@@ -1117,7 +1123,7 @@ final class ZaxMenuPlaces {
                 if (one != null) frame(canvas, one, true, one.state == 4);
                 // (165) the magnet's guides and the same space's marks, orange
                 line.setPathEffect(null);
-                line.setColor(0xffff7a1a);
+                line.setColor(0xffffffff);
                 line.setStrokeWidth(dp(1.6f));
                 for (float[] g : guides) canvas.drawLine(g[0], g[1], g[2], g[3], line);
                 text.setTextAlign(Paint.Align.CENTER);
@@ -1126,8 +1132,8 @@ final class ZaxMenuPlaces {
                     float cx = (Float) bd[0], cy = (Float) bd[1];
                     String t = (String) bd[2];
                     float hw = text.measureText(t) / 2 + dp(5);
-                    fill.setColor(0xffff7a1a);
-                    canvas.drawRoundRect(cx - hw, cy - dp(8), cx + hw, cy + dp(8), dp(4), dp(4), fill);
+                    fill.setColor(0xffffffff);
+                    canvas.drawRect(cx - hw, cy - dp(8), cx + hw, cy + dp(8), fill);
                     text.setColor(0xff000000);
                     canvas.drawText(t, cx, cy + dp(4), text);
                 }
@@ -1170,16 +1176,16 @@ final class ZaxMenuPlaces {
             }
             private void frame(Canvas canvas, Block b, boolean on, boolean hidden) {
                 line.setStrokeWidth(dp(on ? 2.5f : 1.2f));
-                line.setColor(on ? 0xffff7a1a : hidden ? 0x99ffffff : 0xddffffff);
+                line.setColor(on ? 0xffffffff : hidden ? 0x99ffffff : 0xddffffff);
                 line.setPathEffect(hidden ? dashes : null);
-                if (on) { fill.setColor(0x22ff7a1a); canvas.drawRect(b.left, b.top, b.right, b.bottom, fill); }
+                if (on) { fill.setColor(0x22ffffff); canvas.drawRect(b.left, b.top, b.right, b.bottom, fill); }
                 canvas.drawRect(b.left, b.top, b.right, b.bottom, line);
                 if (hidden) {
                     text.setColor(0xccffffff);
                     canvas.drawText(ZaxLang.t("Oculto"), b.left + dp(5), b.top + dp(15), text);
                 }
                 if (on && !hidden) {
-                    fill.setColor(0xffff7a1a);
+                    fill.setColor(0xffffffff);
                     int r = dp(4);
                     for (int cx : new int[]{b.left, b.right}) for (int cy : new int[]{b.top, b.bottom})
                         canvas.drawRect(cx - r, cy - r, cx + r, cy + r, fill);
