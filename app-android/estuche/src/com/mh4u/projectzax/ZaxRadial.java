@@ -362,7 +362,7 @@ public final class ZaxRadial extends FrameLayout {
         LinearLayout corner=new LinearLayout(game);corner.setOrientation(LinearLayout.VERTICAL);
         reportButton=new ZaxBotonVivo(game,L("Reporte","Report"),null,true,()->ZaxReporte.abrir(game));  // (Zax: «blanco con ese efecto… quita esos iconos»)
         reportButton.setTag("zax:report");
-        helpButton=new ZaxBotonVivo(game,L("Ayuda de Zax","Zax's help"),null,true,this::toggleHelp);
+        helpButton=new ZaxBotonVivo(game,L("Asistente de ajustes","Settings assistant"),null,true,this::toggleHelp);
         helpButton.setTag("zax:help");
         LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(MATCH,dp(56));cb.topMargin=dp(4);
         corner.addView(reportButton,cb);corner.addView(helpButton,new LinearLayout.LayoutParams(MATCH,dp(60)));
@@ -1154,7 +1154,7 @@ public final class ZaxRadial extends FrameLayout {
         if(helpView.getVisibility()==VISIBLE){closeHelp();return;}
         helpView.removeAllViews();
         LinearLayout head=new LinearLayout(game);head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t=text(L("Zax · Ayuda","Zax · Help"),20,IVORY);t.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        TextView t=text(L("Asistente de ajustes · Zax","Settings assistant · Zax"),20,IVORY);t.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
         head.addView(t,new LinearLayout.LayoutParams(0,MATCH,1));
         Button close=plateButton("×",false,this::closeHelp);close.setTextSize(18);head.addView(close,new LinearLayout.LayoutParams(dp(40),dp(32)));
         helpView.addView(head,new LinearLayout.LayoutParams(MATCH,dp(38)));

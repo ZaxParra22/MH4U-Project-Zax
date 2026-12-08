@@ -47,7 +47,8 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
             ORO=ZaxControlPages.ORO,NARANJA=ZaxControlPages.NARANJA,VERDE=ZaxControlPages.VERDE;
     // (135, Zax: «el panel de control está muy complejo, simplifícalo») five sections instead of nine: the quick switch goes
     // into Tipo de control, the colour into Estilo with the .zip styles, the controller's four pages into Mandos
-    private static final String[][] SECCIONES={{"control_type","Tipo de control"},{"custom_profiles","Perfiles"},
+    // (0.0.5c: «Custom se quita»: its profiles go with it)
+    private static final String[][] SECCIONES={{"control_type","Tipo de control"},
             {"custom_lab","Macros y botones nuevos"},{"button_style","Estilo de los botones"},{"gamepad","Mandos"}};
     /** The menu's older rows, each to the section that has it now. */
     private static String seccion(String key){
@@ -86,40 +87,36 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
 
     private ZaxControlScreen(Activity a,String key){
         super(a);game=a;this.key=seccion(key);
-        setBackground(new ZaxPageFade());setClickable(true);  // (138: painted whole, see-through, soft at top and bottom)
-        LinearLayout fila=new LinearLayout(a);fila.setOrientation(LinearLayout.HORIZONTAL);
-        // the sections
-        LinearLayout izq=new LinearLayout(a);izq.setOrientation(LinearLayout.VERTICAL);  // (138: one continuous fill, no second layer for the column)
-        izq.setPadding(dp(10),dp(10),dp(10),dp(8));
-        TextView titulo=text("Controles",18,IVORY);titulo.setTypeface(Typeface.DEFAULT_BOLD);titulo.setPadding(dp(6),dp(2),0,dp(8));
-        izq.addView(titulo);
-        ScrollView st=new ScrollView(a);tabs=new LinearLayout(a);tabs.setOrientation(LinearLayout.VERTICAL);st.addView(tabs);
-        ZaxVeil.watch(tabs);  // (137: the sections as the menu's rows)
-        izq.addView(st,new LinearLayout.LayoutParams(-1,0,1));
-        TextView volver=pastilla("‹ Volver al juego",IVORY,PANEL2,()->cerrar(game));
-        volver.setGravity(Gravity.CENTER);
-        izq.addView(volver,new LinearLayout.LayoutParams(-1,dp(38)));
-        fila.addView(izq,new LinearLayout.LayoutParams(0,-1,22));
-        // the page
-        scroll=new ScrollView(a);box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(12),dp(10),dp(12),dp(16));scroll.addView(box);
-        fila.addView(scroll,new LinearLayout.LayoutParams(0,-1,40));
-        // the preview
-        LinearLayout der=new LinearLayout(a);der.setOrientation(LinearLayout.VERTICAL);der.setPadding(dp(4),dp(10),dp(12),dp(8));
-        TextView rotulo=text("Vista previa · tus botones como están ahora",12,ORO);rotulo.setPadding(dp(2),0,0,dp(6));
-        der.addView(rotulo);
+        // (0.0.5c, Zax chose the proposal C) the buttons as they are, drawn over the game itself, the whole screen; the
+        // sections as tabs above, the page in a column at the left, the editor's way at the bottom
+        setClickable(true);setBackgroundColor(0x40000000);
         vista=new Vista(a);
-        der.addView(vista,new LinearLayout.LayoutParams(-1,0,1));
-        TextView mover=pastilla("Mover y cambiar tamaño ›",ORO,PANEL2,()->{
+        addView(vista,new LayoutParams(-1,-1));
+        LinearLayout arriba=new LinearLayout(a);arriba.setGravity(Gravity.CENTER_VERTICAL);arriba.setBackgroundColor(0xc8000000);
+        arriba.setPadding(dp(12),dp(6),dp(12),dp(6));
+        android.widget.HorizontalScrollView hs=new android.widget.HorizontalScrollView(a);hs.setHorizontalScrollBarEnabled(false);
+        tabs=new LinearLayout(a);tabs.setOrientation(LinearLayout.HORIZONTAL);hs.addView(tabs);
+        arriba.addView(hs,new LinearLayout.LayoutParams(0,-2,1));
+        TextView volver=pastilla(ZaxLang.english()?"Back to the game ›":"Volver al juego ›",IVORY,0xff080808,()->cerrar(game));
+        arriba.addView(volver,new LinearLayout.LayoutParams(-2,dp(38)));
+        addView(arriba,new LayoutParams(-1,-2,Gravity.TOP));
+        scroll=new ScrollView(a);box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14),dp(10),dp(14),dp(16));scroll.addView(box);scroll.setBackgroundColor(0xd0000000);
+        int ancho=Math.max(dp(340),Math.round(getResources().getDisplayMetrics().widthPixels*.42f));
+        LayoutParams sl=new LayoutParams(ancho,-1,Gravity.START);sl.topMargin=dp(52);sl.bottomMargin=dp(66);sl.leftMargin=dp(12);
+        addView(scroll,sl);
+        LinearLayout abajo=new LinearLayout(a);abajo.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mover=pastilla(ZaxLang.english()?"Move and resize ›":"Mover y cambiar tamaño ›",0xff000000,0xffffffff,()->{
             cerrar(game);ZaxMotorControls.editarHud(game,ZaxTipoControl.tipo(game)==ZaxTipoControl.CLASICO?"c_a":"stick");
         });
-        mover.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lm=new LinearLayout.LayoutParams(-1,dp(38));lm.setMargins(0,dp(6),0,0);
-        der.addView(mover,lm);
-        TextView nota=text("En el editor: arrastra un botón para moverlo y pellízcalo con dos dedos para cambiar su tamaño, sobre el juego.",11,DIM);
-        nota.setPadding(dp(2),dp(4),0,0);der.addView(nota);
-        fila.addView(der,new LinearLayout.LayoutParams(0,-1,38));
-        addView(fila,new LayoutParams(-1,-1));
+        mover.setGravity(Gravity.CENTER);mover.setTypeface(Typeface.DEFAULT_BOLD);
+        abajo.addView(mover,new LinearLayout.LayoutParams(dp(260),dp(44)));
+        TextView nota=text(ZaxLang.english()?"In the editor: drag a button to move it, pinch it to resize; guides help you line them up."
+                :"En el editor: arrastra un botón para moverlo y pellízcalo para cambiar su tamaño; las guías te ayudan a alinearlos.",12,IVORY);
+        nota.setPadding(dp(12),0,0,0);nota.setShadowLayer(dp(2),0,dp(1),0xff000000);
+        abajo.addView(nota,new LinearLayout.LayoutParams(0,-2,1));
+        LayoutParams al=new LayoutParams(-1,-2,Gravity.BOTTOM);al.leftMargin=ancho+dp(24);al.rightMargin=dp(16);al.bottomMargin=dp(12);
+        addView(abajo,al);
         render();
     }
     private void render(){
@@ -127,14 +124,14 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
         for(String[] s:SECCIONES){
             final String k=s[0];
             boolean on=k.equals(key);
-            TextView t=text(s[1],14,on?IVORY:DIM);
+            TextView t=text(ZaxLang.t(s[1]),15,on?0xff000000:IVORY);
             t.setTypeface(Typeface.DEFAULT,on?Typeface.BOLD:Typeface.NORMAL);
-            t.setPadding(dp(10),dp(9),dp(8),dp(9));
-            GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(9));
-            g.setColor(on?0xff2a2a2a:0x00000000);if(on)g.setStroke(dp(1.4f),IVORY);
+            t.setPadding(dp(14),dp(8),dp(14),dp(8));
+            GradientDrawable g=new GradientDrawable();g.setCornerRadius(0);
+            g.setColor(on?0xffffffff:0x00000000);if(!on)g.setStroke(dp(1),0xff6a6a6a);
             t.setBackground(g);
             t.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);key=k;scroll.scrollTo(0,0);render();});
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(2),0,dp(2));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.setMargins(0,0,dp(6),0);
             tabs.addView(t,lp);
         }
         box.removeAllViews();
@@ -167,8 +164,7 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
             android.widget.Toast.makeText(game,ZaxLang.t(ZaxEstiloBotones.volverAlDeZax(game)),android.widget.Toast.LENGTH_SHORT).show();
             ZaxMotorControls.recargarEstilo(game);render();
         });
-        note("La plantilla trae los dibujos de los botones con su nombre, por carpetas: combate, armas (los botones vivos de cada arma), Clásico 3DS, entorno y palanca. Cambia los que quieras, déjalos con el mismo nombre y comprímelos en un .zip. Un estilo nuevo reemplaza al anterior.");
-        section("Color");
+        note("La plantilla trae los dibujos de los botones con su nombre, por carpetas: combate, armas (los botones vivos de cada arma), Control básico, entorno y palanca. Cambia los que quieras, déjalos con el mismo nombre y comprímelos en un .zip. Un estilo nuevo reemplaza al anterior.");
     }
 
     // ---- «Color de los botones»: one colour for every button of every type, so they stay one set
@@ -268,18 +264,10 @@ final class ZaxControlScreen extends FrameLayout implements ZaxControlPages.Kit 
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();
             float[] real=ZaxMotorControls.medida(game);
-            float ratio=real!=null && real[1]>0?real[0]/real[1]:20f/9f;
-            float vw=w,vh=w/ratio;if(vh>h){vh=h;vw=h*ratio;}
-            float x0=(w-vw)/2,y0=(h-vh)/2;
-            RectF r=new RectF(x0,y0,x0+vw,y0+vh);
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(null);p.setColor(0xff0a0a0a);  // (171, Zax: black, not the green backdrop)
-            c.drawRoundRect(r,dp(10),dp(10),p);
-            c.save();c.clipRect(r);c.translate(x0,y0);
-            if(real!=null)c.scale(vw/real[0],vh/real[1]);
+            c.save();
+            if(real!=null && real[0]>0 && real[1]>0)c.scale(w/real[0],h/real[1]);
             ZaxMotorControls.dibujarVista(game,c);
             c.restore();
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));p.setColor(0xff5a5a60);c.drawRoundRect(r,dp(10),dp(10),p);
             postInvalidateDelayed(250);
         }
     }

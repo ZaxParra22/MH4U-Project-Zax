@@ -399,7 +399,7 @@ final class ZaxGuia {
         }
         void finishWithThanks() {
             stop();
-            android.widget.Toast.makeText(game, L("Zax: ¡listo! Si necesitas algo más, toca «Ayuda».", "Zax: done! If you need anything else, tap «Help»."), android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.Toast.makeText(game, L("Zax: ¡listo! Si necesitas algo más, toca «Asistente de ajustes».", "Zax: done! If you need anything else, tap «Settings assistant»."), android.widget.Toast.LENGTH_SHORT).show();
         }
         ZaxRadial menu() { ZaxRadial r = ZaxRadial.live; return r != null && r.isShown() ? r : null; }
         /** Whether step i holds now. */

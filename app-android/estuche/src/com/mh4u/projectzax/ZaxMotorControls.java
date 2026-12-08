@@ -682,6 +682,40 @@ public final class ZaxMotorControls extends FrameLayout {
     private String editOriginal;
     private float[] protectedHud;
     private float grabX,grabY;
+    // (0.0.5c, Zax: «al mover los botones, que tenga un recuadro con centros guías para alinear bien», in every type)
+    private float guiaX=-1,guiaY=-1;
+    /** The dragged button's centre drawn to the screen's centre lines and to the other buttons' centres when it comes
+     *  near them (8 dp); the lines it holds to are drawn while it moves. */
+    private void guiar(Key k){
+        guiaX=guiaY=-1;
+        float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
+        float cx=k.x*w,cy=k.y*h,snap=8*getResources().getDisplayMetrics().density,bx=snap,by=snap;
+        java.util.List<Float> xs=new java.util.ArrayList<>(),ys=new java.util.ArrayList<>();
+        xs.add(w/2f);ys.add(h/2f);
+        for(Key o:all){if(o==k||o.getVisibility()!=VISIBLE||o.getWidth()==0)continue;xs.add(o.x*w);ys.add(o.y*h);}
+        for(float x:xs)if(Math.abs(x-cx)<bx){bx=Math.abs(x-cx);guiaX=x;}
+        for(float y:ys)if(Math.abs(y-cy)<by){by=Math.abs(y-cy);guiaY=y;}
+        if(guiaX>=0)k.x=guiaX/w;
+        if(guiaY>=0)k.y=guiaY/h;
+    }
+    private android.graphics.DashPathEffect guiaTrazo;
+    private void dibujarGuias(Canvas c){
+        if(dragging==null)return;
+        float w=getWidth(),h=getHeight(),d=getResources().getDisplayMetrics().density;
+        if(guiaTrazo==null)guiaTrazo=new android.graphics.DashPathEffect(new float[]{8*d,6*d},0);
+        Paint p=paint;p.setStyle(Paint.Style.STROKE);
+        // the screen's centre lines, faint; the ones held to, bright and dashed
+        p.setStrokeWidth(1*d);p.setColor(0x40ffffff);c.drawLine(w/2,0,w/2,h,p);c.drawLine(0,h/2,w,h/2,p);
+        p.setPathEffect(guiaTrazo);p.setStrokeWidth(1.6f*d);p.setColor(0xffffffff);
+        if(guiaX>=0)c.drawLine(guiaX,0,guiaX,h,p);
+        if(guiaY>=0)c.drawLine(0,guiaY,w,guiaY,p);
+        p.setPathEffect(null);
+        // the button's box with its centre lines
+        Key k=dragging;float mx=k.getLeft()+k.getWidth()*.5f,my=k.getTop()+k.touchSize*.5f,r=Math.max(k.artSize*.5f,k.touchSize*.5f);
+        p.setStrokeWidth(1.5f*d);p.setColor(0xffffffff);c.drawRect(mx-r,my-r,mx+r,my+r,p);
+        p.setColor(0xa0ffffff);c.drawLine(mx-r,my,mx+r,my,p);c.drawLine(mx,my-r,mx,my+r,p);
+        p.setStyle(Paint.Style.FILL);
+    }
     private int cx,cy;
     private static ZaxMotorControls overlay(Activity a) {return a.findViewById(OVERLAY_TAG);}
     static boolean panelOwnsTouches(Activity activity) {
@@ -1835,9 +1869,10 @@ public final class ZaxMotorControls extends FrameLayout {
             float mx=e.getRawX()-grabX,my=e.getRawY()-grabY;
             k.x=ZaxTouchGeometry.center(mx,k.artSize,k==joystick?getWidth()*.5f:getWidth())/getWidth();
             k.y=ZaxTouchGeometry.center(my,k.artSize,getHeight())/getHeight();
-            requestLayout();
+            guiar(k);
+            requestLayout();invalidate();
         }else if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP){
-            k.releasePointer();dragging=null;
+            k.releasePointer();dragging=null;guiaX=guiaY=-1;invalidate();
         }
         return true;
     }
@@ -1867,6 +1902,7 @@ public final class ZaxMotorControls extends FrameLayout {
         if(!hornRows.isEmpty() && hunt && editor==null && (worldFlags&(ZaxWorldActions.DIALOG|ZaxWorldActions.CINEMATIC))==0)
             drawHorn(canvas);
         if(editor!=null)drawWheelGhost(canvas,portWheel);  // (0.4.59: the wheel's place and size, a ghost)
+        if(editor!=null)dibujarGuias(canvas);
         if(editor!=null&&selected!=null){
             float r=selected.artSize*.5f;
             paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.STROKE);
@@ -2563,7 +2599,7 @@ public final class ZaxMotorControls extends FrameLayout {
         for(int i=0;botones!=null && i<botones.length();i++){
             JSONObject b=botones.optJSONObject(i);if(b==null)continue;
             float d=.10f*Math.max(60,Math.min(ZaxHudScene.SCALE_MAX,b.optInt("tam",100)))/100f;
-            Key k=key("p_"+b.optInt("id",i),b.optString("nombre","Botón"),null,NO_INPUT,.60f+.085f*(i%4),.28f+.16f*((i/4)%4),d,4);
+            Key k=key("p_"+b.optInt("id",i),ZaxTipoControl.nombre(b),null,NO_INPUT,.60f+.085f*(i%4),.28f+.16f*((i/4)%4),d,4);
             k.def=b;
             k.propio=new ZaxTipoControl.Ejecucion(b,new ZaxTipoControl.Ejecucion.Salida(){
                 public void cambio(int bits){
@@ -2753,7 +2789,8 @@ public final class ZaxMotorControls extends FrameLayout {
         while(tam>rad*.20f && p.measureText(cara)>ancho){tam*=.92f;p.setTextSize(tam);}
         c.drawText(cara,mid,rad-(p.descent()+p.ascent())/2,p);
         if(k.def.optBoolean("verNombre",true)){
-            String n=k.def.optString("nombre","");
+            String n=ZaxTipoControl.nombre(k.def);
+            if(n.equals(cara))n="";  // (0.0.5c: a name that is only its letters is not drawn twice)
             p.setTextAlign(Paint.Align.CENTER);p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);p.setTextSize(Math.max(9,rad*.26f));
             p.setColor(0xd0000000);c.drawText(n,mid+1,rad*1.74f+1,p);
             p.setColor(0xfff2ece0);c.drawText(n,mid,rad*1.74f,p);
@@ -2765,13 +2802,7 @@ public final class ZaxMotorControls extends FrameLayout {
         android.widget.PopupMenu m=new android.widget.PopupMenu(c,ancla);
         int tipo=ZaxTipoControl.tipo(c);
         m.getMenu().add(0,0,0,(tipo==ZaxTipoControl.ZAX?"✓ ":"")+"Zax Control");
-        m.getMenu().add(0,1,1,(tipo==ZaxTipoControl.CLASICO?"✓ ":"")+"Clásico 3DS");
-        org.json.JSONArray perfiles=ZaxTipoControl.perfiles(c);
-        int actual=ZaxTipoControl.actual(c);
-        for(int i=0;i<perfiles.length();i++){
-            JSONObject p=perfiles.optJSONObject(i);if(p==null)continue;
-            m.getMenu().add(0,10+i,2+i,(tipo==ZaxTipoControl.CUSTOM && i==actual?"✓ ":"")+"Custom · "+p.optString("nombre","Perfil"));
-        }
+        m.getMenu().add(0,1,1,(tipo==ZaxTipoControl.CLASICO?"✓ ":"")+ZaxLang.t("Control básico"));  // (0.0.5c: Custom is gone)
         m.setOnMenuItemClickListener(item->{
             int id=item.getItemId();
             if(id>=10){ZaxTipoControl.actual(c,id-10);ZaxTipoControl.tipo(c,ZaxTipoControl.CUSTOM);}

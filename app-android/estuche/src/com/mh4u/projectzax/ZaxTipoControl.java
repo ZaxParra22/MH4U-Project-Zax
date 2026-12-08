@@ -21,7 +21,9 @@ import org.json.JSONObject;
 final class ZaxTipoControl {
     private ZaxTipoControl() {}
     static final int ZAX=0,CLASICO=1,CUSTOM=2;
-    static final String[] TIPOS={"Zax Control","Clásico 3DS","Custom"};
+    // (0.0.5c, Zax: «Custom se quita… el clásico 3DS, con ese renombre: Control básico, botones de 3DS; puedes asignar
+    // macros, skin») two types: Zax Control and Control básico (the console's buttons, with its own lab buttons and skin)
+    static final String[] TIPOS={"Zax Control","Control básico","Custom"};
     /** A Custom profile's base: nothing but the stick and the gear, our keys, or the console's. */
     static final int BASE_BLANCO=0,BASE_ZAX=1,BASE_CLASICO=2;
     static final int MAX_PERFILES=5;
@@ -32,18 +34,17 @@ final class ZaxTipoControl {
     static final String[] CONSOLA_NOMBRE={"A","B","X","Y","L","R","ZL","ZR","START","SELECT","Arriba","Abajo","Izquierda","Derecha"};
 
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("tipos_control",0);}
-    static int tipo(Context c){return Math.max(0,Math.min(2,prefs(c).getInt("tipo",ZAX)));}
+    static int tipo(Context c){int t=prefs(c).getInt("tipo",ZAX);return t==CLASICO||t==CUSTOM?CLASICO:ZAX;}
     static void tipo(Context c,int t){prefs(c).edit().putInt("tipo",t).apply();}
     static boolean cambioRapido(Context c){return prefs(c).getBoolean("cambioRapido",true);}
     static void cambioRapido(Context c,boolean on){prefs(c).edit().putBoolean("cambioRapido",on).apply();}
 
     /** (98) One colour for every button of every type (0: as they are). */
-    static int colorBotones(Context c){return prefs(c).getInt("colorBotones",0);}
+    static int colorBotones(Context c){return 0;}  // (0.0.5c, Zax: «que no se permita el cambio de color… solo es blanco y negro»)
     static void colorBotones(Context c,int argb){prefs(c).edit().putInt("colorBotones",argb).apply();}
     /** A lab button's border: its own colour by code when it has one, else the one chosen from the port's seven. */
     static int borde(JSONObject b){
-        int rgb=b.optInt("rgb",0);
-        return rgb!=0?0xff000000|rgb:COLORES[Math.max(0,Math.min(COLORES.length-1,b.optInt("color",0)))];
+        return COLORES[Math.max(0,Math.min(COLORES.length-1,b.optInt("color",0)))];  // (0.0.5c: white or black only)
     }
     // ---- the Custom profiles
     static JSONArray perfiles(Context c){
@@ -113,8 +114,8 @@ final class ZaxTipoControl {
     static final String[] CUANDO={"Siempre","En la caza","Pueblo y menús","Arma fuera","Arma enfundada"};
     static final String[] FUNCION={"Fijar monstruo","Saltar escena","Menú del port","Patada","Diálogo rápido"};
     static final String[] FORMA={"Círculo","Píldora","Cuadrado"};
-    static final int[] COLORES={0xffd9a441,0xffff8c28,0xff78d282,0xff6eaaff,0xfff06e5a,0xffc896ff,0xffeeeeee};
-    static final String[] COLORES_NOMBRE={"Oro","Naranja","Verde","Azul","Rojo","Violeta","Blanco"};
+    static final int[] COLORES={0xffeeeeee,0xff1a1a1a};  // (0.0.5c, Zax: «solo es blanco y negro»)
+    static final String[] COLORES_NOMBRE={"Blanco","Negro"};
     /** The pictures a lab button can take: the port's own (never another game's). */
     static final String[] ICONOS={"zax-gs-confirmar","zax-gs-volver","combat_ataque_basico","combat_impulso","combat_evasion_superior",
             "combat_evasion_inferior","combat_envainar","combat_rodar","combat_patada","combat_carga","combat_explosion","zax-gs-ascendente",
@@ -124,7 +125,7 @@ final class ZaxTipoControl {
 
     static JSONObject botonNuevo(int n){
         try{
-            return new JSONObject().put("id",n).put("nombre","Botón "+(n+1)).put("que",QUE_COMBINACION).put("mascara",X|A)
+            return new JSONObject().put("id",n).put("nombre","").put("que",QUE_COMBINACION).put("mascara",X|A)
                     .put("pasos",new JSONArray()).put("funcion",0).put("pulsa",PULSA_TOQUE).put("sentido",0)
                     .put("icono","combat_impulso").put("forma",0).put("tam",100).put("color",0).put("verNombre",true)
                     .put("cuando",CUANDO_SIEMPRE).put("armas",0);  // (171, Zax: «no se muestran los botones creados en el juego»: it was «En la caza»)
@@ -132,6 +133,17 @@ final class ZaxTipoControl {
     }
     /** (171, Zax: «en cómo se ve no quiero iconos, solo que sea A + B, o Y+A, A+B+Y…») What a lab button shows on its
      *  face: the letters of what it sends (a combination «A+B», a sequence «A›X», a port's function by its word). */
+    /** (0.0.5c, Zax: «los botones añadidos, que no salgan con el nombre de botón 1, botón 2») a lab button's name: the
+     *  player's own, else what it does (its letters, a sequence «A › X», or the port's function). */
+    static String nombre(JSONObject b){
+        if(b==null)return "";
+        String n=b.optString("nombre","").trim();
+        if(!n.isEmpty() && !n.matches("(Botón|Button)( \\d+)?"))return n;
+        int que=b.optInt("que",QUE_COMBINACION);
+        if(que==QUE_FUNCION)return ZaxLang.t(FUNCION[Math.max(0,Math.min(FUNCION.length-1,b.optInt("funcion",0)))]);
+        String c=cara(b);
+        return c.isEmpty()?(ZaxLang.english()?"New button":"Botón nuevo"):c;
+    }
     static String cara(JSONObject def){
         if(def==null)return "";
         int que=def.optInt("que",QUE_COMBINACION);

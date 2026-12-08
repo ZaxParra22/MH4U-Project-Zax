@@ -39,6 +39,16 @@ final class ZaxBotonVivo extends FrameLayout {
         still = c instanceof android.app.Activity && ZaxDeviceSettings.get((android.app.Activity) c, "reduce_fx") != 0;
         for (int i = 0; i < px.length; i++) life[i] = -random.nextFloat();
     }
+    /** (0.0.5c) a card's two lines: its name, bold, and a description under it, both from the left. */
+    void dosLineas(String titulo, String texto) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(titulo);
+        b.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, titulo.length(), 0);
+        b.setSpan(new android.text.style.AbsoluteSizeSpan(19, true), 0, titulo.length(), 0);
+        int s = b.length(); b.append("\n").append(texto);
+        b.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), s, b.length(), 0);
+        label.setText(b); label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); label.setTypeface(Typeface.DEFAULT);
+        label.setPadding(Math.round(14 * d), 0, Math.round(10 * d), 0); label.setLineSpacing(2 * d, 1f);
+    }
     void setActive(boolean on) { plate.setColor(on ? (filled ? 0xffe8e8e8 : 0xff202020) : (filled ? 0xffffffff : 0xe6000000)); invalidate(); }
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {

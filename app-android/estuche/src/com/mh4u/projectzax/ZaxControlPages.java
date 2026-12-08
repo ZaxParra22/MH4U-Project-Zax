@@ -86,40 +86,34 @@ final class ZaxControlPages {
     // ════════════════════════════════════ Tipo de control ════════════════════════════════════
     private static final String[] TIPO_DESC={
         "Botones propios que cambian solos con el arma y el momento: botones vivos, carga y brillo.",
-        "Los botones de la consola en su sitio de siempre: palanca, cruceta, cuatro botones, L, R, ZL, ZR, palanca C, START y SELECT. No cambian nunca.",
-        "Tus propios botones: perfiles con nombre, plantillas y el laboratorio para crearlos."};
+        "Los botones de la 3DS en su sitio. Puedes asignarles macros (Macros y botones nuevos) y ponerles tu skin: guarda la plantilla, dibuja tus botones y cárgala en «Estilo de los botones».",
+        ""};
+    /** (0.0.5c, Zax chose the proposal C: «cada tipo guarda su sitio o el comportamiento del botón… a Zax Control dale
+     *  efectos y partículas que destaquen más») the two types: Zax Control a living card (sparks, a band of light), Control
+     *  básico a plain one; a touch puts the type in use, and the buttons behind show it. */
     private static void tipos(Kit k){
         Context c=k.game();
         int actual=ZaxTipoControl.tipo(c);
-        for(int t=0;t<3;t++){
+        for(int t=0;t<2;t++){
             final int tipo=t;
-            LinearLayout fila=new LinearLayout(c);fila.setOrientation(LinearLayout.HORIZONTAL);fila.setGravity(Gravity.CENTER_VERTICAL);
-            fila.setPadding(k.dp(6),k.dp(6),k.dp(6),k.dp(6));
-            android.graphics.drawable.GradientDrawable fondo=new android.graphics.drawable.GradientDrawable();
-            fondo.setCornerRadius(k.dp(10));fondo.setColor(0xff191919);fondo.setStroke(k.dp(t==actual?2:1),t==actual?NARANJA:0xff666666);
-            fila.setBackground(fondo);
-            fila.addView(new Vista(c,tipo,ZaxTipoControl.perfil(c)),new LinearLayout.LayoutParams(k.dp(150),k.dp(84)));
-            LinearLayout col=new LinearLayout(c);col.setOrientation(LinearLayout.VERTICAL);col.setPadding(k.dp(10),0,k.dp(4),0);
-            TextView nombre=k.text(ZaxTipoControl.TIPOS[t]+(t==0?"  · recomendado":t==2?"  · «"+ZaxTipoControl.perfil(c).optString("nombre","")+"»":""),15,t==actual?ORO:IVORY);
-            nombre.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            col.addView(nombre);
-            col.addView(k.text(TIPO_DESC[t],12,DIM));
-            LinearLayout botones=new LinearLayout(c);botones.setGravity(Gravity.END);
-            TextView usar=boton(k,t==actual?"✓ En uso":"Usar",t==actual?VERDE:IVORY,()->{
-                if(tipo==actual)return;
-                ZaxTipoControl.tipo(c,tipo);aplicar(k);k.again();
-            });
-            TextView editar=boton(k,"Editar ›",ORO,()->{
-                ZaxTipoControl.tipo(c,tipo);aplicar(k);k.close();
-                ZaxMotorControls.editarHud(k.game(),tipo==ZaxTipoControl.CLASICO?"c_a":"stick");
-            });
-            botones.addView(editar);botones.addView(usar);
-            col.addView(botones,new LinearLayout.LayoutParams(-1,-2));
-            fila.addView(col,new LinearLayout.LayoutParams(0,-2,1));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,k.dp(4),0,k.dp(4));
+            String nombre=ZaxLang.t(ZaxTipoControl.TIPOS[t])+"   ·   "+(t==actual?L("En uso","In use"):L("Usar","Use"))+(t==0?"   ·   "+L("recomendado","recommended"):"");
+            Runnable usar=()->{if(tipo==ZaxTipoControl.tipo(c))return;ZaxTipoControl.tipo(c,tipo);aplicar(k);k.again();};
+            View fila;
+            if(t==0){
+                ZaxBotonVivo v=new ZaxBotonVivo(c,"",null,true,usar);v.dosLineas(nombre,ZaxLang.t(TIPO_DESC[0]));fila=v;
+            }else{
+                LinearLayout f2=new LinearLayout(c);f2.setOrientation(LinearLayout.VERTICAL);f2.setGravity(Gravity.CENTER_VERTICAL);
+                f2.setPadding(k.dp(14),k.dp(8),k.dp(10),k.dp(8));f2.setBackground(new ZaxMenuSurface(t==actual));f2.setClickable(true);
+                TextView n=k.text(nombre,18,IVORY);n.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);f2.addView(n);
+                TextView d=k.text(ZaxLang.t(TIPO_DESC[1]),13,DIM);d.setPadding(0,k.dp(4),0,0);f2.addView(d);
+                f2.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);usar.run();});
+                fila=f2;
+            }
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,t==0?k.dp(96):-2);lp.setMargins(0,k.dp(4),0,k.dp(6));
             k.box().addView(fila,lp);
         }
-        k.note("Cada tipo guarda su propia distribución: al volver a uno, sus botones están donde los dejaste. Con un mando, los botones de la pantalla se apartan solos.");
+        k.note(L("Cada tipo guarda su sitio y el comportamiento de sus botones: lo que muevas o crees en uno no cambia el otro. Detrás ves cómo quedan sobre el juego. Con un mando, los botones de la pantalla se apartan solos.",
+                 "Each type keeps its own places and how its buttons behave: what you move or make in one doesn't change the other. Behind, you see how they look over the game. With a controller, the on-screen buttons step aside."));
     }
     private static TextView boton(Kit k,String s,int color,Runnable r){
         TextView b=k.text(s,13,color);
@@ -267,7 +261,7 @@ final class ZaxControlPages {
             final JSONArray lista=bs;
             for(int i=0;i<bs.length();i++){
                 final int n=i;JSONObject b=bs.optJSONObject(i);
-                k.tool(b.optString("nombre","Botón")+"  ·  "+resumen(b),"edit_hud",()->{labBoton=n;k.again();});
+                k.tool(ZaxTipoControl.nombre(b)+"  ·  "+resumen(b),"edit_hud",()->{labBoton=n;k.again();});
             }
             if(bs.length()<16)k.tool("+ Crear botón","edit_hud",()->{
                 int id=0;for(int i=0;i<lista.length();i++)id=Math.max(id,lista.optJSONObject(i).optInt("id",0)+1);
@@ -336,16 +330,10 @@ final class ZaxControlPages {
         k.note("El botón muestra las letras de lo que envía, sin icono:");
         k.box().addView(k.text(ZaxTipoControl.cara(b),20,ORO));
         k.segmented("Forma",ZaxTipoControl.FORMA,b.optInt("forma",0),i->{put(b,"forma",i);guardar.run();return true;});
-        k.segmented("Color del borde",ZaxTipoControl.COLORES_NOMBRE,b.optInt("rgb",0)!=0?-1:b.optInt("color",0),i->{put(b,"color",i);put(b,"rgb",0);guardar.run();return true;});
-        k.box().addView(k.text("O su código (#RRGGBB):",12,DIM));
-        k.box().addView(campo(k,b.optInt("rgb",0)!=0?String.format("#%06X",b.optInt("rgb",0)&0xffffff):"",7,s->{
-            String t=s.trim();if(t.startsWith("#"))t=t.substring(1);
-            if(t.isEmpty()){put(b,"rgb",0);guardar.run();return;}
-            if(t.length()!=6)return;
-            try{put(b,"rgb",Integer.parseInt(t,16)&0xffffff);guardar.run();}catch(NumberFormatException ignored){}
-        }));
+        // (0.0.5c, Zax: «solo es blanco y negro») the border: white or black, nothing else
+        k.segmented("Color del borde",ZaxTipoControl.COLORES_NOMBRE,Math.min(1,b.optInt("color",0)),i->{put(b,"color",i);put(b,"rgb",0);guardar.run();return true;});
         k.bar("Tamaño",b.optInt("tam",100),60,ZaxHudScene.SCALE_MAX,v->{put(b,"tam",v);guardar.run();return true;},v->v+" %");
-        k.box().addView(campo(k,b.optString("nombre",""),18,s->{put(b,"nombre",s.trim().isEmpty()?"Botón":s.trim());guardar.run();}));
+        k.box().addView(campo(k,b.optString("nombre",""),18,s->{put(b,"nombre",s.trim());guardar.run();}));
         k.toggle("Nombre visible",()->b.optBoolean("verNombre",true)?1:0,v->{put(b,"verNombre",v==1);guardar.run();});
         // 4 · when it shows
         k.section("4 · Cuándo sale");
