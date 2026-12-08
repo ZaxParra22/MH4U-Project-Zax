@@ -184,7 +184,7 @@
     } else if (kit) {
       // Only preselect unambiguous candidates; leave mixed game archives for the player.
       const available = listing.filter(r => !r.carpeta && !keep.has(r.id));
-      const formats = [/\.(cci|3ds)$/i, /\.cia$/i];
+      const formats = [/\.cci$/i, /\.cia$/i];  // (0.0.5c, Zax: «juego solo cci, update cia»)
       // (135, Zax: «que la apk solo acepte el nuevo .so y el .id») only libmh4u_code_projectzax.so and its .id: any other
       // name is refused when chosen («Rechazado: prepáralo o consigue una copia de Project Zax.»)
       if (prepared) formats.push(/^libmh4u_code_projectzax\.so$/i, /^libmh4u_code_projectzax\.id$/i);

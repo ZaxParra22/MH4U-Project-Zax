@@ -154,8 +154,17 @@
     else if (estado === 'quieto') buscar(false);
   };
   const antes = window.estucheEvento;
+  // (0.0.5c, Zax: «mientras no haya updates aparezca nuestro logo y el botón de jugar») the launcher's start screen waits
+  // while a new version is waiting or coming in: guia.js reads this
+  const avisarVersion = () => {
+    const ahora = ['nueva', 'bajando', 'instalando'].includes(estado);
+    if (window.zaxHayActualizacion !== ahora) { window.zaxHayActualizacion = ahora; window.dispatchEvent(new Event('zax-actualizacion')); }
+  };
   window.estucheEvento = e => {
     if (!e || e.tipo !== 'actualizacion') { if (antes) antes(e); return; }
+    try { evento(e); } finally { avisarVersion(); }
+  };
+  const evento = e => {
     if (e.estado === 'nueva') {
       nueva = e; espera();
       nota.textContent = 'Hay una versión nueva disponible.' + (e.notas ? ' ' + e.notas : '');

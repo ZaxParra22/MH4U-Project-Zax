@@ -328,6 +328,8 @@ public final class MainActivity extends Activity {
         // (beta 0.1.0, Zax: «no quiero que nada se genere en txt») «Copiar registro»: the end of the engine's logs and of
         // the last build's on the clipboard, no file anywhere; the page says what happened. («Calcular huellas» shows its
         // fingerprints in the page itself.)
+        // (0.0.5c, Zax: «en una esquina derecha inferior copiar registro, enviar reporte») the game's Reporte, from the launcher
+        @JavascriptInterface public void enviarReporte() { runOnUiThread(() -> { if (!destroyed) ZaxReporte.abrir(MainActivity.this); }); }
         @JavascriptInterface public void copiarRegistro() {
             new Thread(() -> {
                 String said;
@@ -934,6 +936,7 @@ public final class MainActivity extends Activity {
         ZaxInstalacion.reanudar(this);
     }
     @Override public void onBackPressed() {
+        if (ZaxReporte.cerrar(this)) return;  // (0.0.5c: a report open over the launcher)
         view.evaluateJavascript("typeof window.estucheAtras === 'function' && window.estucheAtras() === true",
                 value -> { if (!"true".equals(value) && !destroyed) finish(); });
     }
