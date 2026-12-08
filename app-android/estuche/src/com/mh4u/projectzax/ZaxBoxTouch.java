@@ -128,7 +128,7 @@ final class ZaxBoxTouch {
     void reset(){
         targetSlot=expectedSlot=-1;targetBoard=null;confirmCell=-1;walkTarget=-1;walkRoute++;seekY=-1;seekRoute++;arrows=null;arrowHeld=0;
         ui.removeCallbacks(retryLook);gridSurface=null;
-        generation++;mode=0;grid=null;boardTicket=0;fingerTicket=0;touchId=-1;released=false;
+        generation++;mode=0;grid=null;boardTicket=0;fingerTicket=0;touchId=-1;released=false;dropBlind();forwarding=false;
         menuKey=0;boardKey=0;looksLeft=0;
         pageHandler.removeCallbacksAndMessages(null);
         if(pagePressed){pad.accept(0);pagePressed=false;}
@@ -250,6 +250,9 @@ final class ZaxBoxTouch {
                             // (0.0.6) a menu whose looks find no board: counted, so its fingers go on to the game (touch)
                             if(observed==null){if(noBoardKey!=key){noBoardKey=key;noBoardLooks=0;}noBoardLooks++;}
                             else if(noBoardKey==key){noBoardKey=0;noBoardLooks=0;}
+                            if(observed==null && blindDown!=null && fingerTicket!=0 && (fingerTicket==ticket || menuKey(fingerTicket)==key)){
+                                giveToGame();return;  // (no board: the kept tap is the game's)
+                            }
                             seen=SystemClock.uptimeMillis();
                             arrows=pageArrows;
                             if(seekY>=0 && observed!=null)ui.post(this::seekStep);
@@ -272,16 +275,44 @@ final class ZaxBoxTouch {
     /** A look again at the menu that is up (sample() keeps a fresh look of an engine's menu as it is). */
     private long lastRefresh,menuSince;
     private int noBoardKey,noBoardLooks;  // (0.0.6) the menu whose looks found no board, and how many times in a row
+    // (0.0.6, Zax: «el touch de la herrería no funciona») a finger kept while no board of its menu was known yet: if the
+    // look finds none, or not under the finger, the tap is the game's after all (the Smithy's menus, the engine's own
+    // touch): its press is handed on as it was (toGame, ZaxMotorControls: the game's surface), and the rest of the finger
+    // with it. Never a tap lost.
+    java.util.function.Consumer<MotionEvent> toGame;
+    private MotionEvent blindDown;
+    private boolean forwarding;
+    private void giveToGame(){
+        final MotionEvent down=blindDown;
+        blindDown=null;
+        if(down==null)return;
+        final boolean up=released;
+        fingerTicket=0;released=false;
+        if(toGame==null){down.recycle();return;}
+        toGame.accept(down);
+        if(up){
+            ui.postDelayed(()->{  // (not pageHandler: reset() clears that one, and the game must get its lift)
+                MotionEvent end=MotionEvent.obtain(down.getDownTime(),SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,
+                        down.getX(),down.getY(),down.getMetaState());
+                end.setSource(down.getSource());
+                toGame.accept(end);end.recycle();down.recycle();
+            },70);
+        }else{forwarding=true;down.recycle();}
+    }
+    private void dropBlind(){if(blindDown!=null){blindDown.recycle();blindDown=null;}}
     private void refresh(){
         long now=SystemClock.uptimeMillis();
         if(now-lastRefresh<300)return;
         lastRefresh=now;sample();
     }
     private void retry(){
-        if(fingerTicket==0 || SystemClock.uptimeMillis()>deadline){fingerTicket=0;released=false;return;}
+        if(fingerTicket==0 || SystemClock.uptimeMillis()>deadline){
+            if(fingerTicket!=0 && blindDown!=null){giveToGame();return;}
+            fingerTicket=0;released=false;return;
+        }
         if(released){
             ui.removeCallbacks(retryLook);
-            if(!viewport() || ticket()!=fingerTicket){released=false;fingerTicket=0;return;}
+            if(!viewport() || ticket()!=fingerTicket){if(blindDown!=null){giveToGame();return;}released=false;fingerTicket=0;return;}
             if(cached(fingerTicket))finish();
             else ui.postDelayed(retryLook,16);
         }
@@ -467,12 +498,17 @@ final class ZaxBoxTouch {
     }
     private void finish(){
         if(!released || !viewport() || !cached(fingerTicket)){return;}
-        int token=fingerTicket;fingerTicket=0;released=false;
+        int token=fingerTicket;
         if(ticket()!=token || SystemClock.uptimeMillis()>deadline ||
            surface!=touchedSurface || surface.getWidth()!=touchWidth || surface.getHeight()!=touchHeight ||
            !frame.equals(touchFrame) || !nativeViewport.equals(touchViewport) ||
-           !locate(downX,downY) || !inverse.equals(touchTransform)){return;}
+           !locate(downX,downY) || !inverse.equals(touchTransform)){
+            if(blindDown!=null){giveToGame();return;}
+            fingerTicket=0;released=false;return;
+        }
         int target=cell(downX,downY);
+        if(target==-1 && blindDown!=null){giveToGame();return;}  // (a board, but not under the finger: the game's)
+        fingerTicket=0;released=false;dropBlind();
 
         // (0.0.6, Zax: «considera todos los eventos táctiles») a finger that slid a little before it lifted (into the
         // next cell, or out of the board) is still a tap on the cell it went down on
@@ -610,15 +646,22 @@ final class ZaxBoxTouch {
                 touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
                 downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
                 released=false;deadline=SystemClock.uptimeMillis()+1500;
+                dropBlind();blindDown=MotionEvent.obtain(e);forwarding=false;
                 sample();
                 return true;
             }
+            dropBlind();forwarding=false;
             if(known && cell(e.getX(),e.getY())==-1){return false;}
             touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
             touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
             downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
             released=false;deadline=SystemClock.uptimeMillis()+1500;  // (0.0.6: a slower tap too; 900 ms before)
             if(!ready)sample();
+            return true;
+        }
+        if(forwarding){
+            if(toGame!=null)toGame.accept(e);
+            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){forwarding=false;touchId=-1;}
             return true;
         }
         if(touchId<0)return false;
@@ -633,14 +676,18 @@ final class ZaxBoxTouch {
         if(action==MotionEvent.ACTION_MOVE){
             int i=e.findPointerIndex(touchId);
             // (0.0.6) a finger that moves a little is still a tap: up to three times the system's slop
-            if(i<0 || Math.hypot(e.getX(i)-downX,e.getY(i)-downY)>slop*3)fingerTicket=0;
-        }else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL)fingerTicket=0;
+            if(i<0 || Math.hypot(e.getX(i)-downX,e.getY(i)-downY)>slop*3){
+                if(blindDown!=null){giveToGame();if(forwarding && toGame!=null)toGame.accept(e);return true;}
+                fingerTicket=0;
+            }
+        }else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL){fingerTicket=0;dropBlind();}
         if(action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_UP){
 
             if(action==MotionEvent.ACTION_UP && fingerTicket!=0 && mode==live.getAsInt()){
                 upX=e.getX();upY=e.getY();
                 released=Math.hypot(upX-downX,upY-downY)<=slop*3;
-                if(released){finish();if(released)sample();}
+                if(!released && blindDown!=null){released=true;giveToGame();}  // (moved away and lifted: the game's)
+                else if(released){finish();if(released)sample();}
             }
             touchId=-1;
         }

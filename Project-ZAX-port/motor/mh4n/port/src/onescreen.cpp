@@ -2637,7 +2637,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         // save's window: its pieces 674359AD and FF58808A shown (as on the title's own saves), no page of the table for
         // it: the same question, the same two words in the same place («Sí» measured on Zax's phone where the title's
         // «Yes» is)
-        const bool saving = !creating && title_page == 0 &&
+        // (0.0.6, Zax: «el touch de la herrería no funciona») only with no screen of the table on the description's
+        // channel (none, or one of its two strips: as on the save's window): a menu of the game (the Smithy's) that shows
+        // the same window pieces is no save's question, its touch stays its own
+        const int strips = static_cast<int>(std::size(Table::kScreens)) - 2;
+        const bool saving = !creating && title_page == 0 && (chosen[2] < 0 || chosen[2] >= strips) &&
                             std::find(unknown_shown.begin(), unknown_shown.end(), 0x674359ADu) != unknown_shown.end() &&
                             std::find(unknown_shown.begin(), unknown_shown.end(), 0xFF58808Au) != unknown_shown.end();
         save_window.store(saving, std::memory_order_relaxed);

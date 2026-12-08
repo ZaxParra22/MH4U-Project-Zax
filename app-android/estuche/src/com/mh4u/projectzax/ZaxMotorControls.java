@@ -1065,6 +1065,17 @@ public final class ZaxMotorControls extends FrameLayout {
         };
         boardArea.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(boardArea);
+        // (0.0.6, Zax: «el touch de la herrería no funciona») a tap the board's look kept and then found to be the game's
+        // goes on to the game's surface, as if it had never been kept (from the board's view to the relay's)
+        boxTouch.toGame=ev->{
+            if(gameSurface==null)return;
+            android.graphics.Matrix from=new android.graphics.Matrix(),to=new android.graphics.Matrix(),back=new android.graphics.Matrix();
+            ZaxGameSurfaceRelay.toRoot(boardArea,from);ZaxGameSurfaceRelay.toRoot(gameSurface,to);
+            if(!to.invert(back))return;
+            back.preConcat(from);
+            MotionEvent mapped=MotionEvent.obtain(ev);mapped.transform(back);
+            gameSurface.dispatchTouchEvent(mapped);mapped.recycle();
+        };
         // (0.4.60, Zax circled it) the quest counter's rank's switch, «X Bajo» / «X Alto» beside the board's heading: a tap
         // is the game's X there, with the board's white flash
         rankZone=new View(a){

@@ -353,7 +353,12 @@ void WheelStep(RCtx* ctx) {
         return;
     }
     u32 slot = CallGame(ctx, FN_ITEM_SLOT, {hunter, static_cast<u32>(item)}) & 0xffff;
-    if ((slot == NO_SLOT || slot >= POUCH_ITEMS) && wheel_from_box.load(std::memory_order_relaxed)) {
+    // (0.0.6, Zax: «hay consumibles infinitos debido al menú radial») the item box is the town's, as in the game: in a
+    // quest the wheel uses only what the pouch carries; it no longer takes one more out of the box each time the pouch's
+    // runs out (an endless supply in the hunt)
+    const u32 game_control = rd32(ctx, GAME_CONTROL);
+    const bool questing = !HeapPointer(game_control) || rd8(ctx, game_control + MOD_GAME_MODE) == MOD_QUEST_MODE;
+    if ((slot == NO_SLOT || slot >= POUCH_ITEMS) && wheel_from_box.load(std::memory_order_relaxed) && !questing) {
         // (only when the item could be put on the bar now: nothing leaves the box for a step that is then not taken)
         const bool bar_now = item_bar_drawn_at != 0 && frames - item_bar_drawn_at <= ITEM_BAR_FRAMES;
         if (!bar_now || GameMenuOpen(ctx) || !ItemSelectAllowed(ctx, hunter)) {
