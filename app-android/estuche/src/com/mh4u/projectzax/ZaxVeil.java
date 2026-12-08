@@ -21,7 +21,7 @@ final class ZaxVeil {
     static GradientDrawable card(Context c, boolean strong) {
         GradientDrawable g = new GradientDrawable();
         float d = c.getResources().getDisplayMetrics().density;
-        g.setCornerRadius(10 * d);
+        g.setCornerRadius(0);  // (0.0.5c, Zax: «todo filo»)
         g.setColor(strong ? 0xe0000000 : 0xb8000000);
         return g;
     }

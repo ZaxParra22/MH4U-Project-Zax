@@ -123,7 +123,7 @@ public final class ZaxRadial extends FrameLayout {
         card.setOrientation(LinearLayout.HORIZONTAL);card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding((int)(16*d),(int)(10*d),(int)(10*d),(int)(10*d));
         android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xfff2f2f2);bg.setCornerRadius(12*d);card.setBackground(bg);card.setElevation(8*d);
+        bg.setColor(0xfff2f2f2);bg.setCornerRadius(0);card.setBackground(bg);card.setElevation(8*d);
         LinearLayout words=new LinearLayout(a);words.setOrientation(LinearLayout.VERTICAL);
         TextView title=new TextView(a);
         title.setText(ZaxLang.t("Calidad: ")+ZaxGraphicsPreset.scaleLabel(level)+ZaxLang.t(" para sostener ")+rate+" FPS");
@@ -133,7 +133,7 @@ public final class ZaxRadial extends FrameLayout {
         card.addView(words,new LinearLayout.LayoutParams(0,WRAP,1));
         Button back=new Button(a);back.setText(ZaxLang.t("Deshacer"));back.setAllCaps(false);back.setTextColor(0xffffffff);
         android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
-        pill.setColor(0xff000000);pill.setCornerRadius(8*d);back.setBackground(pill);
+        pill.setColor(0xff000000);pill.setCornerRadius(0);back.setBackground(pill);
         back.setPadding((int)(14*d),0,(int)(14*d),0);back.setMinHeight(0);back.setMinimumHeight(0);
         card.addView(back,new LinearLayout.LayoutParams(WRAP,(int)(36*d)));
         android.widget.FrameLayout.LayoutParams at=new android.widget.FrameLayout.LayoutParams((int)(420*d),WRAP,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
@@ -288,7 +288,9 @@ public final class ZaxRadial extends FrameLayout {
     private final FrameLayout block,editor;
     private final LinearLayout main,columns,editContents;
     private final Wheel[] wheels=new Wheel[3];
-    private final TextView undo,handle,description;
+    private final TextView undo,handle,description,descriptionTitle;
+    private final LinearLayout descriptionPane;
+    private boolean narrow;
     private final ArrayDeque<Runnable> history=new ArrayDeque<>();
     private int edge,lastW,lastH,lastEdge=-1,lastRows=-1;
     private boolean editing,lastEditing;
@@ -315,19 +317,38 @@ public final class ZaxRadial extends FrameLayout {
         main=new LinearLayout(game);main.setOrientation(LinearLayout.VERTICAL);
         main.setPadding(dp(4),dp(2),dp(4),dp(2));
         block.addView(main,new FrameLayout.LayoutParams(MATCH,MATCH));
+        // (0.0.5c, Zax: «que nuestro menú se extienda hasta abajo, que muestre todo, y que no tenga borde ovalado, todo filo»;
+        // he chose the proposal C2) the whole height of the screen: the categories in one column, every setting of the
+        // chosen category in the next (each subgroup a heading over its settings, the value at the row's end), and the
+        // description, whole, in a column of its own; straight edges everywhere
+        block.setBackground(new ZaxPageFade(0x8c000000));
         columns=new LinearLayout(game);
         main.addView(columns,new LinearLayout.LayoutParams(MATCH,0,1));
         for(int i=0;i<3;i++){
             wheels[i]=new Wheel(i);
-            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,MATCH,i==2?1.24f:1f);
-            if(i>0)cell.leftMargin=dp(5);
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,MATCH,i==0?.27f:i==2?.39f:0f);
+            if(i>0)cell.leftMargin=dp(8);
+            if(i==1)wheels[i].setVisibility(GONE);
             columns.addView(wheels[i],cell);
         }
-        description=text("",13,SAGE);description.setMaxLines(2);
-        description.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        description.setPadding(dp(10),dp(2),dp(6),dp(2));description.setBackgroundColor(0x99000000);
-        main.addView(description,new LinearLayout.LayoutParams(MATCH,WRAP));
-        LinearLayout bar=new LinearLayout(game);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackgroundColor(0x99000000);
+        descriptionTitle=text("",20,IVORY);descriptionTitle.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        descriptionTitle.setPadding(0,0,0,dp(8));
+        description=text("",15,IVORY);description.setGravity(Gravity.START|Gravity.TOP);description.setLineSpacing(dp(3),1f);
+        descriptionPane=new LinearLayout(game);descriptionPane.setOrientation(LinearLayout.VERTICAL);
+        descriptionPane.setBackground(new ZaxMenuSurface.Pane());
+        descriptionPane.setPadding(dp(14),dp(6),dp(12),dp(10));
+        TextView paneTitle=text("Descripción",11,SAGE);
+        paneTitle.setCompoundDrawablesRelative(ZaxMenuArt.of(game,"setting","setting",SAGE,dp(14)),null,null,null);paneTitle.setCompoundDrawablePadding(dp(4));
+        descriptionPane.addView(paneTitle,new LinearLayout.LayoutParams(MATCH,dp(29)));
+        ScrollView paneScroll=new ScrollView(game);paneScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout paneText=new LinearLayout(game);paneText.setOrientation(LinearLayout.VERTICAL);
+        paneText.addView(descriptionTitle,new LinearLayout.LayoutParams(MATCH,WRAP));
+        paneText.addView(description,new LinearLayout.LayoutParams(MATCH,WRAP));
+        paneScroll.addView(paneText,new ScrollView.LayoutParams(MATCH,WRAP));
+        descriptionPane.addView(paneScroll,new LinearLayout.LayoutParams(MATCH,0,1));
+        LinearLayout.LayoutParams paneCell=new LinearLayout.LayoutParams(0,MATCH,.34f);paneCell.leftMargin=dp(8);
+        columns.addView(descriptionPane,paneCell);
+        LinearLayout bar=new LinearLayout(game);bar.setGravity(Gravity.CENTER_VERTICAL);
         handle=action("MENÚ","more",()->{if(editing)closeEditor();else dismiss();});
         handle.setContentDescription("Menú. Tocar para volver o arrastrar hasta otro borde");
         handle.setOnTouchListener(new OnTouchListener(){
@@ -418,7 +439,8 @@ public final class ZaxRadial extends FrameLayout {
         int visible=tree.visible(2);
         if(w<1||h<1||(w==lastW&&h==lastH&&edge==lastEdge&&editing==lastEditing&&visible==lastRows))return;
         lastRows=visible;
-        lastW=w;lastH=h;lastEdge=edge;lastEditing=editing;
+        lastW=w;lastH=h;
+        layoutForWidth(w);lastEdge=edge;lastEditing=editing;
         int l=0,t=0,r=0,b=0;
         WindowInsets i=getRootWindowInsets();if(i!=null&&Build.VERSION.SDK_INT>=28&&i.getDisplayCutout()!=null){
             DisplayCutout c=i.getDisplayCutout();l=c.getSafeInsetLeft();r=c.getSafeInsetRight();t=c.getSafeInsetTop();b=c.getSafeInsetBottom();
@@ -427,6 +449,24 @@ public final class ZaxRadial extends FrameLayout {
         int[] panel=layout.menu;
         place(block,panel);place(editor,layout.edit);
         publishArea();
+    }
+    /** (0.0.5c, C2) a narrow screen (a phone held upright, a small window): the description under the two lists, not
+     *  beside them; a wide one: its own column. */
+    private void layoutForWidth(int w){
+        boolean now=w/getResources().getDisplayMetrics().density<600;
+        if(now==narrow && descriptionPane.getParent()!=null)return;
+        narrow=now;
+        ((ViewGroup)descriptionPane.getParent()).removeView(descriptionPane);
+        if(narrow){
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,0,.42f);lp.topMargin=dp(6);
+            main.addView(descriptionPane,1,lp);
+            ((LinearLayout.LayoutParams)columns.getLayoutParams()).weight=.58f;
+        }else{
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,MATCH,.34f);lp.leftMargin=dp(8);
+            columns.addView(descriptionPane,lp);
+            ((LinearLayout.LayoutParams)columns.getLayoutParams()).weight=1f;
+        }
+        columns.requestLayout();
     }
     /** (0.4.65b) The menu's place (the settings page's while it is open) to ZaxMenuArea: the FPS counter and the clock
      *  line stood over its rows; now they step under it while it shows, and back when it closes. */
@@ -444,11 +484,13 @@ public final class ZaxRadial extends FrameLayout {
     }
     private void refresh(){
         for(Wheel wheel:wheels)if(wheel!=null)wheel.refresh();
-        description.setText(ZaxIconText.spans(game,ZaxLang.t(tree.focus(2).detail),description.getLineHeight()));  // (0.4.46: the buttons' pictures; 0.4.65b: English first)
+        ZaxMenuTree.Entry focus=tree.focus(2);
+        descriptionTitle.setText(ZaxLang.t(focus.name));
+        description.setText(ZaxIconText.spans(game,ZaxLang.t(focus.detail),description.getLineHeight()));  // (0.4.46: the buttons' pictures; 0.4.65b: English first)
     }
     private void choose(int level,int index,boolean activate){
         boolean changed=tree.at(level)!=index;
-        if(changed){closeEditor();tree.choose(level,index);game.getSharedPreferences("radial",0).edit().putString("lastSetting",tree.focus(2).key).putBoolean("lastInQuick",tree.inQuick()).apply();position(getWidth(),getHeight());refresh();enter(wheels[Math.min(2,level+1)],true);burst(level);}
+        if(changed){closeEditor();tree.choose(level,index);game.getSharedPreferences("radial",0).edit().putString("lastSetting",tree.focus(2).key).putBoolean("lastInQuick",tree.inQuick()).apply();position(getWidth(),getHeight());refresh();enter(level==0?wheels[2]:descriptionPane,true);burst(level);}
         if(level==2&&activate){
             switch(tree.focus(2).key){
             // (98) Controles' own pages on a screen of their own, with the buttons' preview
@@ -587,8 +629,7 @@ public final class ZaxRadial extends FrameLayout {
         return value==null || value.isEmpty()?name:name+"   "+ZaxLang.t(value);
     }
     private void refreshValue(){
-        View row=wheels[2].selectedRow();
-        if(row instanceof Button)((Button)row).setText(labelAndValue(tree.focus(2)));
+        if(wheels[2]!=null)wheels[2].refresh();
     }
     private void enter(View view,boolean sideways){
         if (ZaxDeviceSettings.get(game,"reduce_fx")!=0 || !ValueAnimator.areAnimatorsEnabled()) return;
@@ -612,88 +653,136 @@ public final class ZaxRadial extends FrameLayout {
         return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x40ffffff),
                 new ZaxMenuSurface(selected),null);
     }
+    /** (0.0.5c, C2) A column of the menu: the categories (level 0) or every setting of the chosen category under its
+     *  subgroup's heading (level 2); the subgroup's own column (level 1) is no longer shown. All rows at once, at the
+     *  whole height, scrolled when they do not fit; straight-edged bands. */
     private final class Wheel extends LinearLayout {
-        final int level;final LinearLayout list;final Button up,down;
-        float downY;boolean swiping;int startIndex;
+        final int level;final LinearLayout list;final ScrollView scroller;final Button up,down;
+        View selected;
         Wheel(int level){
             super(game);this.level=level;setOrientation(VERTICAL);setClipChildren(true);
             LinearLayout header=new LinearLayout(game);header.setGravity(Gravity.CENTER_VERTICAL);
             String icon=new String[]{"category","subgroup","setting"}[level];
-            TextView title=text(new String[]{"Categoría","Subgrupo","Ajuste"}[level],11,SAGE);
+            TextView title=text(new String[]{"Categoría","Subgrupo","Subgrupo › Ajuste"}[level],11,SAGE);
             title.setCompoundDrawablesRelative(ZaxMenuArt.of(game,icon,icon,SAGE,dp(14)),null,null,null);title.setCompoundDrawablePadding(dp(4));
             title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             title.setPadding(dp(2),0,0,0);header.addView(title,new LinearLayout.LayoutParams(0,MATCH,1));
             up=arrow("up","Anterior");down=arrow("down","Siguiente");
             header.addView(up,new LinearLayout.LayoutParams(dp(26),MATCH));header.addView(down,new LinearLayout.LayoutParams(dp(26),MATCH));
-            addView(header,new LinearLayout.LayoutParams(MATCH,dp(35)));
-            list=new LinearLayout(game);list.setOrientation(VERTICAL);addView(list,new LinearLayout.LayoutParams(MATCH,0,1));
-        }
-        @Override protected void onSizeChanged(int w,int h,int ow,int oh){
-            super.onSizeChanged(w,h,ow,oh);
-            if(w!=ow){
-                int arrowWidth=Math.max(dp(17),Math.min(dp(28),w/6));
-                for(Button arrow:new Button[]{up,down}){
-                    ViewGroup.LayoutParams lp=arrow.getLayoutParams();
-                    if(lp.width!=arrowWidth){lp.width=arrowWidth;arrow.setLayoutParams(lp);}
-                }
-            }
+            addView(header,new LinearLayout.LayoutParams(MATCH,dp(29)));
+            scroller=new ScrollView(game);scroller.setVerticalScrollBarEnabled(false);scroller.setFillViewport(true);
+            list=new LinearLayout(game);list.setOrientation(VERTICAL);
+            scroller.addView(list,new ScrollView.LayoutParams(MATCH,WRAP));
+            addView(scroller,new LinearLayout.LayoutParams(MATCH,0,1));
         }
         private Button arrow(String key,String label){
-            Button b=action("",key,()->choose(level,Math.max(0,Math.min(tree.values(level).size()-1,tree.at(level)+(key.equals("up")?-1:1))),false));
+            Button b=action("",key,()->step(key.equals("up")?-1:1));
             b.setPadding(0,0,0,0);b.setGravity(Gravity.CENTER);
             b.setContentDescription(ZaxLang.t(label)+(ZaxLang.english()?" in ":" en ")+ZaxLang.t(new String[]{"categorías","subgrupos","ajustes"}[level]));return b;
         }
-        View selectedRow(){return list.getChildAt(tree.at(level)-tree.first(level));}
+        /** The arrows: the next row of this column; in the settings, across the subgroups. */
+        void step(int by){
+            if(level!=2){choose(level,Math.max(0,Math.min(tree.values(level).size()-1,tree.at(level)+by)),false);return;}
+            List<ZaxMenuTree.Entry> groups=tree.values(1);
+            int g=tree.at(1),i=tree.at(2)+by;
+            if(i<0){if(g==0)return;g--;i=groups.get(g).children.size()-1;}
+            else if(i>=groups.get(g).children.size()){if(g+1>=groups.size())return;g++;i=0;}
+            pick(g,i,false);
+        }
+        View selectedRow(){return selected;}
+        private Button band(String label,boolean on,ZaxMenuTree.Entry e,boolean pin){
+            Button row=new Button(game);
+            row.setAllCaps(false);row.setText(label);row.setTextColor(on?IVORY:SAGE);row.setTextSize(on?18:16);
+            row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setIncludeFontPadding(false);
+            row.setMinWidth(0);row.setMinimumWidth(0);row.setMinHeight(0);row.setMinimumHeight(0);
+            row.setTypeface(Typeface.create("sans-serif-condensed",on?Typeface.BOLD:Typeface.NORMAL));
+            flatButton(row);row.setPadding(dp(12),0,dp(8),0);
+            row.setBackground(surface(on));row.setSelected(on);row.setContentDescription(label);
+            row.setSingleLine(true);row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.setCompoundDrawablesRelative(ZaxMenuArt.of(game,e.art,e.icon,on?IVORY:SAGE,dp(on?20:17)),null,
+                    pin?pinStar(on?IVORY:SAGE,dp(12)):null,null);row.setCompoundDrawablePadding(dp(6));
+            if(Build.VERSION.SDK_INT>=26)row.setAutoSizeTextTypeUniformWithConfiguration(11,on?18:16,1,TypedValue.COMPLEX_UNIT_SP);
+            return row;
+        }
         void refresh(){
-            list.removeAllViews();int first=tree.first(level),active=tree.at(level);
-            final List<String> pinnedNow=level==2&&tree.hasQuick()?pinned(game):java.util.Collections.emptyList();
-            List<ZaxMenuTree.Entry> items=tree.values(level);
-            up.setEnabled(active>0);up.setAlpha(up.isEnabled()?1:.28f);down.setEnabled(active+1<items.size());down.setAlpha(down.isEnabled()?1:.28f);
-            for(int j=0;j<tree.visible(level);j++){
-                final int at=first+j;ZaxMenuTree.Entry e=items.get(at);int distance=Math.abs(at-active);
-                int color=distance==0?IVORY:distance==1?SAGE:distance==2?DIM:FAINT;
-                int sp=distance==0?22:distance==1?17:distance==2?14:12;
-                Button row=new Button(game);
-                row.setAllCaps(false);row.setText(level==2&&distance==0?labelAndValue(e):ZaxLang.t(e.name));row.setTextColor(color);row.setTextSize(sp);
-                row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setIncludeFontPadding(false);
-                row.setMinWidth(0);row.setMinimumWidth(0);row.setMinHeight(0);row.setMinimumHeight(0);
-                row.setTypeface(Typeface.create("sans-serif-condensed",distance==0?Typeface.BOLD:Typeface.NORMAL));
-                flatButton(row);
-                row.setPadding(dp(2),0,dp(2),0);
-                row.setBackground(surface(distance==0));row.setSelected(distance==0);row.setContentDescription(row.getText());row.setSingleLine(false);
-                row.setMaxLines(2);row.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                boolean pin=level==2&&tree.hasQuick()&&pinnedNow.contains(e.key);  // (135: its star, at the end)
-                row.setCompoundDrawablesRelative(ZaxMenuArt.of(game,e.art,e.icon,color,dp(distance==0?22:16)),null,
-                        pin?pinStar(color,dp(distance==0?14:11)):null,null);row.setCompoundDrawablePadding(dp(5));
-                if(Build.VERSION.SDK_INT>=26)row.setAutoSizeTextTypeUniformWithConfiguration(Math.min(sp-1,distance==0?15:11),sp,1,TypedValue.COMPLEX_UNIT_SP);
-                row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);choose(level,at,true);});
-                if(level==2)row.setOnLongClickListener(v->{if(swiping)return false;choose(level,at,false);togglePin(tree.focus(2));return true;});
-                list.addView(row,new LinearLayout.LayoutParams(MATCH,0,1));
+            list.removeAllViews();selected=null;
+            int active=tree.at(level);
+            if(level==0){
+                List<ZaxMenuTree.Entry> items=tree.values(0);
+                up.setEnabled(active>0);down.setEnabled(active+1<items.size());
+                for(int j=0;j<items.size();j++){
+                    final int at=j;ZaxMenuTree.Entry e=items.get(j);boolean on=j==active;
+                    Button row=band(ZaxLang.t(e.name),on,e,false);
+                    row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);choose(0,at,false);});
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,dp(42));lp.bottomMargin=dp(4);
+                    list.addView(row,lp);if(on)selected=row;
+                }
+            }else if(level==2){
+                final List<String> pinnedNow=tree.hasQuick()?pinned(game):java.util.Collections.emptyList();
+                List<ZaxMenuTree.Entry> groups=tree.values(1);int ag=tree.at(1);
+                up.setEnabled(ag>0||active>0);down.setEnabled(ag+1<groups.size()||active+1<groups.get(ag).children.size());
+                for(int g=0;g<groups.size();g++){
+                    ZaxMenuTree.Entry group=groups.get(g);
+                    if(groups.size()>1||!group.name.equals(tree.focus(0).name))list.addView(heading(ZaxLang.t(group.name)),new LinearLayout.LayoutParams(MATCH,dp(28)));
+                    for(int i=0;i<group.children.size();i++){
+                        final int gg=g,ii=i;ZaxMenuTree.Entry e=group.children.get(i);boolean on=g==ag&&i==active;
+                        LinearLayout row=setting(e,on,tree.hasQuick()&&pinnedNow.contains(e.key));
+                        row.setOnClickListener(v->{ZaxDeviceSettings.feedback(v);pick(gg,ii,true);});
+                        row.setOnLongClickListener(v->{pick(gg,ii,false);togglePin(tree.focus(2));return true;});
+                        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH,dp(42));lp.bottomMargin=dp(4);
+                        list.addView(row,lp);if(on)selected=row;
+                    }
+                }
             }
-            if(tree.visible(level)<4)list.addView(new View(game),new LinearLayout.LayoutParams(MATCH,0,4-tree.visible(level)));
+            for(Button b:new Button[]{up,down})b.setAlpha(b.isEnabled()?1:.28f);
+            final View show=selected;
+            if(show!=null)scroller.post(()->{
+                int top=show.getTop(),bottom=show.getBottom(),y=scroller.getScrollY(),h=scroller.getHeight();
+                if(top<y)scroller.scrollTo(0,Math.max(0,top-dp(30)));else if(bottom>y+h)scroller.scrollTo(0,bottom-h+dp(4));
+            });
         }
-        @Override public boolean onInterceptTouchEvent(MotionEvent e){
-            if(e.getActionMasked()==MotionEvent.ACTION_DOWN){downY=e.getY();startIndex=tree.at(level);swiping=false;}
-            if(e.getActionMasked()==MotionEvent.ACTION_MOVE && Math.abs(e.getY()-downY)>ViewConfiguration.get(game).getScaledTouchSlop()){
-                swiping=true;getParent().requestDisallowInterceptTouchEvent(true);return true;
-            }
-            return false;
+        private View heading(String name){
+            TextView t=text(name.toUpperCase(java.util.Locale.ROOT),12,SAGE);
+            t.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));t.setLetterSpacing(.06f);
+            t.setPadding(dp(4),dp(8),0,0);t.setBackground(new ZaxMenuSurface.Rule());
+            return t;
         }
-        @Override public boolean onTouchEvent(MotionEvent e){
-            if(!swiping)return super.onTouchEvent(e);
-            if(e.getActionMasked()==MotionEvent.ACTION_MOVE||e.getActionMasked()==MotionEvent.ACTION_UP){
-                int one=Math.max(dp(20),list.getHeight()/4);float dy=(downY-e.getY())/one;
-                int n=Math.round(dy);if(e.getActionMasked()==MotionEvent.ACTION_UP&&n==0&&Math.abs(dy)>.20)n=dy>0?1:-1;
-                choose(level,Math.max(0,Math.min(tree.values(level).size()-1,startIndex+n)),false);
+        private LinearLayout setting(ZaxMenuTree.Entry e,boolean on,boolean pin){
+            LinearLayout row=new LinearLayout(game);row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(surface(on));row.setSelected(on);row.setClickable(true);row.setPadding(dp(12),0,dp(10),0);
+            TextView name=text(ZaxLang.t(e.name),on?18:16,on?IVORY:SAGE);
+            name.setTypeface(Typeface.create("sans-serif-condensed",on?Typeface.BOLD:Typeface.NORMAL));
+            name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setCompoundDrawablesRelative(ZaxMenuArt.of(game,e.art,e.icon,on?IVORY:SAGE,dp(on?20:17)),null,
+                    pin?pinStar(on?IVORY:SAGE,dp(12)):null,null);name.setCompoundDrawablePadding(dp(6));
+            row.addView(name,new LinearLayout.LayoutParams(0,MATCH,1));
+            String value=inlineValue(e);
+            if(value!=null && !value.isEmpty()){
+                TextView v=text(ZaxLang.t(value),on?16:15,on?IVORY:SAGE);v.setSingleLine(true);v.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+                v.setEllipsize(android.text.TextUtils.TruncateAt.END);v.setPadding(dp(8),0,0,0);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(WRAP,MATCH);
+                row.addView(v,lp);
+                v.setMaxWidth(dp(150));
             }
-            if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL)swiping=false;
-            return true;
+            row.setContentDescription(labelAndValue(e));
+            return row;
         }
         @Override public boolean onGenericMotionEvent(MotionEvent event){
-            if(event.getActionMasked()==MotionEvent.ACTION_SCROLL){float y=event.getAxisValue(MotionEvent.AXIS_VSCROLL);
-                if(y!=0){choose(level,Math.max(0,Math.min(tree.values(level).size()-1,tree.at(level)+(y>0?-1:1))),false);return true;}}
+            if(event.getActionMasked()==MotionEvent.ACTION_SCROLL && !scroller.canScrollVertically(1) && !scroller.canScrollVertically(-1)){
+                float y=event.getAxisValue(MotionEvent.AXIS_VSCROLL);if(y!=0){step(y>0?-1:1);return true;}}
             return super.onGenericMotionEvent(event);
         }
+    }
+    /** (0.0.5c, C2) a setting of the chosen category: its subgroup chosen first, then the setting (and opened when asked) */
+    private void pick(int group,int index,boolean activate){
+        if(tree.at(1)!=group){
+            closeEditor();tree.choose(1,group);
+            if(index==0){
+                game.getSharedPreferences("radial",0).edit().putString("lastSetting",tree.focus(2).key).putBoolean("lastInQuick",tree.inQuick()).apply();
+                refresh();enter(descriptionPane,true);
+            }
+        }
+        choose(2,index,activate);
     }
     private void renderEditor(){
         renderEditorRows();
@@ -1462,7 +1551,7 @@ public final class ZaxRadial extends FrameLayout {
                         stop.setSelected(selected);
                         stop.setTextColor(selected?menuTheme.background:menuTheme.foreground);
                         android.graphics.drawable.GradientDrawable chip=new android.graphics.drawable.GradientDrawable();
-                        chip.setCornerRadius(dp(8));
+                        chip.setCornerRadius(0);
                         chip.setColor(selected?menuTheme.foreground:0xcc000000);  // (138: a dark box, not see-through)
                         chip.setStroke(dp(1.5f),selected?menuTheme.foreground:menuTheme.secondary);
                         stop.setBackground(chip);
@@ -1634,7 +1723,7 @@ public final class ZaxRadial extends FrameLayout {
             chip.setText(labels[i]);chip.setAllCaps(false);chip.setTextSize(14);
             chip.setPadding(dp(4),0,dp(4),0);chip.setMinWidth(0);chip.setMinimumWidth(0);chip.setMinHeight(0);chip.setMinimumHeight(0);
             android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
-            shape.setCornerRadius(dp(8));
+            shape.setCornerRadius(0);
             shape.setColor(on?ink:0xcc000000);  // (138: a dark box, not see-through)
             shape.setStroke(dp(1.5f),on?ink:line);
             chip.setBackground(shape);
@@ -1707,7 +1796,7 @@ public final class ZaxRadial extends FrameLayout {
         badge.setTypeface(Typeface.DEFAULT_BOLD);badge.setLetterSpacing(.08f);
         badge.setPadding(dp(6),dp(1),dp(6),dp(2));
         android.graphics.drawable.GradientDrawable plate=new android.graphics.drawable.GradientDrawable();
-        plate.setCornerRadius(dp(7));plate.setColor(themedPage()?menuTheme.foreground:IVORY);
+        plate.setCornerRadius(0);plate.setColor(themedPage()?menuTheme.foreground:IVORY);
         badge.setBackground(plate);
         if(themedPage())badge.setTextColor(menuTheme.background);
         return badge;
@@ -1744,7 +1833,7 @@ public final class ZaxRadial extends FrameLayout {
             LinearLayout row=new LinearLayout(game);row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(12),0,dp(12),0);
             android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
-            shape.setCornerRadius(dp(8));shape.setColor(elegida?card:0xb8000000);  // (138)
+            shape.setCornerRadius(0);shape.setColor(elegida?card:0xb8000000);  // (138)
             shape.setStroke(dp(elegida?1.5f:1f),elegida?(activa?gold:ink):line);
             row.setBackground(shape);
             android.graphics.Bitmap pic=propia?ZaxControlPages.icono(game,"combat_carga"):null;

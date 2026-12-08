@@ -17,8 +17,8 @@ final class ZaxWheelBounds {
     ZaxWheelBounds(int w,int h,int edge,float density,int l,int t,int r,int b,boolean editorOpen) {
         int width=Math.max(1,w-l-r),height=Math.max(1,h-t-b);
         boolean landscape=width>height;
-        int mw=landscape?Math.min(width,Math.max(Math.round(width*.78f),Math.min(Math.round(660*density),Math.round(width*.82f)))):width;
-        int mh=Math.min(height,Math.max(Math.round(height*.55f),Math.min(Math.round(230*density),Math.round(height*.94f))));
+        // (0.0.5c, Zax: «que nuestro menú se extienda hasta abajo, que muestre todo») the whole usable screen, any size
+        int mw=width,mh=height;
         int mx=edge==LEFT?l:edge==RIGHT?l+width-mw:l+(width-mw)/2;
         int my=edge==0?t+height-mh:edge==RIGHT?t+(height-mh)/2:t;
         menu=new int[]{mx,my,mw,mh};

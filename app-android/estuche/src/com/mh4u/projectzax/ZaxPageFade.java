@@ -17,6 +17,10 @@ final class ZaxPageFade extends Drawable {
     private static final float EDGE = 0.07f;  // the fade: 7 % of the page's height at each end
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int shaded = -1;
+    private final int dark;
+    ZaxPageFade() { this(DARK); }
+    /** (0.0.5c, C2) the menu's own page: lighter, its rows carry their own bands */
+    ZaxPageFade(int dark) { this.dark = dark; }
 
     @Override public void draw(Canvas c) {
         Rect b = getBounds();
@@ -24,7 +28,7 @@ final class ZaxPageFade extends Drawable {
         if (shaded != b.height()) {
             shaded = b.height();
             float edge = Math.min(EDGE, 48f / Math.max(1, b.height()) * 2.5f);
-            paint.setShader(new LinearGradient(0, b.top, 0, b.bottom, new int[]{0, DARK, DARK, 0},
+            paint.setShader(new LinearGradient(0, b.top, 0, b.bottom, new int[]{0, dark, dark, 0},
                                                new float[]{0, edge, 1 - edge, 1}, Shader.TileMode.CLAMP));
         }
         c.drawRect(b, paint);
