@@ -1238,6 +1238,7 @@ int main(int argc, char* argv[]) {
         Anotar("saves in %s%s", a.partidas.c_str(), Existe(a.partidas + "/sdmc") ? "" : " (with no sdmc folder in it yet)");
     }
     zax_ajustes_iniciar(de_lanzar("settings", a.carpeta));
+    zax_seguimiento_poner(zax_ajuste_bool("Log", "Tracking", false));  // (0.0.6: on only in a test build; before the log's detail)
     zax_registro_detalle(zax_ajuste_bool("Log", "Detailed", false));  // (135: the log's detail, its switch in Sistema)
     zax_image::restore();
     Interruptores();

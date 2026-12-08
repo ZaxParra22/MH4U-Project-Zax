@@ -53,6 +53,13 @@ public final class ZaxJuego extends SDLActivity {
     }
 
     @Override protected void onCreate(Bundle guardado) {
+        ZaxBuild.leer(this);  // (0.0.6: a test build or a published one)
+        // (0.0.6, Zax: «que no esté presente el seguimiento de recursos o de actividades… que esté apagado en la versión
+        // pública») the engine's tracking (its minute lines, frame intervals, build ids: zax_registro.h) only in a test build
+        try {
+            java.io.File ini = new java.io.File(ZaxCarpetas.motor(this), "mh4u-app.ini");
+            ZaxMigraciones.poner(ini, "Log", java.util.Collections.singletonMap("Tracking", ZaxBuild.depurable ? "on" : "off"));
+        } catch (java.io.IOException | RuntimeException ignored) {}
         ZaxCrashNote.install(this);  // (un fallo de Java en este proceso queda en java_crash.txt)
         ZaxScreen.expand(this);
         // el idioma del lanzador, para los textos de esta pantalla y, antes de que el motor lea sus opciones, para los suyos

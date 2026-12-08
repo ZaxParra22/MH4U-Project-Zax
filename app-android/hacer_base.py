@@ -5,7 +5,9 @@ import json, re, sys
 pull=json.load(open(sys.argv[1],encoding='utf-8'))
 # prefs: every file the pull brings; out of «radial»: the menu's own memory, the effects' levels (graphics) and the
 # two functions that are out of the menu (layered armour, rare materials)
-RADIAL_OUT=re.compile(r'^(nivel_.*|lastInQuick|lastSetting|sharpLast|equipoPorCapas|materialesRaros)$')
+# (0.0.6) and the Radial menu's items and preset names: each player's own (0.0.5c, Zax: «que este vacio hasta que el
+# jugador le asigne»)
+RADIAL_OUT=re.compile(r'^(nivel_.*|lastInQuick|lastSetting|sharpLast|equipoPorCapas|materialesRaros|ruedaObjetos[0-9]*|ruedaNombre[0-9]*|ruedaPagina|arbolDeArmas)$')
 prefs={}
 for f,keys in pull['prefs'].items():
     kept={k:v for k,v in keys.items() if not (f=='radial' and RADIAL_OUT.match(k))}
@@ -22,6 +24,8 @@ app=[[s,k,v] for s,k,v in pull['ini']['mh4u-app.ini'] if s in APP_IN and APP_IN[
 # off (the game's own five come on unless set off), and the app asked to put, at the first start, the level the phone
 # suggests (ZaxRadial.applyFirstLevel)
 juego+=[[k,'off'] for k in ('bloom','motion_blur','depth_of_field','radial_blur','haze')]
+# (0.0.6, Zax: «que sea en 100% la distancia») the field of view of the base: the original framing, whatever his phone has
+juego=[[k,v] for k,v in juego if k!='fov']+[['fov','1.000000']]
 app+=[['Graphics','GlowRadius','0'],['Graphics','BlurRadius','0'],['Graphics','SceneFacets','off'],['Graphics','FacetStrength','0'],['Graphics','StereoDepth','0']]
 prefs['zax-calidad']={'first_level':{'t':'boolean','v':True}}
 # (171, Zax: «preset general: la red y el chat de voz apagados, que los nuevos lo habiliten») fixed too, whatever his

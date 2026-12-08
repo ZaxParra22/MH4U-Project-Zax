@@ -615,7 +615,7 @@ public final class ZaxMotorControls extends FrameLayout {
     private final java.util.Random wheelRnd=new java.util.Random(7);
     // (0.4.44) the rare materials' exchange, the weapon tree and layered gear: their buttons in the town's top row
     private Key exchangeKey,layeredKey;
-    private boolean modExchange,modTree,modLayered;
+    private boolean modExchange,modLayered;
     private float wheelCx,wheelCy,wheelR;
     private float wheelPx,wheelPy,wheelDead;  // (0.4.55) where the finger went down on its button, and how far a slide chooses
     private int wheelSector=-1,wheelTicket;
@@ -842,7 +842,7 @@ public final class ZaxMotorControls extends FrameLayout {
                     if(ZaxMod.wheelBox(getContext()) && (!baulPedido || modPoll%600==0)){baulPedido=true;ZaxMod.box();}
                 }
                 // (0.4.57) the weapon tree is the Smithy's own screen: up when a class is chosen in «Crear arma»
-                ZaxSmithyTree.poll((ZaxJuego)getContext(),modTree);
+                ZaxSmithyTree.poll((ZaxJuego)getContext(),false);  // (0.0.6: the layered gear's line and looks; no tree)
                 // (0.0.2, Zax: «quiero el pad direccional aquí con el botón de confirmar y volver», «las crucetas de R L
                 // falta», chose docs/propuestas option B) while the tree is up: the menus' pad, Confirmar, Volver and the two
                 // page keys over it, all on the right; the keys are the game's own, which the Smithy reads (zax_smithy_tree.h Keys)
@@ -1301,7 +1301,11 @@ public final class ZaxMotorControls extends FrameLayout {
         // The hunter also runs with R in the village and the gathering hall, so the same control is offered there.
         boolean lobby=!hunt && (worldFlags&ZaxWorldActions.TOWN)!=0 &&
                       (worldFlags&(ZaxWorldActions.DIALOG|ZaxWorldActions.CINEMATIC|0x201f00))==0;
-        sprint.eligible(editor==null && (worldFlags&ZaxWorldActions.CINEMATIC)==0 && ((field && sheathed) || lobby));
+        // (0.0.6, Zax's phone: the run key over «¿Quieres guardar tu progreso?» at the end of the hunt) never over one of the
+        // game's yes / no questions, a talk that asks, a loading, the pause or the start's screens
+        boolean asks=(worldFlags&(ZaxWorldActions.PROMPT|ZaxWorldActions.ASKS|ZaxWorldActions.LOADING|ZaxWorldActions.PAUSED|
+                                  ZaxWorldActions.FRONT|ZaxWorldActions.PLATES))!=0;
+        sprint.eligible(editor==null && !asks && (worldFlags&ZaxWorldActions.CINEMATIC)==0 && ((field && sheathed) || lobby));
         // (0.4.60) the quest counter's board is up, and not under the game's yes / no
         boolean boardKeys=(worldFlags&ZaxWorldActions.QUEST_BOARD)!=0 && (worldFlags&ZaxWorldActions.PROMPT)==0;
         boolean boardEdit=editor!=null && selected==questUp;
@@ -1482,7 +1486,6 @@ public final class ZaxMotorControls extends FrameLayout {
         // reads them on threads of its own; once here, these calls cost nothing)
         if(nextPortWheel){ZaxGameArt.ready();ZaxItemArt.icon(1);}
         boolean nextExchange=!s.found && ZaxMod.exchangeOn(getContext());
-        boolean nextTree=!s.found && ZaxMod.treeOn(getContext());
         boolean nextLayered=!s.found && ZaxMod.layeredOn(getContext());
         ZaxMod.pushLooksOnce(getContext(),s.found);
         boolean nextWheel=s.qol() && s.wheelOn();
@@ -1490,9 +1493,9 @@ public final class ZaxMotorControls extends FrameLayout {
         // its lock-on (L + Up) chosen over the port's in its panel: the Fijar button presses it
         boolean nextLock=s.on(ZaxMod.LOCK) && ZaxMod.port(0)==0;
         if(nextKick==modKick && nextWheel==modWheel && nextMaps==modMaps && nextLock==modLock && nextFastTalk==modFastTalk &&
-           nextPortWheel==modPortWheel && nextExchange==modExchange && nextTree==modTree && nextLayered==modLayered)return;
+           nextPortWheel==modPortWheel && nextExchange==modExchange && nextLayered==modLayered)return;
         modKick=nextKick;modWheel=nextWheel;modMaps=nextMaps;modLock=nextLock;modFastTalk=nextFastTalk;modPortWheel=nextPortWheel;
-        modExchange=nextExchange;modTree=nextTree;modLayered=nextLayered;
+        modExchange=nextExchange;modLayered=nextLayered;
         if(!modFastTalk)ZaxMod.holdFastTalk(false);
         target.invalidate();refresh();submit();
     }
@@ -3166,7 +3169,8 @@ public final class ZaxMotorControls extends FrameLayout {
             // and down go too: out of the sight the engine tilts the view by them, and in the sight the finger up aims
             // up (the game's stick up is its «camera up», which lowers the aim: the stick the other way)
             int lugar=ZaxMod.apuntarLibre(len<.15f?0:Math.round(apX*1000),len<.15f?0:Math.round(-apY*1000));
-            if(lugar==2){ZaxMod.stick(len<.15f?0:Math.round(apX*156),len<.15f?0:Math.round(apY*156));miraPorStick=true;}
+            // (0.0.6, Zax: «sigue invertido: arriba mira abajo») in the sight the finger up aims up: the C-stick up
+            if(lugar==2){ZaxMod.stick(len<.15f?0:Math.round(apX*156),len<.15f?0:Math.round(-apY*156));miraPorStick=true;}
             else if(miraPorStick){ZaxMod.stick(0,0);miraPorStick=false;}
             ZaxMotorControls.this.postDelayed(reenviarApunte,100);
         }
@@ -3306,8 +3310,12 @@ public final class ZaxMotorControls extends FrameLayout {
                     ZaxMotorControls.this.invalidate();
                 }
                 else if(i>=0 && selector()){selectorEn(e.getY(i));ZaxMotorControls.this.invalidate();}
-                else if(i>=0 && apuntaArrastrando())   // (Zax: the shot key as a stick; in the controls' own space, as the key moves)
+                else if(i>=0 && apuntaArrastrando()){  // (Zax: the shot key as a stick; in the controls' own space, as the key moves)
                     apuntarHacia(e.getX(i)+getLeft()+getTranslationX(),e.getY(i)+getTop()+getTranslationY());
+                    // (0.0.6, Zax: «que permita utilizar botones combinados deslizándose incluso apuntando o disparando») the
+                    // aim goes on, and the finger over another combat key holds it too, as with every other key
+                    slideAt(e.getX(i)+getLeft()+getTranslationX(),e.getY(i)+getTop()+getTranslationY());
+                }
                 else if(i>=0 && this!=kick && this!=fastTalk)slideAt(e.getX(i)+getLeft(),e.getY(i)+getTop());
             }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP){
                 if(e.getPointerId(e.getActionIndex())==pointer){
@@ -3558,7 +3566,16 @@ public final class ZaxMotorControls extends FrameLayout {
         }
         private void text(Canvas c,String text,float x,float baseline,float size){
             paint.setColor(0xe6e4e3db);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(size);paint.setShadowLayer(2,0,1,0xa0000000);
-            c.drawText(ZaxLang.t(text),x,baseline,paint);paint.clearShadowLayer();
+            // (0.0.6) the name fits its own button: in English the long ones («Item box's previous») went out of it and were
+            // cut at its edges over the next buttons. Smaller down to 70 %, then cut with «…»
+            String s=ZaxLang.t(text);float room=getWidth()*.96f,t=size;
+            while(t>size*.7f && paint.measureText(s)>room){t*=.94f;paint.setTextSize(t);}
+            if(paint.measureText(s)>room){
+                int n=s.length();
+                while(n>1 && paint.measureText(s,0,n)+paint.measureText("…")>room)n--;
+                s=s.substring(0,n).trim()+"…";
+            }
+            c.drawText(s,x,baseline,paint);paint.clearShadowLayer();
         }
     }
     private static float setting(JSONObject p,String key,float fallback,float min,float max){

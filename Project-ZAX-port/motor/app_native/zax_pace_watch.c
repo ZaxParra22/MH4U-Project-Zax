@@ -176,10 +176,12 @@ static void watch_memory(void) {
     const long grown = maps - start_maps;
     char of_most[32] = "";
     if (most > 0) snprintf(of_most, sizeof of_most, " of %ld", most);
-    LOG("[mem] %ld map entries%s (%+ld since the start), resident %ld MB (%+ld), the system's available %ld MB\n", maps,
-        of_most, grown, rss_kb / 1024, (rss_kb - start_rss) / 1024, free_kb / 1024);
+    const bool tracking = zax_seguimiento() != 0;  // (0.0.6: the lines only with the tracking on)
+    if (tracking)
+        LOG("[mem] %ld map entries%s (%+ld since the start), resident %ld MB (%+ld), the system's available %ld MB\n", maps,
+            of_most, grown, rss_kb / 1024, (rss_kb - start_rss) / 1024, free_kb / 1024);
     const long list_past = valve / 4 < 10000 ? valve / 4 : 10000;
-    if (grown > list_past) {
+    if (tracking && grown > list_past) {
         char biggest[512];  // (the four kinds with the most entries)
         map_kinds(biggest, sizeof biggest, 4);
         LOG("[mem] who has the most mappings: %s\n", biggest);
@@ -533,9 +535,10 @@ static void *watch_main(void *arg) {
     pthread_setname_np(pthread_self(), "zax-watch");
     setpriority(PRIO_PROCESS, (id_t)gettid(), 10);
     for (bool ids = false;; ids = true) {
-        watch_memory();
-        watch_minute();
+        watch_memory();  // (the memory valve: always; its lines only with the tracking on)
         zax_registro_tope();  // (log.txt kept under 32 MB: zax_registro.h)
+        if (!zax_seguimiento()) { sleep(60); continue; }  // (0.0.6, the public build: no minute lines, no build ids)
+        watch_minute();
         if (!ids) {
             char line[1500];
             Ids ids = {line, 0, (int)sizeof line};

@@ -643,7 +643,10 @@ final class ZaxControlPages {
             if(barra && val>0){p.setColor(NARANJA);c.drawRect(new RectF(x+h*.2f,y+h*.78f,x+h*.2f+(w-h*.4f)*val,y+h*.92f),p);}
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(h*.07f);p.setColor(on?NARANJA:0xff8a8a8a);c.drawRect(new RectF(x,y,x+w,y+h),p);
             p.setStyle(Paint.Style.FILL);p.setColor(IVORY);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(h*.38f);
-            c.drawText(ZaxLang.t(t)+(barra?" "+Math.round(val*100)+" %":""),x+w/2,y+h/2-(p.descent()+p.ascent())/2-(barra?h*.06f:0),p);
+            // (0.0.6) the text inside its box: in English «Right trigger 0 %» went past its edges
+            String s=ZaxLang.t(t)+(barra?" "+Math.round(val*100)+" %":"");float ts=h*.38f;
+            while(ts>h*.22f && p.measureText(s)>w*.88f){ts*=.94f;p.setTextSize(ts);}
+            c.drawText(s,x+w/2,y+h/2-(p.descent()+p.ascent())/2-(barra?h*.06f:0),p);
         }
         private void flecha(Canvas c,float x,float y,float s,int i,boolean on){
             Path a=new Path();

@@ -295,14 +295,17 @@ final class ZaxGuia {
     };
 
     /** The topics for what was typed, best first; all of them when nothing was typed. */
+    private static boolean ofrecido(Topic t) { return !t.id.equals("menus"); }  // (0.0.6: out of the menu, its topic too)
     static List<Topic> search(String query) {
         List<Topic> out = new ArrayList<>();
         String q = plain(query);
-        if (q.isEmpty()) { for (Topic t : TOPICS) out.add(t); return out; }
+        // (0.0.6) «Colocar los menús del juego» only in a test build: published, its topic is not offered either
+        if (q.isEmpty()) { for (Topic t : TOPICS) if (ofrecido(t)) out.add(t); return out; }
         String[] words = q.split("\\s+");
         List<int[]> scored = new ArrayList<>();
         for (int i = 0; i < TOPICS.length; i++) {
             Topic t = TOPICS[i];
+            if (!ofrecido(t)) continue;
             String title = plain(t.es + " " + t.en), keys = plain(t.words), sum = plain(t.sumEs + " " + t.sumEn);
             int score = 0;
             for (String w : words) {

@@ -487,6 +487,14 @@ void QolDrinkLegs(RCtx* ctx, u32 hunter, const ZaxDrinkWalk::Frame& f, bool step
     LegsGame game(ctx, hunter, count);
     const ZaxDrinkLegs::Now now = drink_legs.Advance(t, drink_legs_found, drink_legs_loops, game);
     LegsSay(now, game);
+    {  // (0.0.6) the walk to the run or back while drinking: a line each, a few a session
+        static int said_switches = 0;
+        if (drink_legs.Switches() != said_switches && said_switches < 12) {
+            said_switches = drink_legs.Switches();
+            LegsLog("the legs went to the {} {:04x} while drinking, at the same point of the stride", f.run ? "run" : "walk",
+                    drink_legs.Motion());
+        }
+    }
     // a drink with steps and without the legs: why, once a drink
     drink_legs_told = drink_legs_told && f.drinking;
     if (t.wanted && f.drinking && stepped && t.settled && now == ZaxDrinkLegs::Now::Nothing && !drink_legs.Busy() &&

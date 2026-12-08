@@ -405,6 +405,14 @@ public:
             return false;
         }
 
+        /// (0.0.6) `motion` is one he was seen running with (with R held), not one he walked with.
+        bool Ran(std::uint16_t motion) const {
+            for (int i = 0; i < kSeen; ++i) {
+                if (seen_[1][i].motion == motion) return true;
+            }
+            return false;
+        }
+
         /// The game would not play this one as a second motion, or it does not turn the legs: not asked for again.
         void Refuse(std::uint16_t motion) {
             if (!Refused(motion)) {
@@ -567,8 +575,19 @@ public:
                 holding_ = false;
             }
         }
-        // (R pressed or let go while he walks changes nothing here: the walk he started with goes on until he stops,
-        // so there is no cut between two walks; the next one is chosen as it starts)
+        // (0.0.6, Zax: «pon animación de caminar cuando bebes, recicla la de correr y se ve raro; cuando corre corre y
+        // cuando camina camina, sin pausas, todo al mismo tiempo y coordinado») R pressed or let go while he drinks and
+        // moves: the legs go to the run or to the walk at once, at the same point of the stride (the step's half that
+        // was shown goes on in the other motion), whole, without a pause; a drink begun on the run walks when he walks.
+        if (!holding_ && want && weight_ > 0.0f && t.run != run_) {
+            const Loop other = loops.Get(t.run);
+            if (other.motion != 0xffff && other.motion != motion_ && loops.Ran(other.motion) == t.run) {
+                const Now now = Switch(legs, loops, game, other);
+                if (now != Now::Started) return now;
+            } else {
+                run_ = t.run;  // (no other one known: this one goes on, and is not asked for again each frame)
+            }
+        }
         if (!holding_) {
             Carry(want, delta, game);
         }
@@ -626,6 +645,7 @@ private:
         }
         game.Weight(0.0f);
         motion_ = loop.motion, pace_ = loop.pace;
+        run_ = loops.Ran(loop.motion);
         weight_ = 0.0f;
         frames_ = 0.0f;
         rested_ = 0.0f;
@@ -663,6 +683,44 @@ private:
         return Now::Started;
     }
 
+    /// (0.0.6) The walk changed for the run or the run for the walk while he drinks and moves: the other motion set
+    /// in its place at the same point of its stride, with the weight the legs had, cut down to the lower body again.
+    /// What the game does not take: the legs let go (he glides until the next step chooses again).
+    Now Switch(const Legs& legs, Loops& loops, Game& game, const Loop& loop) {
+        const float last = game.Last();
+        const float phase = last > 0.0f ? std::clamp(game.Frame() / last, 0.0f, 0.999f) : 0.0f;
+        const float weight = weight_;
+        game.Release(legs.lower);
+        game.Stop();
+        if (!game.Start(loop.motion, loop.pace, 0.0f, 0.0f) || !game.SetUp()) {
+            game.Stop();
+            loops.Refuse(loop.motion);
+            state_ = State::Idle;
+            weight_ = 0.0f;
+            return Now::Ended;
+        }
+        if (game.KeepOnly(legs.lower, legs.joints) < kTracks) {
+            game.Stop();
+            loops.Refuse(loop.motion);
+            state_ = State::Idle;
+            weight_ = 0.0f;
+            return Now::Ended;
+        }
+        const float its_last = game.Last();
+        frame_ = its_last > 0.0f ? phase * its_last : 0.0f;
+        game.Frame(frame_);
+        motion_ = loop.motion, pace_ = loop.pace;
+        run_ = loops.Ran(loop.motion);
+        weight_ = weight;
+        game.Weight(weight_);
+        shown_before_ = shown_ = frame_;
+        ++switches_;
+        return Now::Started;
+    }
+    /// For the log: how many times the legs went from the walk to the run or back.
+    public: int Switches() const { return switches_; }
+    private:
+
     /// This frame's weight: up a step (`in`) or down one.
     void Carry(bool in, float delta, Game& game) {
         const float step = delta / kRamp;
@@ -688,4 +746,6 @@ private:
     float weight_ = 0.0f, rested_ = 0.0f, frames_ = 0.0f, cooling_ = 0.0f;
     float frame_ = 0.0f;             // the frame of the stride held, where the walk goes on from
     float shown_ = 0.0f, shown_before_ = 0.0f;  // the walk's frame at the last update and at the one before
+    bool run_ = false;               // (0.0.6) the motion set is a run (seen with R held), not a walk
+    int switches_ = 0;               // (0.0.6) walk to run or back, while drinking
 };

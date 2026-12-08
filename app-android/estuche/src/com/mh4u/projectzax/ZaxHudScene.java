@@ -80,13 +80,13 @@ final class ZaxHudScene extends FrameLayout {
         target.addView(gap(6));
         target.addView(oneButton,new LinearLayout.LayoutParams(0,dp(36),1.4f));
         body.addView(target,top(10));
-        body.addView(rule(),top(12));
+        body.addView(rule(),ruleAt(12));
         bars[SCALE]=new Bar(L("Tamaño","Size"),60,SCALE_MAX,SCALE);
         bars[OPACITY]=new Bar(L("Opacidad","Opacity"),25,100,OPACITY);
         bars[TOUCH]=new Bar(L("Área táctil","Touch area"),100,160,TOUCH);
         for(Bar b:bars)body.addView(b.row,top(10));
         LinearLayout position=new LinearLayout(a);position.setOrientation(LinearLayout.VERTICAL);
-        position.addView(rule(),top(12));
+        position.addView(rule(),ruleAt(12));
         position.addView(text(L("Posición","Position"),14,true),top(10));
         horizontal=new TextView(a);vertical=new TextView(a);
         position.addView(stepper(L("Horizontal","Horizontal"),horizontal,1,0),top(6));
@@ -115,6 +115,9 @@ final class ZaxHudScene extends FrameLayout {
     private View gap(int w){View v=new View(getContext());v.setLayoutParams(new LinearLayout.LayoutParams(dp(w),1));return v;}
     private View rule(){View v=new View(getContext());v.setBackgroundColor(0x66ffffff);v.setLayoutParams(new LinearLayout.LayoutParams(-1,Math.max(1,dp(1))));return v;}
     private LinearLayout.LayoutParams top(int m){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(m);return p;}
+    /** (0.0.6) the line between blocks: one pixel tall. With top() («as tall as its content») a View with no content
+     *  took all the room the panel had left, and the bars and the position were pushed out of sight under a grey block */
+    private LinearLayout.LayoutParams ruleAt(int m){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));p.topMargin=dp(m);return p;}
     private TextView text(String s,float size,boolean bold){
         TextView t=new TextView(getContext());t.setText(s);t.setTextSize(size);t.setTextColor(Color.WHITE);
         t.setTypeface(Typeface.DEFAULT,bold?Typeface.BOLD:Typeface.NORMAL);t.setGravity(Gravity.CENTER_VERTICAL);return t;
@@ -202,7 +205,7 @@ final class ZaxHudScene extends FrameLayout {
         panel.setVisibility(chosen?VISIBLE:GONE);
         paint(allButton,all);
         if(index>=0 && index<names.size()){
-            oneButton.setText(L("Solo ","Only ")+names.get(index));paint(oneButton,!all);oneButton.setEnabled(true);
+            oneButton.setText(L("Solo ","Only ")+ZaxLang.t(names.get(index)));  // (0.0.6) the name in English too («Only Confirmar»)paint(oneButton,!all);oneButton.setEnabled(true);
         }else{oneButton.setText(L("Toca uno","Tap one"));paint(oneButton,false);}
         title.setText(all?L("Todos los botones","All the buttons"):L("Ajustar botones","Adjust buttons"));
         bars[TOUCH].row.setVisibility(all?GONE:VISIBLE);

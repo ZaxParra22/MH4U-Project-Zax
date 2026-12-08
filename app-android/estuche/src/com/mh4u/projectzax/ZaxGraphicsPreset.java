@@ -217,7 +217,10 @@ final class ZaxGraphicsPreset {
      */
     // (0.4.41) As in 0.4.39 again: 0.4.40 also raised it by Android's media performance class, which put phones on levels
     // they could not hold (Zax 24/11: frame drops).
-    static int recommend(long memoryBytes,int cores,int maxQuarters){
+    static int recommend(long memoryBytes,int cores,int maxQuarters){return recommend(memoryBytes,cores,maxQuarters,-1);}
+    /** (0.0.6, Zax: «con todas las GPU… MediaTek, T606… con todos») `gpuCap`: the highest level this GPU holds, by its
+     *  family and model (the engine's gpu_nivel: Adreno, Mali, Immortalis, PowerVR, Xclipse, Maleoon); -1 unknown. */
+    static int recommend(long memoryBytes,int cores,int maxQuarters,int gpuCap){
         // (0.0.5b) by the memory the system reports (a phone sold as 2 GB reports about 1.8, one of 8 about 7.3)
         double gib=memoryBytes/(1024.0*1024*1024);
         int level;
@@ -233,6 +236,7 @@ final class ZaxGraphicsPreset {
         // the engine's own ceiling (lower on weaker GPUs)
         if(maxQuarters>0 && maxQuarters<12)level=Math.min(level,5);
         if(maxQuarters>0 && maxQuarters<8)level=Math.min(level,3);
+        if(gpuCap>=0 && gpuCap<NAMES.length)level=Math.min(level,gpuCap);
         return level;
     }
 

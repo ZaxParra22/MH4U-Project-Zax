@@ -146,7 +146,7 @@ final class ZaxMenuTree {
         g.add("Filo del arma","weapon_sharpness","weapon_sharpness","Cambia el medidor de filo del juego por el del port: Filo Rise, una barra de filo inspirada en Monster Hunter Rise. Apagado, vuelve el medidor del juego.");
         g.add("Cámara suave","smooth_camera","smooth_camera","Al deslizar en la zona de cámara, y con la palanca derecha de un mando, gira suave y en cualquier dirección. Siempre activa.");
         g=game.add("En el pueblo","fn_town","map","");
-        g.add("Árbol de armas","weapon_tree","weapon_tree","En la Herrería, al elegir una clase en «Crear arma», sale el árbol de esa clase donde estaba la lista: te mueves por él y los paneles del juego muestran el arma y lo que pide; creas y mejoras desde ahí.");
+        // (0.0.6, Zax: «el árbol de armas se quita y se elimina») its row removed: the Smithy shows the game's own list
         g.add("Armadura superpuesta","layered_gear","layered_gear","En el pueblo sale {capas}: cada pieza que llevas puede verse como otra de las tuyas, o sin pieza. Las estadísticas son las de tu equipo; los demás jugadores ven tu equipo real.");
         g.add("Materiales raros","rare_exchange","rare_exchange","En el pueblo sale {materiales}: entregas materiales comunes de un monstruo y recibes uno raro en tu cofre.");
         g=game.add("Diálogos y escenas","fn_talk","chat","");
@@ -249,7 +249,7 @@ final class ZaxMenuTree {
             {"Fijar objetivo","fn_hunt","Fijar objetivo"},
             {"Beber en marcha","fn_hunt","Beber en marcha"},  // (171)  // (171, 6-12: its own setting: the port's lock or a pulse of L)
             {"Menú radial","wheel","Menú radial"},  // (171, 6-12: its colour, its size and the item box's switch are on its page)
-            {"Pueblo","fn_town","Árbol de armas"}}},
+            {"Pueblo","fn_town"}}},  // (0.0.6: «Árbol de armas» removed; a group left empty is not shown)
         {"Sistema","more","more",new String[][]{
             {"Capturas","captures","Captura de pantalla","Incluir controles"},
             {"Menú","appearance","Mostrar Rápidos","Animaciones reducidas","Vibración de navegación"},
@@ -285,6 +285,12 @@ final class ZaxMenuTree {
     private void regroup(){
         java.util.Map<String,Entry> rows=new java.util.LinkedHashMap<>();
         for(Entry cat:root.children){if(cat==quick)continue;for(Entry grp:cat.children)for(Entry e:grp.children)rows.putIfAbsent(e.name,e);}
+        // (0.0.6, Zax: «lo que te mencioné quita del menú, se siguen mostrando esas opciones») out of the menu before the
+        // sections take their rows: removed after them, a row a section named was already in it and stayed
+        rows.keySet().removeAll(FUERA_DEL_MENU);
+        // (0.0.6, Zax: «Colocar los menús del juego: eso se quita pero no se elimina») out of the menu in every build; its
+        // code stays (ZaxMenuPlaces), and a published build keeps the base's places (ZaxMigraciones.lugaresDeLaBase)
+        rows.remove("Colocar los menús del juego");
         List<Entry> sections=new ArrayList<>();
         if(quick!=null)sections.add(quick);
         for(Object[] sec:LAYOUT){
@@ -298,6 +304,7 @@ final class ZaxMenuTree {
             if(!section.children.isEmpty())sections.add(section);
         }
         rows.keySet().removeAll(FUERA_DEL_MENU);  // (171: out of the menu for now, not lost by mistake)
+
         // (whatever a later version adds and this list doesn't name yet: never lost, in Sistema › Otros)
         if(!rows.isEmpty())for(Entry sec:sections)if("Sistema".equals(sec.name)){
             Entry others=new Entry("Otros","more","more","");others.art="more";others.children.addAll(rows.values());sec.children.add(others);

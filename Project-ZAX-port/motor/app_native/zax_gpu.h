@@ -26,3 +26,10 @@ int zax_gpu_escala_max();
 bool zax_adreno_bandas();
 // The --scale for `veces` (the 3D resolution's): at least 3 where zax_adreno_bandas() and `pedido` (AdrenoFix auto)
 int zax_adreno_escala(int veces, bool pedido);
+
+// (0.0.6, Zax: «con todas las GPU haz la corrección, sea de MediaTek, T606… con todos») The highest of the app's eight
+// quality levels (0 Mínimo … 7 Máximo) this GPU holds, by its family and model: Adreno, Mali (MediaTek, Unisoc, Exynos,
+// Kirin), Immortalis, PowerVR, Xclipse, Maleoon. The largest image (zax_gpu_escala_max) says nothing of a GPU's power:
+// a Mali-G57 MP1 allows the images a Mali-G710 does. 7: no cap known (another GPU, or none answered).
+int zax_gpu_nivel_tope();
+

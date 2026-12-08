@@ -58,6 +58,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onCreate(Bundle state) {
+        ZaxBuild.leer(this);  // (0.0.6: a test build or a published one)
         // (0.2.0-beta) a fresh install or its data cleared: the settings back from the backup, before anything reads them
         final boolean recuperados = ZaxRespaldoAjustes.recuperarSiHaceFalta(this);
         if (!recuperados) ZaxBaseDeFabrica.ponerSiHaceFalta(this);  // (171) the factory base, only on an app with no settings

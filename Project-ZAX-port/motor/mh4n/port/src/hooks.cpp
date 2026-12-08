@@ -4041,6 +4041,22 @@ void UpdateGameState(RCtx* ctx) {
         context=(context & ~0x1f00) | 0x200002;
         s.menu=1;
     } else if ((context & 0x1f00) && box_full_window.Known() && rd8(ctx,box_full_window+4)) context &= ~0x1f00;
+    // (0.0.6, Zax's phone: the run key over «¿Quieres guardar tu progreso?» on the way back to town) the game's «Sí» and
+    // «No» bound in any of the four slots, out of a talk: a yes / no of the game, said as 0x200000 (the app shows no run
+    // key and no quest board's keys under it). ConfirmationOpen above asks for them in the first two slots only.
+    {
+        const u32 plates = OneScreen::AnswerPlates(ctx);
+        // (0.0.6) or the save's own window (its pieces, OneScreen's Frame): no run key over it either
+        const bool answers = ((context & 2) == 0 && (plates & 0x100) != 0) || OneScreen::SaveWindowShown();
+        if (answers) context |= 0x200000;
+        static u32 plates_before = ~0u;
+        static int plates_lines = 0;
+        if (plates != plates_before && plates_lines < 24) {  // (a few lines a session: which slots the game's yes / no uses)
+            plates_before = plates, ++plates_lines;
+            LogInfo("yes / no: plates 0x{:X}, kinds {:08X}, place {}, menu {}, talk {}{}", plates, OneScreen::PromptKinds(ctx),
+                    static_cast<int>(s.place), s.menu, (context & 2) != 0 ? 1 : 0, answers ? " (the app's run key hides)" : "");
+        }
+    }
     // (171, Zax's video: going into the house, the menu pad came up over the loading picture) a load says so (0x20000000:
     // the app shows no pad over it); before, a load was «nothing known», which is where the app shows its menu pad
     // (0.0.5c, Zax: «cuando se ponga pause que los botones ya no se encuentre presente solo para quitar el pause») the
@@ -5477,9 +5493,16 @@ void FreeAimStep(RCtx* ctx, u32 hunter, int weapon) {
             const float held_s = since ? static_cast<float>(now - since) / 1e9f : 0.0f;
             const float dps = (FREE_AIM_UP_SLOW + FREE_AIM_UP_FAST * tilt * tilt) * std::min(1.0f, 0.45f + 0.9f * held_s);
             const float dt = before ? std::clamp(static_cast<float>(now - before) / 1e9f, 0.0f, 0.05f) : 1.0f / 60.0f;
-            // (the finger up: the game's "camera down", which brings the camera lower and looks up; its "camera up",
-            // what the C-stick up asks, looks down: what Zax saw in the sight)
-            AddCameraTurn(0.0f, -(up > 0 ? 1.0f : -1.0f) * dps * dt);
+            // (0.0.6, Zax: «sigue invertido: cuando subo el joystick mira abajo y abajo mira arriba») the finger up looks
+            // up: a positive pitch is the camera's «up» as the mouse's (PITCH_SIGN), the look raised. 171 had it the other
+            // way round, reading the sight's C-stick for the camera's own turn.
+            AddCameraTurn(0.0f, (up > 0 ? 1.0f : -1.0f) * dps * dt);
+            static int up_lines = 0;
+            if (up_lines < 6 && since != 0 && now - since < 40'000'000) {
+                ++up_lines;
+                LogInfo("free aim: the drag {} tilts the view {} ({}, out of the sight)", up > 0 ? "up" : "down",
+                        up > 0 ? "up" : "down", weapon == WEAPON_BOW ? "bow" : "bowgun");
+            }
         }
         if (!sight && fresh && way != 0) {
             turning = true;
@@ -6131,26 +6154,6 @@ void ExchangeTrade(int rare, const std::vector<std::pair<int, int>>& pay) {
 
 int ExchangeResult() {
     return exchange_result.load(std::memory_order_relaxed);
-}
-
-void TreeAsk(int type) {
-    std::lock_guard lock(tree_lock);
-    tree_asked = type;
-}
-
-std::string TreeText() {
-    std::lock_guard lock(tree_lock);
-    return tree_text;
-}
-
-void TreeBuy(int kind, int type, int id) {
-    tree_result.store(0, std::memory_order_relaxed);
-    std::lock_guard lock(tree_lock);
-    tree_orders.push_back({kind, type, id});
-}
-
-int TreeResult() {
-    return tree_result.load(std::memory_order_relaxed);
 }
 
 int SmithyTreeState(bool wanted) {

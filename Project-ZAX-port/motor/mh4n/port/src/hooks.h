@@ -177,17 +177,7 @@ std::vector<ExchangeItem> ExchangeItems(bool* can = nullptr);
 void ExchangeTrade(int rare, const std::vector<std::pair<int, int>>& pay);
 int ExchangeResult();
 
-/// (0.4.44, Project Zax) the mod's weapon tree in the port's own code. TreeAsk: read the class (weapon type 7-20)
-/// at the next frame; TreeText: that reading, a line each ("T type melee count money can", then "W id rarity attack
-/// affinity element element_value status status_value slots price flags owned upgradable forge_price recipe_state\tname"
-/// a weapon, flags 1 worn, 2 had, 4 forged from a recipe; "K id children...", "U id item n..." the upgrade into it,
-/// "C id item n..." its recipe, "I item count\tname" the materials). TreeBuy: kind 1 forge, 2 upgrade a copy in the
-/// box; TreeResult: 0 none yet, 1 done, 2 materials, 3 box full, 4 not offered or not now, 5 money, 6 no copy to
-/// upgrade. Any thread; the purchases only in a town with no menu of the game open.
-void TreeAsk(int type);
-std::string TreeText();
-void TreeBuy(int kind, int type, int id);
-int TreeResult();
+/// (0.0.6) the app's weapon tree removed (Zax: «se quita y se elimina»): TreeAsk, TreeText, TreeBuy and TreeResult gone.
 /// (0.4.57, Project Zax) The weapon tree in the Smithy itself (zax_smithy_tree.h): with it wanted, a weapon class chosen
 /// in Forge Weapons opens the app's tree where the game has its list. SmithyTreeState: `wanted` (the app's switch is on
 /// and its screen can draw the tree), and what there is: its low two bits 0 nothing, 1 entered, 2 open, and 4 while

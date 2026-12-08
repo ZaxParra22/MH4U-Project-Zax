@@ -121,7 +121,12 @@ const char* zax_reloj(void) {
     return text;
 }
 
+static std::atomic<int> g_seguimiento{0};
+void zax_seguimiento_poner(int on) { g_seguimiento.store(on ? 1 : 0, std::memory_order_relaxed); }
+int zax_seguimiento(void) { return g_seguimiento.load(std::memory_order_relaxed); }
+
 void zax_registro_intervalo(uint64_t ns) {
+    if (!zax_seguimiento()) return;  // (0.0.6: no tracking, nothing kept)
     const uint64_t step = ns / 100000;
     std::lock_guard<std::mutex> l(g_frames);
     ++g_histogram[step < static_cast<uint64_t>(kSteps) ? step : kSteps];
@@ -317,7 +322,9 @@ void zax_registro_detalle(bool detallado) {
         mh4n::SetLogSink(Sumidero);
     }
     mh4n::LogFilter filtro(mh4n::LogLevel::Info);
-    if (!detallado) {
+    if (!detallado && !zax_seguimiento()) {
+        filtro.Parse("*:Warning");  // (0.0.6, the public build: no summaries, only warnings and errors)
+    } else if (!detallado) {
         // (off) Warning and up, but the parts whose Info lines are the start's and the minute's summaries
         filtro.Parse("*:Warning Runtime:Info Perf:Info Present:Info Frontend:Info Memory:Info Pipelines:Info Network.Room:Info App:Info");  // (rules apart by spaces)
     }

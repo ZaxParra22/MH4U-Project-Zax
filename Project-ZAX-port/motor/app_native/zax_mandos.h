@@ -328,7 +328,8 @@ inline bool Leer(mh4n::InputState& in, bool& fijar) {
         } else {
             if (e.apunte_mando) Port::Hooks::SetFreeAim(0), e.apunte_mando = false;
             in.cstick_x = static_cast<s16>(std::lround(sx * 156));
-            in.cstick_y = static_cast<s16>(std::lround((apunte == 2 ? sy : -sy) * 156));
+            // (0.0.6, Zax: «sigue invertido») in the sight as out of it: the stick up aims up (as the camera's)
+            in.cstick_y = static_cast<s16>(std::lround(-sy * 156));
         }
     }
     return true;

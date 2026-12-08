@@ -90,6 +90,7 @@ MenuTouch menu_input;
 struct ButtonZone { MenuTouch touch; float left, top, right, bottom; int bit; };
 std::vector<ButtonZone> button_zones;  // (under menu_input_mutex)
 std::atomic<bool> bare_touch_screen{false};
+std::atomic<bool> save_window{false};  // (0.0.6) SaveWindowShown(), Frame's
 std::atomic<bool> creation_plates{false};  // (171) CreationPlatesOnTop(), Frame's
 /// (132) `groups` is swapped with the published ones: the caller gets the last list back, to fill again (no new memory)
 void PublishMenuTouch(const MenuTouch& input, std::vector<RoutedGroup>& groups) {
@@ -1240,13 +1241,15 @@ std::string TakeTouchLog() {
     return out;
 }
 bool CreationPlatesOnTop() { return creation_plates.load(std::memory_order_relaxed); }
+bool SaveWindowShown() { return save_window.load(std::memory_order_relaxed); }
 int TouchButton(float x, float y, bool waiting) {
     {
         std::lock_guard lock(menu_input_mutex);
         for (const ButtonZone& z : button_zones) {
             float px, py;
             if (!z.touch.Map(x, y, px, py)) continue;
-            if (px >= z.left && px < z.right && py >= z.top && py < z.bottom) return z.bit;
+            // (0.0.6) a fingertip's margin round each word (6 pixels): the two zones never come that close
+            if (px >= z.left - 6 && px < z.right + 6 && py >= z.top - 6 && py < z.bottom + 6) return z.bit;
         }
     }
     return waiting && bare_touch_screen.load(std::memory_order_relaxed) ? 0 : -1;
@@ -1283,6 +1286,27 @@ bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route) {
         if (found && area >= best) continue;
         if (route) *route = group.bounds->hash;
         sx = px; sy = py; found = true; best = area;
+    }
+    // (0.0.6, Zax: «considera todos los eventos táctiles… no reconoce hasta que le des en el medio») a finger just
+    // outside a button or a piece: the nearest one within a fingertip (10 of the top screen's pixels, as drawn), the
+    // touch taken to its nearest edge, before the loose page takes it
+    if (!found) {
+        float best = 10.0f * 10.0f;
+        for (const RoutedGroup& group : menu_groups) {
+            if (group.last) continue;
+            float px, py;
+            if (!group.touch.Map(x, y, px, py)) continue;
+            const Bounds& rect = *group.bounds;
+            if (rect.right <= rect.left || rect.bottom <= rect.top) continue;
+            const float cx = std::clamp(px, rect.left, rect.right - 0.5f), cy = std::clamp(py, rect.top, rect.bottom - 0.5f);
+            const float k = group.touch.scale;  // (the touch screen's pixels to the top screen's)
+            const float d = ((cx - px) * (cx - px) + (cy - py) * (cy - py)) * k * k;
+            if (d >= best) continue;
+            best = d;
+            if (route) *route = rect.hash;
+            sx = cx, sy = cy;
+            found = true;
+        }
     }
     // (0.0.5c) the rest of the touch screen brought to the top one (the loose page, Frame): only where no piece took it
     for (const RoutedGroup& group : menu_groups) {
@@ -1636,6 +1660,8 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
     shown.assign(Table::kNameCount, false);
     static std::vector<std::pair<u32, int>> placed;  // (group, block)
     placed.clear();
+    static std::vector<u32> unknown_shown;  // (0.0.6) pieces shown that no name of the table is
+    unknown_shown.clear();
     placed.reserve(256);
     for (u32 i = 0; i < count; ++i) {
         const u32 group = rd32(ctx, list + 4 * i);
@@ -1646,7 +1672,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         }
         const u32 name = rd32(ctx, group);
         const int n = NameIndex(name);
-        if (n < 0) continue;
+        if (n < 0) {
+            // (0.0.6) a piece shown that the table does not know (the save's «¿Quieres guardar tu progreso?»): for the log
+            if ((rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN) && unknown_shown.size() < 24) unknown_shown.push_back(name);
+            continue;
+        }
         if (rd32(ctx, group + GROUP_FLAGS) & GROUP_SHOWN) shown[n] = true;
         if (Table::kNames[n].block != 0xFFFF) placed.emplace_back(group, Table::kNames[n].block);
     }
@@ -1706,6 +1736,23 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
     }
     // (the log says which screens are in force when they change: the first 200 times, so a menu that goes back and forth
     // can't fill it)
+    // (0.0.6, Zax: «el sí no no funciona» in the save's «¿Quieres guardar tu progreso?»: no screen of the table for it)
+    // the pieces shown that the table does not know, when they change: a few lines a session, for adding that screen
+    {
+        static std::vector<u32> said;
+        static int unknown_lines = 0;
+        std::vector<u32> now = unknown_shown;
+        std::sort(now.begin(), now.end());
+        // (only with no screen of its own on the description's channel: the table's two strips, its last two, or none)
+        const int strips = static_cast<int>(std::size(Table::kScreens)) - 2;
+        if (now != said && !now.empty() && unknown_lines < 40 && (chosen[2] < 0 || chosen[2] >= strips)) {
+            said = now, ++unknown_lines;
+            std::string names;
+            for (const u32 h : now) names += fmt::format(" {:08X}", h);
+            line += (line.empty() ? "" : "; ") + fmt::format("one screen: pieces shown the table does not know ({} {} {}):{}",
+                                                              chosen[0], chosen[1], chosen[2], names);
+        }
+    }
     const std::string screens = fmt::format("{} {} {}", chosen[0], chosen[1], chosen[2]);
     if (screens != last_screens) {
         last_screens = screens;
@@ -2586,13 +2633,22 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
     {
         static u32 asked = 0;
         static std::chrono::steady_clock::time_point since;
-        const u32 asking = !creating && title_page != 0 && !page_plates ? title_page : 0;
+        // (0.0.6, Zax's phone: «el sí no no funciona» in «¿Quieres guardar tu progreso?» on the way back to town) the
+        // save's window: its pieces 674359AD and FF58808A shown (as on the title's own saves), no page of the table for
+        // it: the same question, the same two words in the same place («Sí» measured on Zax's phone where the title's
+        // «Yes» is)
+        const bool saving = !creating && title_page == 0 &&
+                            std::find(unknown_shown.begin(), unknown_shown.end(), 0x674359ADu) != unknown_shown.end() &&
+                            std::find(unknown_shown.begin(), unknown_shown.end(), 0xFF58808Au) != unknown_shown.end();
+        save_window.store(saving, std::memory_order_relaxed);
+        const u32 asking = !creating && title_page != 0 && !page_plates ? title_page : saving ? 0xFF58808Au : 0;
         const auto now = std::chrono::steady_clock::now();
         if (asking != asked) asked = asking, since = now;
         if (asking != 0 && now - since >= std::chrono::milliseconds(400)) {
             const MenuTouch top{true, 1.0f, 0.0f, 0.0f, asking};  // (Map: the top screen's x - 40, its y)
             zones.push_back({top, 95, 150, 152, 184, asking == 0xAB4FC26Au ? 0 : 5 | (0 + 1) << 8});  // Yes: (left,) A
-            zones.push_back({top, 185, 150, 245, 184, 1});                                               // No: B
+            zones.push_back({top, saving ? 168.0f : 185.0f, 150, 245, 184, 1});                          // No: B
+            // (the save's «No» was measured at 170 to 223 of these pixels: from 168 it takes the whole word)
         }
     }
     {

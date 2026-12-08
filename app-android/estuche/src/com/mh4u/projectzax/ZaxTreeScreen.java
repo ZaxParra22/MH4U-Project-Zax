@@ -15,7 +15,7 @@ import java.util.List;
  * has its main screen, with the game's own pieces and letters: no panel of the app under it. What is drawn and where
  * is ZaxTreeLayout's (the Smithy's original tree's window); the tree is ZaxTreeModel's; the pieces come from the
  * player's game (ZaxGameSheets). The engine reads the class and makes the purchases in the running game
- * (ZaxMod.treeRead, treeBuy).
+ * (0.0.6: the weapon tree was removed; this screen now only shows the layered gear's looks).
  *
  * (0.4.57; Zax: «no lo quiero en botón, quiero al interactuar con las herrerías, según lo que el mod funciona») It is
  * the Smithy's own screen now: a weapon class chosen in «Crear arma» opens it where the game has its list
@@ -79,7 +79,6 @@ final class ZaxTreeScreen extends View {
     private int part;
 
     /** The tree `serial` of the Smithy, on the class `type` (its reading is the engine's last). */
-    ZaxTreeScreen(Context c, int type, int serial) { this(c, type, serial, false); }
 
     /** (0.4.58; Zax: «que se vea el personaje con su armadura y sus cambios en tiempo real… cazador o camarada») The
      *  Smithy's layered gear screen, its looks `serial` (ZaxMod.smithyLooksRaw): the looks of each part where the
@@ -119,10 +118,6 @@ final class ZaxTreeScreen extends View {
         super.onDetachedFromWindow();
     }
 
-    private void ask() {
-        ZaxMod.treeRead(type);
-        askedAt = SystemClock.uptimeMillis();
-    }
 
     /** Where the game has its main screen (its 400 x 240 of the menus) in this view: the engine's place of it in pixels
      *  (ZaxMenuPlaces.area, 0.4.57b on); with an older engine, which gave it in fractions of its window, from the game's
@@ -156,11 +151,6 @@ final class ZaxTreeScreen extends View {
         invalidate();
     }
 
-    /** The weapon under the cursor into the game's own panels, as the way shown, with the game's sound `sound`. */
-    private void show(int sound) {
-        if (model == null || model.cursor == ZaxTreeModel.NONE) return;
-        ZaxMod.smithyShow(serial, model.cursor, ui.way, sound);
-    }
 
     /** The keys the Smithy read since the last frame: on the tree the cursor's moves (as the original's: a row up or
      *  down, several when held; a node left or right, left of a row's first node the weapon it comes from) and the
@@ -172,40 +162,7 @@ final class ZaxTreeScreen extends View {
     }
     private void key(char key, int n) {
         if (ui.busy) return;
-        if (looks) { lookKey(key, n); return; }
-        if (ui.mode == ZaxTreeLayout.LIST) {
-            int before = model.cursor;
-            switch (key) {
-                case 'U': model.moveRows(-Math.max(1, n)); break;
-                case 'D': model.moveRows(Math.max(1, n)); break;
-                case 'L': model.moveSide(-1); break;
-                case 'R': model.moveSide(1); break;
-                case 'A': buy(); break;
-                default: return;
-            }
-            if (model.cursor != before) {
-                ui.way = model.choice(model.cursor);
-                ui.note = "";
-                show(SOUND_CURSOR);
-            }
-        } else {
-            switch (key) {
-                case 'U': case 'D':
-                    ui.option ^= 1;
-                    if (ui.mode == ZaxTreeLayout.CHOICE) {  // (the materials shown follow the window's cursor)
-                        ui.way = ui.option == 0 ? ZaxTreeModel.UPGRADE : ZaxTreeModel.FORGE;
-                        show(SOUND_CURSOR);
-                    } else ZaxMod.smithySound(serial, SOUND_CURSOR);
-                    break;
-                case 'A': option(ui.option); break;
-                case 'B':
-                    ui.mode = ZaxTreeLayout.LIST;
-                    ZaxMod.smithySound(serial, SOUND_CANCEL);
-                    break;
-                default: return;
-            }
-        }
-        rebuild();
+        lookKey(key, n);   // (0.0.6: the weapon tree removed; only the layered gear's looks use this screen)
     }
 
     private void step() {
@@ -228,40 +185,7 @@ final class ZaxTreeScreen extends View {
                 }
             } catch (UnsatisfiedLinkError older) { looked = true; }
         }
-        if (looks) { readLooks(); return; }
-        String text = ZaxMod.treeRaw();
-        if (text != null && !text.isEmpty() && !text.equals(lastText)) {
-            ZaxTreeModel read = ZaxTreeModel.parse(text);
-            if ((read == null || read.type != type) && !misread) {
-                misread = true;
-                android.util.Log.w(ZaxSmithyTree.TAG, "lectura que no es de la clase " + type + ": " + (read == null ? "no se entiende" : "clase " + read.type)
-                    + " (" + text.length() + " letras)");
-            }
-            if (read != null && read.type == type) {
-                if (model == null) android.util.Log.i(ZaxSmithyTree.TAG, "árbol leído: " + read.rows + " filas, cursor " + read.cursor);
-                lastText = text;
-                read.keep(model);
-                boolean first = model == null;
-                if (first) readAt = SystemClock.uptimeMillis();
-                model = read;
-                if (first) model.startAsOriginal();
-                if (first || ui.mode == ZaxTreeLayout.LIST) ui.way = model.cursor == ZaxTreeModel.NONE ? ZaxTreeModel.FORGE : model.choice(model.cursor);
-                show(0);  // (the game's panels: the cursor's weapon as it is now, after a purchase too)
-                rebuild();
-            }
-        }
-        if (model == null && SystemClock.uptimeMillis() - askedAt > 1500) ask();  // (the game was not there yet)
-        if (ui.busy) {
-            int r = ZaxMod.treeResult();
-            boolean late = SystemClock.uptimeMillis() - boughtAt > 2500;
-            if (r != 0 || late) {
-                ui.busy = false;
-                ui.note = r == 1 ? "Hecho." : r == 2 ? "Faltan materiales." : r == 3 ? "La caja de equipo está llena."
-                    : r == 5 ? "Falta dinero." : r == 6 ? "Falta en la caja el arma anterior."
-                    : r == 0 ? "El juego no respondió." : "Ahora no.";
-                rebuild();
-            }
-        }
+        readLooks();   // (0.0.6: the weapon tree removed; its reading and purchases with it)
     }
 
     /** The game's pieces are not to be had (an engine without them, a game whose files are not the measured ones, or
@@ -371,43 +295,10 @@ final class ZaxTreeScreen extends View {
         }
     }
 
-    private void refuse(int id, int way) {
-        ZaxTreeModel.Weapon x = model.get(id);
-        ZaxMod.smithySound(serial, SOUND_ERROR);
-        ui.note = !model.can ? "Ahora no."
-            : way == ZaxTreeModel.FORGE ? (x == null || !x.recipe() ? "Sale de mejorar otra arma." : !x.listed() ? "La Herrería aún no la ofrece."
-                : (x.recipeState & 0x08) != 0 ? "Faltan materiales." : (x.recipeState & 0x04) != 0 ? "Falta dinero."
-                : model.palico() ? "La caja de camaradas está llena." : "La caja de equipo está llena.")
-            : !model.hasCopy(id) ? "Falta en la caja el arma anterior." : model.money < x.price ? "Falta dinero." : "Faltan materiales.";
-    }
 
     private void act(ZaxTreeLayout.Prim p) {
         if (ui.busy) return;
-        if (looks) { lookAct(p); return; }
-        int cursor = model.cursor;
-        switch (p.action) {
-            case ZaxTreeLayout.A_SELECT:
-                if (p.arg == cursor) { buy(); break; }
-                if (model.select(p.arg)) { ui.way = model.choice(p.arg); ui.note = ""; show(SOUND_CURSOR); }
-                break;
-            case ZaxTreeLayout.A_SCROLL:
-                model.scroll(p.arg == 2 ? -3 : p.arg == 3 ? 3 : 0, p.arg == 0 ? -1 : p.arg == 1 ? 1 : 0);
-                break;
-            case ZaxTreeLayout.A_BUY: buy(); break;
-            case ZaxTreeLayout.A_WAY:
-                ui.way = ui.way == ZaxTreeModel.FORGE ? ZaxTreeModel.UPGRADE : ZaxTreeModel.FORGE;
-                ui.note = "";
-                show(SOUND_CURSOR);
-                break;
-            case ZaxTreeLayout.A_CLOSE: ZaxMod.smithyLeave(serial); return;  // (the engine leaves, as the game's own «Volver»)
-            case ZaxTreeLayout.A_MODAL:
-                ui.mode = ZaxTreeLayout.LIST;
-                ZaxMod.smithySound(serial, SOUND_CANCEL);
-                break;
-            case ZaxTreeLayout.A_OPTION: option(p.arg); break;
-            default: break;
-        }
-        rebuild();
+        lookAct(p);   // (0.0.6: the weapon tree removed)
     }
 
     // ── (0.4.58) the layered gear screen ────────────────────────────────────────────────────────────────────────
@@ -569,50 +460,5 @@ final class ZaxTreeScreen extends View {
         rebuild();
     }
 
-    /** An option of the window that asks, chosen: the way («¿Mejorar o crear?»), or yes and no to the price. */
-    private void option(int which) {
-        int cursor = model.cursor;
-        if (ui.mode == ZaxTreeLayout.CHOICE) {
-            ui.way = which == 0 ? ZaxTreeModel.UPGRADE : ZaxTreeModel.FORGE;
-            show(0);
-            confirm();
-        } else if (which == 0 && cursor != ZaxTreeModel.NONE) {
-            ui.mode = ZaxTreeLayout.LIST;
-            ui.busy = true;
-            ui.note = ui.way == ZaxTreeModel.FORGE ? "Creando…" : "Mejorando…";
-            boughtAt = SystemClock.uptimeMillis();
-            ZaxMod.treeBuy(getContext(), ui.way == ZaxTreeModel.FORGE ? 1 : 2, type, cursor);
-        } else {
-            ui.mode = ZaxTreeLayout.LIST;
-            ZaxMod.smithySound(serial, SOUND_CANCEL);
-        }
-    }
 
-    private void confirm() {
-        int id = model.cursor;
-        if (id != ZaxTreeModel.NONE && model.can && model.canBuy(id, ui.way)) {
-            ui.mode = ZaxTreeLayout.CONFIRM; ui.option = 0; ui.note = "";
-            ZaxMod.smithySound(serial, SOUND_DECIDE);
-        } else { ui.mode = ZaxTreeLayout.LIST; if (id != ZaxTreeModel.NONE) refuse(id, ui.way); }
-    }
-    private void buy() {
-        int id = model.cursor;
-        if (id == ZaxTreeModel.NONE) return;
-        if (model.palico()) {   // (0.4.57d) the game's own list makes it, with its own question (the tree comes back after)
-            ZaxTreeModel.Weapon x = model.get(id);
-            if (x != null && model.can && x.payForge()) { ui.note = ""; ZaxMod.smithyPalico(serial, id); }
-            else refuse(id, ZaxTreeModel.FORGE);
-            return;
-        }
-        if (model.hone) {   // (0.4.57d) Perfeccionamiento: the weapon chosen in its box goes on to the game's own choices
-            if (id == model.fixed) { ui.note = ""; ZaxMod.smithyHone(serial, id); }
-            else { ZaxMod.smithySound(serial, SOUND_ERROR); ui.note = "Para perfeccionar otra arma, elígela en la caja."; }
-            return;
-        }
-        ZaxMod.smithySeen(serial, id);  // (as the game's: the weapon chosen is no longer «nuevo»)
-        if (model.can && model.bothWays(id)) {
-            ui.mode = ZaxTreeLayout.CHOICE; ui.option = ui.way == ZaxTreeModel.UPGRADE ? 0 : 1; ui.note = "";
-            ZaxMod.smithySound(serial, SOUND_DECIDE);
-        } else confirm();
-    }
 }

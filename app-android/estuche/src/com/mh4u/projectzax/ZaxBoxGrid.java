@@ -34,9 +34,23 @@ final class ZaxBoxGrid {
             if(previousPage>=0 && Math.abs(px-previousPage)<=radius)return PREVIOUS;
             if(nextPage>=0 && Math.abs(px-nextPage)<=radius)return NEXT;
         }
-        if(px<x || py<y || px>=x+cellWidth*cols || py>=y+cellHeight*rows)return -1;
-        if(promptWidth>0 && Math.abs((px-x)%cellWidth-cellWidth*.5f)>promptWidth*.5f)return -1;
-        return (int)((py-y)/cellHeight)*cols+(int)((px-x)/cellWidth);
+        // (0.0.6, Zax: «cuando tocas un apartado no reconoce hasta que le des en el medio») a list of one column: its
+        // rows answer a finger a good way past the lit bar's sides too (the bar is often only as wide as the words), and
+        // from half a row above the first one to half a row under the last
+        if(cols==1 && promptWidth<=0){
+            float side=Math.max(cellWidth*.35f,cellHeight);
+            if(px<x-side || px>=x+cellWidth+side || py<y-cellHeight*.5f || py>=y+cellHeight*(rows+.5f))return -1;
+            int r=(int)Math.floor((py-y)/cellHeight);
+            return Math.max(0,Math.min(rows-1,r));
+        }
+        // (0.0.6, Zax: «considera todos los eventos táctiles») a board of several cells and the «Sí / No» plates: a third of
+        // a cell's margin round the board, the finger taken to the nearest cell; a plate answers a little past its face
+        float mx=cellWidth*.33f,my=cellHeight*.33f;
+        if(px<x-mx || py<y-my || px>=x+cellWidth*cols+mx || py>=y+cellHeight*rows+my)return -1;
+        if(promptWidth>0 && Math.abs((Math.max(x,Math.min(px,x+cellWidth*cols-1))-x)%cellWidth-cellWidth*.5f)>promptWidth*.65f)return -1;
+        int c=Math.max(0,Math.min(cols-1,(int)Math.floor((px-x)/cellWidth)));
+        int r=Math.max(0,Math.min(rows-1,(int)Math.floor((py-y)/cellHeight)));
+        return r*cols+c;
     }
     void locateValueArrows(int[] p,int w,int h){
         int cy=Math.round(y+(row+.5f)*cellHeight),length=(int)cellWidth;

@@ -16,7 +16,13 @@ public final class ZaxBuild {
      *  engine's own switch is ZAX_PRIVATE_TEST, from app/brand.json "private_test"). Any build given to anyone else is
      *  not one: the credits of the code that isn't ours (the runtime and the recompiler: CompaLarios18 and khorne-hub)
      *  are required there, so this goes back to false. */
-    public static final boolean PRUEBA_PRIVADA = false;  // (171, Zax: «crea app para visualizar» los créditos)
+    public static final boolean PRUEBA_PRIVADA = false;
+    /** (0.0.6) A test build (debuggable, for Zax) and not one to publish: set by MainActivity and ZaxJuego as they start.
+     *  In a published one the game's menus keep the base's places and «Colocar los menús del juego» is not offered. */
+    static volatile boolean depurable = false;
+    static void leer(android.content.Context c) {
+        depurable = (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }  // (171, Zax: «crea app para visualizar» los créditos)
 
     static String expectedId(Context context) throws IOException {
         try (InputStream source = context.getAssets().open("code_library_id.txt");

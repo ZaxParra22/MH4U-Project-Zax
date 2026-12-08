@@ -59,7 +59,7 @@ final class ZaxMenuArtNames {
         c = "Juego"; put(c, "functions");
         group(c, "En la caza", "fn_hunt", "Barra de vida de los monstruos", "monster_bars", "Barra de vida", "vitals_bars", "Barra de objetos", "xx_items", "Filo del arma", "weapon_sharpness",
             "Cámara suave", "smooth_camera");
-        group(c, "En el pueblo", "fn_town", "Árbol de armas", "weapon_tree", "Armadura superpuesta", "layered_gear",
+        group(c, "En el pueblo", "fn_town", "Armadura superpuesta", "layered_gear",
             "Materiales raros", "rare_exchange");
         group(c, "Diálogos y escenas", "fn_talk", "Diálogo rápido", "talk_fast", "Saltar la presentación", "skip_intro");
         group(c, "Mods", "mods_group", "Gestionar mods", "manage_mods");

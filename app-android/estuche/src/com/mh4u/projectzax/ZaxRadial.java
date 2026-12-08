@@ -48,7 +48,9 @@ public final class ZaxRadial extends FrameLayout {
      * broken picture. The resolution's own page offers the whole scale on every phone, and says so there.
      */
     static int adrenoFloor(){int f=ZaxRender.read("adreno_floor");return f>0?f:0;}
-    static int levelMin(){int min=ZaxRender.read("min");return Math.max(min,adrenoFloor());}
+    // (0.0.6, Zax: «no quiero el bug de 3x en gamas… con todas las GPU») the levels on the whole scale on every phone: an
+    // older Adreno's ×3 floor no longer lifts every level, «Mínimo» too, to ×3 and more (the engine left it in 171)
+    static int levelMin(){return ZaxRender.read("min");}
     /** The level chosen for this phone. */
     static int recommendedQuality(android.content.Context c){
         // (0.4.40) the level learned in this phone's hunts first (learnAutoQuality), else the one its hardware suggests.
@@ -62,7 +64,8 @@ public final class ZaxRadial extends FrameLayout {
         android.app.ActivityManager.MemoryInfo info=new android.app.ActivityManager.MemoryInfo();
         android.app.ActivityManager am=(android.app.ActivityManager)c.getSystemService(android.content.Context.ACTIVITY_SERVICE);
         if(am!=null)am.getMemoryInfo(info);
-        return ZaxGraphicsPreset.recommend(info.totalMem,Runtime.getRuntime().availableProcessors(),ZaxRender.read("max"));
+        int gpu=ZaxRender.read("gpu_nivel");  // (0.0.6: the GPU's own ceiling, every brand; -1 or less from an older engine)
+        return ZaxGraphicsPreset.recommend(info.totalMem,Runtime.getRuntime().availableProcessors(),ZaxRender.read("max"),gpu>=0&&gpu<=7?gpu:-1);
     }
     static boolean learnedQuality(android.content.Context c){
         return qualityPrefs(c).getInt("auto_level",-1)>=0;
@@ -647,14 +650,14 @@ public final class ZaxRadial extends FrameLayout {
             if(e.key.equals("brightness")||e.key.equals("contrast")||e.key.equals("saturation"))v-=100;
             value=v+" %";break;
         }
-        case "menu_places":{int n=ZaxMenuPlaces.changed(game);value=n==0?"Sin cambios":n==1?"1 bloque cambiado":n+" bloques cambiados";break;}  // (0.4.51)
+        case "menu_places":{int n=ZaxMenuPlaces.changed(game);value=ZaxLang.english()?(n==0?"No changes":n==1?"1 block changed":n+" blocks changed"):(n==0?"Sin cambios":n==1?"1 bloque cambiado":n+" bloques cambiados");break;}  // (0.0.6) in English too  // (0.4.51)
         // (0.4.46) Menú › Funciones
         case "gather_hold":case "horn_songs":{int v=functionRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
         case "weapon_sharpness":{int st=nativeRead("sharp_style");if(st<0)return "";value=toggleLabel(st==2);break;}  // (135; 171: the port's own blade)
         case "quick_menu":value=toggleLabel(quickOn(game));break;
         case ZaxMenuTree.QUICK_HELP:value="";break;
         case "vitals_bars":{int v=functionRead(e.key);if(v<0)return "";value=v==1?VITALS_STYLES[Math.max(0,Math.min(3,nativeRead("vitals_style")))]:toggleLabel(false);break;}  // (0.4.59)
-        case "kick":case "wheel":case "talk_fast":case "weapon_tree":case "layered_gear":case "rare_exchange":case "xx_items":value=toggleLabel(functionRead(e.key)==1);break;
+        case "kick":case "wheel":case "talk_fast":case "layered_gear":case "rare_exchange":case "xx_items":value=toggleLabel(functionRead(e.key)==1);break;
         case "voice_chat":value=!ZaxVoz.enabled(game)?toggleLabel(false):ZaxVoz.muted(game)?"Micro silenciado":"Micro abierto";break;  // (0.4.72)
         case "smooth_camera":value="Siempre activa";break;
         case "skip_intro":value="Siempre activo";break;
@@ -1774,7 +1777,6 @@ public final class ZaxRadial extends FrameLayout {
         case "kick":return ZaxMod.portKick(game)?1:0;
         case "wheel":return ZaxMod.portWheel(game)?1:0;
         case "talk_fast":return ZaxMod.fastTalkButton(game)?1:0;
-        case "weapon_tree":return ZaxMod.treeOn(game)?1:0;
         case "layered_gear":return ZaxMod.layeredOn(game)?1:0;
         case "rare_exchange":return ZaxMod.exchangeOn(game)?1:0;
         case "xx_items":return ZaxModKit.menuOn(game,ZaxModKit.UI_ITEMS_XX)?1:0;  // (0.2.0-beta: «Barra de objetos»)
@@ -1791,7 +1793,6 @@ public final class ZaxRadial extends FrameLayout {
         case "kick":ZaxMod.portKick(game,on);break;
         case "wheel":ZaxMod.portWheel(game,on);ZaxMandos.enviar(game);break;  // (0.0.1: the controller's wheel input with it)
         case "talk_fast":ZaxMod.fastTalkButton(game,on);break;
-        case "weapon_tree":ZaxMod.treeOn(game,on);break;
         case "layered_gear":ZaxMod.layeredOn(game,on);break;
         case "rare_exchange":ZaxMod.exchangeOn(game,on);break;
         case "xx_items":ZaxModKit.menuOn(game,ZaxModKit.UI_ITEMS_XX,on);break;
@@ -1865,8 +1866,6 @@ public final class ZaxRadial extends FrameLayout {
             editContents.addView(text("Un solo panel para todos los tipos: cada preset guarda ocho objetos de tu bolsa o de tu baúl, con su nombre, y el tipo elegido usa el preset en uso. En «Asignar objetos» los editas, copias, rellenas o vacías sin cambiar el de la caza.",13,DIM));
             return true;
         }
-        case "weapon_tree":
-            toggle(e.name,()->functionRead(e.key),v->functionWrite(e.key,v));return true;  // (0.4.57: it opens at the Smithy, by itself)
         case "layered_gear":
             toggle(e.name,()->functionRead(e.key),v->functionWrite(e.key,v));
             tool("Elegir aspectos","layered_gear",()->{dismiss();ZaxPanel.showLayered(game,true);});return true;
@@ -2543,7 +2542,7 @@ public final class ZaxRadial extends FrameLayout {
             public void onProgressChanged(SeekBar b,int i,boolean user){if(user){current.setText(ZaxGraphicsPreset.name(i));if(!drag)change.accept(i);}}
             public void onStopTrackingTouch(SeekBar b){drag=false;change.accept(b.getProgress());}
         });
-        if(adrenoFloor()>ZaxRender.read("min"))note("En este teléfono los niveles no bajan de ×3, porque por debajo su controlador gráfico (Adreno antiguo) puede dibujar franjas de colores. Para bajar más, usa «Resolución interna»: ahí está toda la escala.");  // (171)
+        if(adrenoFloor()>ZaxRender.read("min"))note("En este teléfono, por debajo de ×3 la imagen puede salir con franjas de colores: es un fallo de su controlador gráfico (Adreno antiguo), no del juego. Si las ves, elige un nivel o una «Resolución interna» de ×3 o más.");  // (171; 0.0.6: the levels on the whole scale)
         final boolean learned=learnedQuality(game);
         Button auto=action("Automático · "+ZaxGraphicsPreset.name(recommended)+(learned?" (ajustado en tus cacerías)":" para este teléfono"),
                 automatic?"confirm":"graphics",()->{

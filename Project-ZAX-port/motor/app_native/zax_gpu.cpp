@@ -119,3 +119,71 @@ bool zax_adreno_bandas() {
 int zax_adreno_escala(int veces, bool pedido) {
     return pedido && veces < 3 && zax_adreno_bandas() ? 3 : veces;
 }
+
+namespace {
+// The number after `marca` in `bajo` (lower case: "mali-g57 mc2", "g57"), skipping '-', ' ' and a letter prefix given
+std::string Bajo(const std::string& t) { std::string b = t; for (char& c : b) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return b; }
+int NumeroTras(const std::string& bajo, const char* marca) {
+    size_t i = bajo.find(marca);
+    if (i == std::string::npos) return -1;
+    i += std::strlen(marca);
+    while (i < bajo.size() && (bajo[i] == ' ' || bajo[i] == '-')) ++i;
+    if (i >= bajo.size() || !std::isdigit(static_cast<unsigned char>(bajo[i]))) return -1;
+    return std::atoi(bajo.c_str() + i);
+}
+// The cores a Mali or an Immortalis says it has ("mc2", "mp1"), 0 when the name does not say
+int NucleosMali(const std::string& bajo) {
+    for (const char* m : {" mc", " mp", "-mc", "-mp"}) {
+        const size_t i = bajo.find(m);
+        if (i != std::string::npos && i + 3 < bajo.size() + 1 && std::isdigit(static_cast<unsigned char>(bajo[i + 3])))
+            return std::atoi(bajo.c_str() + i + 3);
+    }
+    return 0;
+}
+int TopeAdreno(int n) {
+    if (n >= 700) return 7;                 // 7xx (Snapdragon 8 Gen 1 and after)
+    if (n >= 650) return 6;                 // 650, 660, 680, 690
+    if (n >= 640) return 5;                 // 640, 642L, 643, 644
+    if (n >= 616) return 4;                 // 616, 618, 619, 620, 630
+    if (n >= 600) return 3;                 // 605, 610, 612, 613
+    if (n >= 530) return 3;                 // 530, 540
+    if (n >= 500) return 2;                 // 505, 506, 508, 509, 510, 512
+    return 1;                               // 3xx, 4xx
+}
+int TopeMali(const std::string& bajo) {
+    if (bajo.find("immortalis") != std::string::npos) return 7;
+    int n = NumeroTras(bajo, "mali-g");
+    if (n < 0) n = NumeroTras(bajo, "mali g");
+    const int nucleos = NucleosMali(bajo);
+    int tope;
+    if (n < 0) tope = 1;                                    // Mali-T, Mali-400/450: the oldest
+    else if (n >= 900) tope = 7;                            // G925 and after
+    else if (n >= 710 && n < 800) tope = 6;                 // G710, G715, G720
+    else if (n >= 610 && n < 700) tope = 5;                 // G610, G615, G620
+    else if (n == 77 || n == 78) tope = 5;
+    else if (n == 68 || n == 76) tope = 5;
+    else if (n == 57) tope = 3;                             // Dimensity 700/6020, Unisoc T606/T616/T820, Exynos 850
+    else if (n == 72 || n == 71) tope = 2;
+    else if (n == 52) tope = 2;                             // Helio G35…G99's MC2
+    else tope = 1;                                          // G51, G31 and the like
+    if (nucleos == 1) tope = std::max(1, tope - 1);         // one core alone: a step under its family (T606's MP1)
+    else if (nucleos >= 9 && tope < 7) tope += 1;           // many cores: a step over
+    return tope;
+}
+}  // namespace
+
+int zax_gpu_nivel_tope() {
+    const std::string bajo = Bajo(LaGpu().nombre);
+    if (bajo.empty()) return 7;
+    if (const int n = NumeroAdreno(LaGpu().nombre); n >= 0) return TopeAdreno(n);
+    if (bajo.find("adreno") != std::string::npos) return 3;          // an Adreno without its number
+    if (bajo.find("mali") != std::string::npos || bajo.find("immortalis") != std::string::npos) return TopeMali(bajo);
+    if (bajo.find("powervr") != std::string::npos) {
+        if (bajo.find("bxm") != std::string::npos || bajo.find("dxt") != std::string::npos) return 3;  // newer Rogues
+        return 1;                                                    // GE8100…GE8322, GM9446: the low ones
+    }
+    if (bajo.find("xclipse") != std::string::npos) return 6;
+    if (bajo.find("maleoon") != std::string::npos) return 5;
+    return 7;
+}
+

@@ -29,6 +29,8 @@ bool ConfirmationOpen(RCtx* ctx);
 /// (0.0.1) ui006's button slots, for a talk's question (hooks' TalkAsks): bit 9 its groups are bound, bit 8 bound with
 /// both the «Yes» and the «No» plates in any of its four slots (ConfirmationOpen asks for them in the first two).
 std::uint32_t AnswerPlates(RCtx* ctx);
+/// (0.0.6) The save's own «¿Quieres guardar tu progreso?» window is up (no page of the table: its pieces seen by Frame).
+bool SaveWindowShown();
 /// (0.0.1) The four slots' kinds as they are, one byte each from the first (the log's note of a waiting talk).
 std::uint32_t PromptKinds(RCtx* ctx);
 bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route=nullptr);

@@ -18,7 +18,11 @@
 
 **[Download MH4U-Project-Zax-0.0.6.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
 
-**What's new in 0.0.6:** <!--notes-en-->Bottom screen on the main one, new full-screen menu, settings assistant and Report, game menus by touch, one panel for button size, opacity and position, graphics quality by device with a notice, drinking without stopping the locked run, and a new launcher: step-by-step guide, .cci game and .cia update, SD cards and a start screen with Play.<!--/notes-en-->
+**What's new in 0.0.6:** <!--notes-en-->Zax, the guide that walks you through every setting; everything on the main screen with the official layout; game menus by touch from the first tap and in a row; quality by your GPU; bow and bowguns without inverted aim; drinking while walking or running; no background tracking.<!--/notes-en-->
+
+> **🧭 Meet Zax, the guide.** In the port's menu (the gear), tap **Settings assistant** and choose what you want to do:
+> Zax appears in a balloon beside the right spot and walks you through it step by step, in real time, in English or
+> Spanish. **Every option of the menu, explained one by one: [TUTORIAL.md](TUTORIAL.md#english).**
 
 The official version is downloaded only from this repository, under **Releases**. Any other page, link or profile using this name is an impersonation.
 
@@ -79,7 +83,7 @@ Not here, on purpose: the game, the signing key and the compiled engine library 
 
 ## // Zax's own work
 
-<p align="center"><img src="media/obra.png" alt="Own launcher, port menu, controls, Live buttons, Rise sharpness, hunt bars, single screen, radial menu and weapon tree, network, recompilation, Motor Zax, English and Spanish" width="100%"></p>
+<p align="center"><img src="media/obra.png" alt="Own launcher, Zax the guide, port menu, controls, Live buttons, hunt bars, single screen, radial menu, network, recompilation, Motor Zax, English and Spanish" width="100%"></p>
 
 ## // Credits
 
@@ -95,12 +99,12 @@ Zax's own work:
 
 - The app and its launcher (game files, built-in file browser, news, language, update).
 - The port's menu and its whole interface.
-- The controls: Zax Control, Classic 3DS and Custom, with their button lab and macros.
+- The controls: Zax Control and Basic control, with their macros and new buttons.
 - The Live buttons of the 14 weapons.
 - Rise sharpness (the port's sharpness gauge).
 - The hunt bars: health and stamina (Rise style and Wilds style) and the monster's bar.
 - Its own single screen and the editor to place the game's menus and HUD.
-- The radial menu and the Smithy's weapon tree.
+- The radial item menu.
 - The network: rooms, servers, room chat and voice chat.
 - Recompilation on the phone.
 - Motor Zax: its own layer over the runtime, performance, shaders and graphics improvements.
@@ -182,7 +186,11 @@ Each entry is the licence text of something that goes inside the APK.
 
 **Android** disponible (0.0.6) · **PC** próximamente · **Switch** próximamente
 
-**Novedades de la 0.0.6:** <!--notes-es-->Pantalla inferior en la principal, menú nuevo a toda la pantalla, asistente de ajustes y Reporte, menús del juego al tacto, un solo panel para tamaño, opacidad y posición de los botones, calidad gráfica según el dispositivo con aviso, beber sin frenar la carrera fija, y launcher nuevo: guía paso a paso, juego .cci y update .cia, tarjetas SD y pantalla de inicio con Jugar.<!--/notes-es-->
+**Novedades de la 0.0.6:** <!--notes-es-->Zax, la guía que te lleva en cada ajuste; todo en la pantalla principal con la distribución oficial; menús del juego al toque desde el primer toque y seguidos; calidad según tu gráfica; arco y ballestas sin eje invertido; beber caminando o corriendo; sin seguimiento en segundo plano.<!--/notes-es-->
+
+> **🧭 Conoce a Zax, la guía.** En el menú del port (el engranaje), toca **Asistente de ajustes** y elige qué quieres
+> hacer: Zax aparece en un globo junto al sitio justo y te lleva paso a paso, en tiempo real, en español o en inglés.
+> **Cada opción del menú, explicada una por una: [TUTORIAL.md](TUTORIAL.md#espanol).**
 
 ### Descarga
 
@@ -245,12 +253,12 @@ Es obra propia de Zax:
 
 - La app y su lanzador (archivos del juego, explorador integrado, novedades, idioma, actualización).
 - El menú del port y toda su interfaz.
-- Los controles: Zax Control, Clásico 3DS y Custom, con su laboratorio de botones y macros.
+- Los controles: Zax Control y Control básico, con sus macros y botones nuevos.
 - Los Botones vivos de las 14 armas.
 - El Filo Rise (el medidor de filo del port).
 - Las barras de caza: vida y estamina (Estilo Rise y Estilo Wilds) y la barra del monstruo.
 - La pantalla única propia y el editor para colocar los menús y el HUD del juego.
-- El menú radial y el árbol de armas de la Herrería.
+- El menú radial de objetos.
 - La red: salas, servidores, chat de sala y chat de voz.
 - La recompilación en el teléfono.
 - El Motor Zax: su capa propia sobre el runtime, el rendimiento, los shaders y las mejoras gráficas.

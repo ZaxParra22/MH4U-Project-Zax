@@ -258,19 +258,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxMod_exchangeTrade(
 extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxMod_exchangeState(JNIEnv*, jclass) {
     return Port::Hooks::ExchangeResult();
 }
-// (0.4.44) the weapon tree: the class to read, its reading (Port::Hooks::TreeText's lines), a purchase and its result
-extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxMod_treeAsk(JNIEnv*, jclass, jint type) {
-    Port::Hooks::TreeAsk(type);
-}
-extern "C" JNIEXPORT jstring JNICALL Java_com_mh4u_projectzax_ZaxMod_treeText(JNIEnv* env, jclass) {
-    return ZaxJavaText(env, Port::Hooks::TreeText());
-}
-extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxMod_treeBuy(JNIEnv*, jclass, jint kind, jint type, jint id) {
-    Port::Hooks::TreeBuy(kind, type, id);
-}
-extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxMod_treeState(JNIEnv*, jclass) {
-    return Port::Hooks::TreeResult();
-}
+// (0.0.6, Zax: «el árbol de armas se quita y se elimina») the weapon tree's reading and purchases removed
 // (0.4.57) the weapon tree in the Smithy itself (Port::Hooks::SmithyTreeState and the rest: hooks.h)
 extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxMod_smithyState(JNIEnv*, jclass, jboolean wanted) {
     return Port::Hooks::SmithyTreeState(wanted == JNI_TRUE);

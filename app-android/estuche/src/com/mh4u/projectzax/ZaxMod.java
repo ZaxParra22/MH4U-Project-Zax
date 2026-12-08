@@ -37,10 +37,6 @@ final class ZaxMod {
     private static native String exchangeText();
     private static native void exchangeTrade(int rare, int[] items, int[] counts);
     private static native int exchangeState();
-    private static native void treeAsk(int type);
-    private static native String treeText();
-    private static native void treeBuy(int kind, int type, int id);
-    private static native int treeState();
     private static native int smithyState(boolean wanted);
     private static native String smithyKeys();
     private static native void smithyOrder(int serial, int kind, int id, int way, int sound);
@@ -399,18 +395,11 @@ final class ZaxMod {
     /** 0 none yet, 1 done, 2 not enough, 3 no room in the box, 4 not now. */
     static int tradeResult() { try { return exchangeState(); } catch (UnsatisfiedLinkError e) { return 4; } }
 
-    // ── (0.4.44) the weapon tree (the mod's, in the port: the engine reads the class and buys) ────────────────
+    // ── (0.4.44–0.0.5) the weapon tree: removed in 0.0.6; only its old switch's name stays, to clear it ─────────
     static final String PREF_TREE = "arbolDeArmas";
-    static boolean treeOn(Context c) { return c.getSharedPreferences("radial", 0).getBoolean(PREF_TREE, false); }
-    static void treeOn(Context c, boolean on) { c.getSharedPreferences("radial", 0).edit().putBoolean(PREF_TREE, on).apply(); }
+    // (0.0.6, Zax: «el árbol de armas se quita y se elimina») its switch is gone; what an older version saved under
+    // PREF_TREE is cleared at the start (ZaxMigraciones)
 
-    static void treeRead(int type) { try { treeAsk(type); } catch (UnsatisfiedLinkError ignored) {} }
-    /** (0.4.56) The engine's last reading of a class as it wrote it (ZaxTreeModel reads it), or null. */
-    static String treeRaw() { try { return treeText(); } catch (UnsatisfiedLinkError older) { return null; } }
-    /** kind 1 forge, 2 upgrade a copy in the box. */
-    static void treeBuy(Context c, int kind, int type, int id) { try { treeBuy(kind, type, id); } catch (UnsatisfiedLinkError ignored) {} }
-    /** 0 none yet, 1 done, 2 materials, 3 box full, 4 not offered or not now, 5 money, 6 no copy to upgrade. */
-    static int treeResult() { try { return treeState(); } catch (UnsatisfiedLinkError e) { return 4; } }
 
     // ── (0.4.57) the tree in the Smithy itself: a weapon class chosen in «Crear arma» opens it where the game has
     // its list (the engine's zax_smithy_tree.h; the screen is ZaxTreeScreen, shown by ZaxSmithyTree) ────────────

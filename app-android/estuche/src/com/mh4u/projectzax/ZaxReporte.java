@@ -107,8 +107,9 @@ final class ZaxReporte {
         Bitmap scene; final List<Stroke> strokes = new ArrayList<>(); final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Matrix fit = new Matrix(), back = new Matrix(); final RectF box = new RectF();
         int color = 0xffff2a2a; float width = 6; Stroke drawing; float lx, ly;
+        final boolean inGame;  // (0.0.6) opened from the game (its scene can be taken) or from the launcher
         Drawing(Activity a, Bitmap scene) {
-            super(a); this.scene = scene;
+            super(a); this.scene = scene; inGame = find(a.getWindow().getDecorView()) != null;
             pen.setStyle(Paint.Style.STROKE); pen.setStrokeCap(Paint.Cap.ROUND); pen.setStrokeJoin(Paint.Join.ROUND);
         }
         void setScene(Bitmap b) { scene = b; strokes.clear(); onSizeChanged(getWidth(), getHeight(), 0, 0); invalidate(); }
@@ -122,7 +123,8 @@ final class ZaxReporte {
             c.drawColor(0xff000000);
             if (scene == null) {
                 Paint t = new Paint(Paint.ANTI_ALIAS_FLAG); t.setColor(0xffbdbdbd); t.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity); t.setTextAlign(Paint.Align.CENTER);
-                c.drawText(L("Sin captura: sácala del juego o pon una imagen", "No screenshot: take it from the game or put an image"), getWidth() / 2f, getHeight() / 2f, t);
+                c.drawText(inGame ? L("Sin captura: sácala del juego o pon una imagen", "No screenshot: take it from the game or put an image")
+                        : L("Sin captura: pon una imagen", "No screenshot: put an image"), getWidth() / 2f, getHeight() / 2f, t);
                 Paint edge = new Paint(); edge.setStyle(Paint.Style.STROKE); edge.setColor(0xff6a6a6a); edge.setStrokeWidth(2);
                 c.drawRect(1, 1, getWidth() - 1, getHeight() - 1, edge);
                 return;
@@ -210,10 +212,13 @@ final class ZaxReporte {
             // (0.0.5c, Zax: «en el apartado de la captura, que el usuario la ponga o la saque del juego») where the picture
             // comes from: the game's scene now, an image of the phone, or none
             LinearLayout source = new LinearLayout(game); source.setGravity(Gravity.CENTER_VERTICAL); source.setPadding(0, 0, 0, dp(8));
-            source.addView(plate(L("Sacar del juego", "Take from the game"), false, v -> retake()), new LinearLayout.LayoutParams(-2, dp(34)));
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, dp(34)); sl.leftMargin = dp(6);
+            // (0.0.6) from the launcher there is no game to take a picture of: that button only in the game
+            final boolean inGame = find(game.getWindow().getDecorView()) != null;
+            if (inGame) source.addView(plate(L("Sacar del juego", "Take from the game"), false, v -> retake()), new LinearLayout.LayoutParams(-2, dp(34)));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, dp(34)); sl.leftMargin = inGame ? dp(6) : 0;
             source.addView(plate(L("Poner una imagen", "Put an image"), false, v -> pickImage()), sl);
-            source.addView(plate(L("Quitar", "Remove"), false, v -> setScene(null)), new LinearLayout.LayoutParams(sl));
+            LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-2, dp(34)); ql.leftMargin = dp(6);
+            source.addView(plate(L("Quitar", "Remove"), false, v -> setScene(null)), ql);
             HorizontalScroll ss = new HorizontalScroll(game); ss.addView(source);
             left.addView(ss, new LinearLayout.LayoutParams(-1, -2));
             left.addView(drawing, new LinearLayout.LayoutParams(-1, 0, 1));

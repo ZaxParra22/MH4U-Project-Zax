@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdlib>
 #include "zax_heat.h"
+#include "zax_gpu.h"  // (0.0.6: gpu_nivel)
 #include "zax_scale_governor.h"
 #include "zax_arranque.h"
 #include "zax_upscale.h"
@@ -216,6 +217,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxRender_read(JNIEnv
     if (key=="dynamic_fps") return zax_render::adaptive_fps.load();
     if (key=="min") return zax_render::minimum();
     if (key=="adreno_floor") return zax_render::adreno_floor();  // (171: 12 on a phone with the Adreno fix, else 0)
+    if (key=="gpu_nivel") return zax_gpu_nivel_tope();  // (0.0.6: the highest quality level this GPU holds, 0..7)
     if (key=="max") return zax_render::maximum();
     if (key=="actual") return mh4n::zaxActiveScale.load();
     if (key=="width" || key=="height") {

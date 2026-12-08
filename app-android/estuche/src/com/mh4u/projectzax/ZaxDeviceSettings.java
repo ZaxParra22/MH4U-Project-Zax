@@ -263,7 +263,9 @@ final class ZaxDeviceSettings {
             String[] f=state.split("\\|");
             boolean on=f.length>0&&f[0].equals("1"),in=f.length>1&&f[1].equals("1");
             int members=f.length>2?parse(f[2]):0,slots=f.length>3?parse(f[3]):0,ping=f.length>4?parse(f[4]):-1;
-            String label=!on?"Red apagada":in?"Sala "+members+(slots>0?"/"+slots:"")+(ping>=0?" · "+ping+" ms":""):"En línea";
+            // (0.0.6) in English too: «En línea» stayed in Spanish beside «Battery»
+            boolean en=ZaxLang.english();
+            String label=!on?(en?"Network off":"Red apagada"):in?(en?"Room ":"Sala ")+members+(slots>0?"/"+slots:"")+(ping>=0?" · "+ping+" ms":""):(en?"Online":"En línea");
             int color=!on?ZaxRedIconos.GRIS:in?ZaxRedIconos.VERDE:0xfffff5d9;
             if(line.length()>0)line.append("  ·  ");
             int start=line.length();

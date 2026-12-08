@@ -5,8 +5,8 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 /**
- * (0.4.57, Motor Zax; Zax: «no lo quiero en botón, quiero al interactuar con las herrerías, según lo que el mod
- * funciona») The weapon tree of the Smithy: when the engine says a weapon class was chosen in «Crear arma»
+ * (0.0.6) The weapon tree of the port was removed (Zax: «se quita y se elimina»); what stays here is the Smithy's layered
+ * gear line and looks screen. Before: (0.4.57, Motor Zax) the weapon tree of the Smithy: when the engine says a weapon class was chosen in «Crear arma»
  * (zax_smithy_tree.h: the Smithy is in the tree's own state), the tree's screen goes up over the game, where the game
  * has its list, and comes down when the engine says the Smithy left it. Nothing here is a button: the game's own menu
  * opens it and the game's own keys move it.
@@ -17,11 +17,7 @@ final class ZaxSmithyTree {
     private ZaxSmithyTree() {}
 
     static final String TAG = "zax-arbol";
-    private static ZaxTreeScreen screen;
-    private static int shown = -1;      // the engine's number of the tree on the screen
     private static boolean pieces;      // the game's pieces asked for (once in the Smithy with the switch on)
-    private static int lastState = Integer.MIN_VALUE;   // (the log: a line each time what the engine says changes)
-    private static boolean lastOn;
     // (0.4.58) the layered gear screen's looks (the same screen, its looks mode), while the engine shows them
     private static ZaxTreeScreen looksScreen;
     private static int looksShown = -1, lastLooks = Integer.MIN_VALUE;
@@ -61,7 +57,6 @@ final class ZaxSmithyTree {
         }
     }
 
-    /** `on`: «Árbol de armas» is on (and the game has no tree of its own). */
     /** (0.4.58) The layered gear screen's looks over the game, where it has its list, while the engine shows them. */
     private static void looks(Activity game) {
         int state = ZaxMod.smithyLooks();
@@ -93,46 +88,15 @@ final class ZaxSmithyTree {
         looksShown = -1;
     }
 
+    /** (0.0.6, Zax: «el árbol de armas se quita y se elimina, que sólo esté el del juego») The weapon tree's own screen
+     *  is gone: the engine is told it is not wanted (the Smithy keeps the game's own list) and only the layered gear's
+     *  line and looks, which share this poll, are left. */
     static void poll(Activity game, boolean on) {
         line(game);
         looks(game);
-        int state = ZaxMod.smithy(on);
-        if (state != lastState || on != lastOn) {
-            android.util.Log.i(TAG, "motor " + (state < 0 ? "sin el árbol" : Integer.toHexString(state)) + ", función "
-                + (on ? "encendida" : "apagada") + ", pantalla " + (screen == null ? "no" : screen.getParent() == null ? "suelta" : "puesta"));
-            lastState = state;
-            lastOn = on;
-        }
-        if (state < 0) return;  // (an engine without it)
-        int open = state & 3, type = state >> 8 & 0xff, serial = state >>> 16;
-        boolean inSmithy = (state & 4) != 0;
-        if (on && inSmithy && !pieces) {  // (read on the engine's own threads: there when a class is chosen)
-            pieces = true;
-            try { ZaxGameSheets.ready(); ZaxGameArt.ready(); } catch (RuntimeException | UnsatisfiedLinkError ignored) {}
-        }
-        if (!on || open == 0 || game.isFinishing()) { remove(); return; }
-        if (screen != null && shown == serial && screen.getParent() != null) return;
-        remove();
-        FrameLayout host = game.findViewById(android.R.id.content);
-        if (host == null) { android.util.Log.w(TAG, "sin sitio para el árbol"); return; }
-        screen = new ZaxTreeScreen(game, type, serial);
-        shown = serial;
-        // (0.0.2) under the port's controls, so their pad, Confirmar, Volver and page keys show over the tree
-        int below = -1;
-        for (int i = 0; i < host.getChildCount(); i++) if (host.getChildAt(i) instanceof ZaxMotorControls) { below = i; break; }
-        host.addView(screen, below, new FrameLayout.LayoutParams(-1, -1));
-        android.util.Log.i(TAG, "árbol puesto: clase " + type + ", número " + serial + ", en " + host.getClass().getSimpleName()
-            + " con " + host.getChildCount() + " vistas, " + host.getWidth() + "x" + host.getHeight());
+        ZaxMod.smithy(false);
     }
 
-    /** (0.0.2) The tree is on the screen: the controls show its keys. */
-    static boolean up() { return screen != null && screen.getParent() != null; }
-
-    private static void remove() {
-        if (screen == null) return;
-        android.util.Log.i(TAG, "árbol quitado (número " + shown + ")");
-        if (screen.getParent() instanceof ViewGroup) ((ViewGroup) screen.getParent()).removeView(screen);
-        screen = null;
-        shown = -1;
-    }
+    /** No tree any more: the controls never show its keys. */
+    static boolean up() { return false; }
 }

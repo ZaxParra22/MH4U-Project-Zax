@@ -8,12 +8,12 @@ Zax, autor del proyecto. github.com/ZaxParra22
 Es obra propia de Zax:
 - La app y su lanzador (archivos del juego, explorador integrado, novedades, idioma, actualización).
 - El menú del port y toda su interfaz.
-- Los controles: Zax Control, Clásico 3DS y Custom, con su laboratorio de botones y macros.
+- Los controles: Zax Control y Control básico, con sus macros y botones nuevos.
 - Los Botones vivos de las 14 armas.
 - El Filo Rise (el medidor de filo del port).
 - Las barras de caza: vida y estamina (Estilo Rise y Estilo Wilds) y la barra del monstruo.
 - La pantalla única propia y el editor para colocar los menús y el HUD del juego.
-- El menú radial y el árbol de armas de la Herrería.
+- El menú radial de objetos.
 - La red: salas, servidores, chat de sala y chat de voz.
 - La recompilación en el teléfono.
 - El Motor Zax: su capa propia sobre el runtime, el rendimiento, los shaders y las mejoras gráficas.

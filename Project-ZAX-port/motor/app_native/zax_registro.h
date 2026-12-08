@@ -17,6 +17,12 @@ const char* zax_reloj(void);
 // The same into `out`, with no thread-local buffer (for a crash's report)
 void zax_reloj_en(char* out, size_t size);
 
+// (0.0.6, Zax: «que no esté presente el seguimiento de recursos o de actividades, que esté apagado en la versión
+// pública») The tracking: off unless the app turns it on ([Log] Tracking, written only by a test build). Off: no minute
+// lines ([perf], [mem], the frame intervals, the build ids), no frame intervals kept and only warnings and errors in
+// log.txt; the memory valve (zax_pace_watch.c) still runs, silently.
+void zax_seguimiento_poner(int on);
+int zax_seguimiento(void);
 // One of the game's frame intervals, as the presenting loop sees it (zax_main.cpp)
 void zax_registro_intervalo(uint64_t ns);
 // Once a minute (zax_pace_watch.c): «frame intervals p50 33.4, p90 33.6, p99 50.1, the longest 120.3 ms; 2 over 100 ms»

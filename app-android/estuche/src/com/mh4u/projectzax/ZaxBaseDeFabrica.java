@@ -38,17 +38,21 @@ final class ZaxBaseDeFabrica {
      *  (an older base-zax.json carried Zax's own). */
     static boolean delJugador(String key) { return key.matches("ruedaObjetos[0-9]*|ruedaNombre[0-9]*"); }
 
+    /** The base itself (assets/base-zax.json). */
+    static JSONObject leer(Context c) throws java.io.IOException, org.json.JSONException {
+        try (InputStream in = c.getAssets().open("base-zax.json")) {
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            byte[] chunk = new byte[16384];
+            for (int n; (n = in.read(chunk)) != -1;) all.write(chunk, 0, n);
+            return new JSONObject(new String(all.toByteArray(), StandardCharsets.UTF_8));
+        }
+    }
+
     /** True when the base was put. */
     static boolean ponerSiHaceFalta(Context c) {
         try {
             if (ZaxRespaldoAjustes.tieneAjustes(c)) return false;
-            JSONObject base;
-            try (InputStream in = c.getAssets().open("base-zax.json")) {
-                ByteArrayOutputStream all = new ByteArrayOutputStream();
-                byte[] chunk = new byte[16384];
-                for (int n; (n = in.read(chunk)) != -1;) all.write(chunk, 0, n);
-                base = new JSONObject(new String(all.toByteArray(), StandardCharsets.UTF_8));
-            }
+            JSONObject base = leer(c);
             int n = 0;
             JSONObject prefs = base.optJSONObject("prefs");
             if (prefs != null) for (Iterator<String> files = prefs.keys(); files.hasNext();) {

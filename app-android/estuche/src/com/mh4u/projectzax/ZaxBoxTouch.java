@@ -247,6 +247,9 @@ final class ZaxBoxTouch {
                            sameMenu && viewport() && crop.equals(source) && frame.equals(entire) &&
                            surface==sampledSurface && nativeViewport.equals(projection)){
                             grid=observed;gridSurface=sampledSurface;boardTicket=ticket;boardKey=key;sampledCrop.set(source);sampledFrame.set(entire);sampledViewport.set(projection);
+                            // (0.0.6) a menu whose looks find no board: counted, so its fingers go on to the game (touch)
+                            if(observed==null){if(noBoardKey!=key){noBoardKey=key;noBoardLooks=0;}noBoardLooks++;}
+                            else if(noBoardKey==key){noBoardKey=0;noBoardLooks=0;}
                             seen=SystemClock.uptimeMillis();
                             arrows=pageArrows;
                             if(seekY>=0 && observed!=null)ui.post(this::seekStep);
@@ -268,6 +271,7 @@ final class ZaxBoxTouch {
     }
     /** A look again at the menu that is up (sample() keeps a fresh look of an engine's menu as it is). */
     private long lastRefresh,menuSince;
+    private int noBoardKey,noBoardLooks;  // (0.0.6) the menu whose looks found no board, and how many times in a row
     private void refresh(){
         long now=SystemClock.uptimeMillis();
         if(now-lastRefresh<300)return;
@@ -470,7 +474,10 @@ final class ZaxBoxTouch {
            !locate(downX,downY) || !inverse.equals(touchTransform)){return;}
         int target=cell(downX,downY);
 
-        if(target==-1 || target!=cell(upX,upY))return;
+        // (0.0.6, Zax: «considera todos los eventos táctiles») a finger that slid a little before it lifted (into the
+        // next cell, or out of the board) is still a tap on the cell it went down on
+        if(target==-1)return;
+        if(target!=cell(upX,upY) && Math.hypot(upX-downX,upY-downY)>slop*2.5f)return;
         int page=grid.pageKey(target);
         if(page!=0){
             if(pagePressed)return;
@@ -591,12 +598,26 @@ final class ZaxBoxTouch {
             // (0.0.5c, Zax: «el touch en los interfaces solo es de un paso… cuando entro y salgo ya no funciona»; found on his
             // phone: the item box's sets, a menu the engine named but whose board no look could find, kept every finger
             // and gave none to the game) no board seen for this menu: the finger goes on to the game, and a look is taken
-            if(!known){sample();return false;}
+            // (0.0.6, Zax: «no me responde como se debe en un principio… sólo un toque, al segundo deja de funcionar… que
+            // permita muchos toques, incluso saliendo o entrando al panel») a menu just opened or come back to, whose board
+            // no look has found yet: the finger is kept and a look taken now; the tap acts on the board as the look finds
+            // it (finish, from the look's end). Only a menu whose looks keep finding no board gives the finger to the game.
+            if(!known){
+                // (a menu sliding in shows no board for its first looks: only after four empty looks, or two once the
+                // menu's first 4 s are over, is it taken for a menu with no board)
+                if(noBoardKey==menuKey(token) && (noBoardLooks>=4 || (noBoardLooks>=2 && SystemClock.uptimeMillis()-menuSince>=4000))){sample();return false;}
+                touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
+                touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
+                downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
+                released=false;deadline=SystemClock.uptimeMillis()+1500;
+                sample();
+                return true;
+            }
             if(known && cell(e.getX(),e.getY())==-1){return false;}
             touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
             touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
             downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
-            released=false;deadline=SystemClock.uptimeMillis()+900;
+            released=false;deadline=SystemClock.uptimeMillis()+1500;  // (0.0.6: a slower tap too; 900 ms before)
             if(!ready)sample();
             return true;
         }
@@ -611,13 +632,14 @@ final class ZaxBoxTouch {
         }
         if(action==MotionEvent.ACTION_MOVE){
             int i=e.findPointerIndex(touchId);
-            if(i<0 || Math.hypot(e.getX(i)-downX,e.getY(i)-downY)>slop)fingerTicket=0;
+            // (0.0.6) a finger that moves a little is still a tap: up to three times the system's slop
+            if(i<0 || Math.hypot(e.getX(i)-downX,e.getY(i)-downY)>slop*3)fingerTicket=0;
         }else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL)fingerTicket=0;
         if(action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_UP){
 
             if(action==MotionEvent.ACTION_UP && fingerTicket!=0 && mode==live.getAsInt()){
                 upX=e.getX();upY=e.getY();
-                released=Math.hypot(upX-downX,upY-downY)<=slop;
+                released=Math.hypot(upX-downX,upY-downY)<=slop*3;
                 if(released){finish();if(released)sample();}
             }
             touchId=-1;
