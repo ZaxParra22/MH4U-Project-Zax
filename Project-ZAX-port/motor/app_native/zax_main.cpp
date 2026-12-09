@@ -682,6 +682,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxBoxTouch_readCurso
     if (ticket != 0) env->SetIntArrayRegion(resultado, 0, 4, datos);
     return ticket;
 }
+// (0.0.6 prueba 373) the Smithy is up: ZaxBoxTouch leaves its rows alone (Zax: no touch on its list's rows, the rest as it was)
+extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxBoxTouch_smithy(JNIEnv*, jclass) {
+    return Port::OneScreen::SmithyShown() ? JNI_TRUE : JNI_FALSE;
+}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxBoxTouch_pick(JNIEnv*, jclass, jint serie, jint destino) {
     return Port::Hooks::QueueDirectMenu(serie, destino);
 }

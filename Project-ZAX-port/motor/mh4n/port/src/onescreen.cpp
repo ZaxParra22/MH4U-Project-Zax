@@ -91,6 +91,9 @@ struct ButtonZone { MenuTouch touch; float left, top, right, bottom; int bit; };
 std::vector<ButtonZone> button_zones;  // (under menu_input_mutex)
 std::atomic<bool> bare_touch_screen{false};
 std::atomic<bool> save_window{false};  // (0.0.6) SaveWindowShown(), Frame's
+// (0.0.6 prueba 375, Zax: «apaga los eventos táctiles de herrería, solo herrería») the Smithy is up (Frame's smithy_now):
+// ZaxBoxTouch leaves its list's rows alone; nothing else changes (no place, no piece, no other touch)
+std::atomic<bool> smithy_shown{false};
 std::atomic<bool> creation_plates{false};  // (171) CreationPlatesOnTop(), Frame's
 /// (132) `groups` is swapped with the published ones: the caller gets the last list back, to fill again (no new memory)
 void PublishMenuTouch(const MenuTouch& input, std::vector<RoutedGroup>& groups) {
@@ -1055,6 +1058,7 @@ void GiveAllBack(RCtx* ctx) {
     part_notes.clear();
     panel_groups.clear();  // (154: their notes are given back above)
     notes.clear();
+    smithy_shown.store(false, std::memory_order_relaxed);  // (prueba 375)
     moves.clear();
     cuts.clear();
     right_edge.clear();
@@ -1242,6 +1246,7 @@ std::string TakeTouchLog() {
 }
 bool CreationPlatesOnTop() { return creation_plates.load(std::memory_order_relaxed); }
 bool SaveWindowShown() { return save_window.load(std::memory_order_relaxed); }
+bool SmithyShown() { return smithy_shown.load(std::memory_order_relaxed); }
 int TouchButton(float x, float y, bool waiting) {
     {
         std::lock_guard lock(menu_input_mutex);
@@ -2399,6 +2404,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 (chosen[0] < 0 && chosen[1] < 0 && chosen[2] < 0 &&
                  std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
                  std::find(unknown_shown.begin(), unknown_shown.end(), 0xC1DC38C6u) != unknown_shown.end());
+            smithy_shown.store(smithy_now, std::memory_order_relaxed);  // (prueba 375)
             for (u32 i = 0; !creating && (!hunting || hunt_menu) && !title_menus && !loading && i < count; ++i) {
                 const u32 group = rd32(ctx, list + 4 * i);
                 if (group == 0 || topped.count(group) != 0 || now.count(group) != 0) continue;
