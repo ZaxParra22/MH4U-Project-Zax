@@ -1268,6 +1268,18 @@ void UpdateRegion(RCtx* ctx, RFunc original) {
     if (it != owner_regions.end() && it->y0 == y0 && it->y1 == y1) {
         return; // moved already
     }
+    // (0.0.6 prueba 380, Zax: «corrige la espada»; prueba 379's measure: the Smithy's weapon view comes as rows 352-528 of
+    // 536) its owner counts it from the far edge of the wider picture, so it lands half the extra rows (68) off the HUD box
+    // that frames it, which is centred: brought back by those rows, once, the weapon is drawn inside its box again
+    const u32 half = (rows - TOP_ROWS) / 2;
+    if (y0 <= y1 && y1 > TOP_ROWS && y1 <= rows && y0 >= half && (y1 - y0) < TOP_ROWS) {
+        const u32 new_y0 = y0 - half, new_y1 = y1 - half;
+        wr32(ctx, viewport + VIEWPORT_Y0, new_y0);
+        wr32(ctx, viewport + VIEWPORT_Y1, new_y1);
+        if (it == owner_regions.end()) owner_regions.push_back({viewport, new_y0, new_y1});
+        else it->y0 = new_y0, it->y1 = new_y1;
+        return;
+    }
     if (y0 > y1 || y1 > TOP_ROWS) {
         return; // not a region of the native 400 rows
     }

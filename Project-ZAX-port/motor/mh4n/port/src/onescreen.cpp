@@ -2555,6 +2555,26 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                         line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's backdrop (priority {}):{}", lowest, names);
                     }
                 }
+                {   // (prueba 380, a measure: the orange edge is not among those) every group the Smithy shows on the top
+                    // screen, the table's too: hash, priority, moved or not, said when the set changes
+                    static std::vector<u32> said_all;
+                    std::vector<u32> all;
+                    std::string names;
+                    for (u32 i = 0; i < count; ++i) {
+                        const u32 group = rd32(ctx, list + 4 * i);
+                        if (group == 0) continue;
+                        const u32 flags = rd32(ctx, group + GROUP_FLAGS);
+                        if (!(flags & GROUP_SHOWN) || (flags & VIEW_MASK) >> VIEW_SHIFT != VIEW_TOP) continue;
+                        const u32 hash = rd32(ctx, group);
+                        all.push_back(hash);
+                        names += fmt::format(" {:08X}/{}{}", hash, (rd32(ctx, group + GROUP_ORDER) & PRIORITY_MASK) >> PRIORITY_SHIFT,
+                                             NameIndex(hash) >= 0 ? "k" : "");
+                    }
+                    if (all != said_all) {
+                        said_all = all;
+                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's top screen:{}", names);
+                    }
+                }
                 for (const auto& [back, back_hash] : backs) {
                     bool hid = false;
                     Place same{};
