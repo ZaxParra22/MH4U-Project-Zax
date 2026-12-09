@@ -1247,6 +1247,9 @@ std::string TakeTouchLog() {
 bool CreationPlatesOnTop() { return creation_plates.load(std::memory_order_relaxed); }
 bool SaveWindowShown() { return save_window.load(std::memory_order_relaxed); }
 bool SmithyShown() { return smithy_shown.load(std::memory_order_relaxed); }
+// (prueba 382) the top screen's width on the phone (hooks' WideRows, 0 when not wide): how far past 0-400 a piece is seen
+std::atomic<std::uint32_t> wide_rows{0};
+void SetWideRows(std::uint32_t rows) { wide_rows.store(rows, std::memory_order_relaxed); }
 int TouchButton(float x, float y, bool waiting) {
     {
         std::lock_guard lock(menu_input_mutex);
@@ -2287,7 +2290,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 own.scale = base.scale * u->second.scale;
                 own.tx[0] = own.tx[1] = u->second.scale * base.tx[1] + u->second.dx;
                 own.ty = u->second.scale * base.ty + u->second.dy;
-                if (keep_inside) {
+                if (keep_inside && !editing) {  // (prueba 382: «no se pueden acomodar a los cantos»: not while he places it)
                     float bl = 0, bt = 0, br = 320, bb = 240;
                     const auto* surface = std::lower_bound(std::begin(eligible), std::end(eligible), hash,
                         [](const Bounds& b, u32 h) { return b.hash < h; });
@@ -2296,7 +2299,10 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     const float l = (bl - 160) * own.scale + 200 + own.tx[1], r = (br - 160) * own.scale + 200 + own.tx[1];
                     const float t = (bt - 120) * own.scale + 120 + own.ty, b = (bb - 120) * own.scale + 120 + own.ty;
                     float dx = 0, dy = 0;
-                    if (r - l <= 400) dx = l < 0 ? -l : (r > 400 ? 400 - r : 0);
+                    // (prueba 382) the edges are the phone's, the wider picture's: past 0-400 by half the extra rows each side
+                    const std::uint32_t wr = wide_rows.load(std::memory_order_relaxed);
+                    const float lo = wr > 400 ? -(static_cast<float>(wr) - 400) / 2 : 0, hi = 400 - lo;
+                    if (r - l <= hi - lo) dx = l < lo ? lo - l : (r > hi ? hi - r : 0);
                     if (b - t <= 240) dy = t < 0 ? -t : (b > 240 ? 240 - b : 0);
                     own.tx[0] = own.tx[1] = own.tx[1] + dx;
                     own.ty += dy;

@@ -1054,6 +1054,7 @@ void Frame(RCtx* ctx, RFunc original) {
     static const bool onescreen_no_cut = std::getenv("MH4N_ONESCREEN_NO_CUT") != nullptr;
     OneScreen::SetPictureRows(WideRows() > TOP_ROWS ? WideRows() : TOP_ROWS);  // (130: the town's pieces at its edge)
     PushExtracts();  // (155: the target camera's and the Signal's panels for the top screen, below)
+    OneScreen::SetWideRows(WideRows());  // (0.0.6 prueba 382)
     if (const std::string line = OneScreen::Frame(ctx, options.single_screen && GameFunctionsKnown(),
                                                   WideRows() > TOP_ROWS && !onescreen_no_cut,
                                                   options.single_screen && GameFunctionsKnown() && CreatingCharacter(ctx));

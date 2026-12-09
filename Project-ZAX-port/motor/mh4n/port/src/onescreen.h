@@ -33,6 +33,8 @@ std::uint32_t AnswerPlates(RCtx* ctx);
 bool SaveWindowShown();
 /// (0.0.6 prueba 375) The Smithy is up on the one screen (Frame's): its rows and its loose page take no touch.
 bool SmithyShown();
+/// (0.0.6 prueba 382) hooks' WideRows each frame: the phone's edges for the pieces kept inside at the Smithy.
+void SetWideRows(std::uint32_t rows);
 /// (0.0.1) The four slots' kinds as they are, one byte each from the first (the log's note of a waiting talk).
 std::uint32_t PromptKinds(RCtx* ctx);
 bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route=nullptr);
