@@ -641,13 +641,15 @@ final class ZaxBoxTouch {
         if(hintBusy || now-hintSeen<700 || !owner.isShown() || !viewport())return;
         // (0.0.6 prueba 365: the Smithy's «X Ver pantalla / Y Habilidades», a small piece, had its X and Y under 11 pixels
         // on a copy 480 high, and none was found) a copy 600 pixels high
-        final int height=Math.round(600f*crop.height()/projectedHeight);
-        final int width=Math.round(height*crop.width()/(float)crop.height());
-        if(width<72 || width>4500 || height<28 || height>604)return;
+        // (prueba 366) the whole picture, not only the game's: a piece the player moved past it is looked for too
+        final Rect whole=new Rect(0,0,frame.width(),frame.height());
+        final int height=Math.round(600f*whole.height()/projectedHeight);
+        final int width=Math.round(height*whole.width()/(float)whole.height());
+        if(width<72 || width>4500 || height<28 || height>1400)return;
         if(hintBitmap==null || hintBitmap.getWidth()!=width || hintBitmap.getHeight()!=height){
             hintBitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);hintPixels=new int[width*height];
         }
-        final Rect source=new Rect(crop);final SurfaceView from=surface;final Bitmap into=hintBitmap;final int[] pixels=hintPixels;
+        final Rect source=whole;final SurfaceView from=surface;final Bitmap into=hintBitmap;final int[] pixels=hintPixels;
         hintBusy=true;hintSeen=now;
         try{
             capture.request(from,source,into,result->{
@@ -657,7 +659,9 @@ final class ZaxBoxTouch {
                     int[] found;
                     try{found=ZaxHints.find(pixels,width,height);}catch(RuntimeException e){found=new int[0];}
                     final int[] boxes=found;
-                    ui.post(()->{hintBoxes=boxes;hintCrop.set(source);hintSurface=from;hintW=width;hintH=height;
+                    ui.post(()->{
+                        if(boxes.length!=hintBoxes.length)L("avisos del juego: "+boxes.length/5+" en la copia "+width+"x"+height+" de "+source.toShortString()+" (superficie "+frame.width()+"x"+frame.height()+")");
+                        hintBoxes=boxes;hintCrop.set(source);hintSurface=from;hintW=width;hintH=height;
                         hintBusy=false;hintSeen=SystemClock.uptimeMillis();});
                 });
             },ui);
@@ -667,7 +671,8 @@ final class ZaxBoxTouch {
      *  {left, top, right, bottom}, or null when the game does not show it. */
     float[] hintRect(int button){
         int[] b=hintBoxes;
-        if(b.length==0 || SystemClock.uptimeMillis()-hintSeen>1500 || !viewport() || surface!=hintSurface || !crop.equals(hintCrop))return null;
+        if(b.length==0 || SystemClock.uptimeMillis()-hintSeen>1500 || !viewport() || surface!=hintSurface ||
+           hintCrop.width()!=frame.width() || hintCrop.height()!=frame.height())return null;
         for(int i=0;i+4<b.length;i+=5){
             if(b[i+4]!=button)continue;
             from.reset();to.reset();ZaxGameSurfaceRelay.toRoot(owner,from);ZaxGameSurfaceRelay.toRoot(surface,to);
@@ -675,8 +680,8 @@ final class ZaxBoxTouch {
             if(!from.invert(back))return null;
             back.preConcat(to);  // (the surface's pixels to the owner's)
             float sx=surface.getWidth()/(float)frame.width(),sy=surface.getHeight()/(float)frame.height();
-            float[] pts={(crop.left+b[i]*crop.width()/(float)hintW)*sx,(crop.top+b[i+1]*crop.height()/(float)hintH)*sy,
-                         (crop.left+b[i+2]*crop.width()/(float)hintW)*sx,(crop.top+b[i+3]*crop.height()/(float)hintH)*sy};
+            float[] pts={b[i]*frame.width()/(float)hintW*sx,b[i+1]*frame.height()/(float)hintH*sy,
+                         b[i+2]*frame.width()/(float)hintW*sx,b[i+3]*frame.height()/(float)hintH*sy};
             back.mapPoints(pts);
             return new float[]{Math.min(pts[0],pts[2]),Math.min(pts[1],pts[3]),Math.max(pts[0],pts[2]),Math.max(pts[1],pts[3])};
         }
@@ -686,8 +691,10 @@ final class ZaxBoxTouch {
     int hintAt(float x,float y){
         int[] b=hintBoxes;
         if(b.length==0 || SystemClock.uptimeMillis()-hintSeen>1500 || !viewport() || surface!=hintSurface ||
-           !crop.equals(hintCrop) || !locate(x,y))return 0;
-        float ix=(point[0]-crop.left)*hintW/crop.width(),iy=(point[1]-crop.top)*hintH/crop.height();
+           hintCrop.width()!=frame.width() || hintCrop.height()!=frame.height())return 0;
+        locate(x,y);  // (its point on the surface, inside the game's picture or not)
+        if(point[0]<0 || point[1]<0 || point[0]>=frame.width() || point[1]>=frame.height())return 0;
+        float ix=point[0]*hintW/frame.width(),iy=point[1]*hintH/frame.height();
         int best=0;float near=Float.MAX_VALUE;
         for(int i=0;i+4<b.length;i+=5){
             if(ix<b[i] || ix>b[i+2] || iy<b[i+1] || iy>b[i+3])continue;
