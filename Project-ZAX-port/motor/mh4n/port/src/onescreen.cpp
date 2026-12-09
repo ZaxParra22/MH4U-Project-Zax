@@ -2414,7 +2414,12 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     const auto it = notes.find(group);
                     const char* id = BlockId(Table::kNames[n].block);
                     const bool touch_game = (flags & GROUP_SHOWN) && it != notes.end() && it->second.game_view == VIEW_TOUCH;
-                    if (!touch_game || hash == 0x3A59C5D9u) {
+                    // (0.0.6 prueba 359, Zax at the Smithy with the touch screen's picture on: «fíjate los recursos de la
+                    // pantalla inferior, tráelo a la principal»: its cross carries «X Ver pantalla / Y Habilidades» there)
+                    // the cross comes too, a piece like the rest: shown at first at the Smithy's lists, the equipment box
+                    // and the talismans (the table's screens 38 to 40), hidden at first elsewhere (shown from «Ocultos»)
+                    const bool cross = hash == 0x3A59C5D9u;
+                    if (!touch_game) {
                         // (a measure: a table's group shown by the game and left below, named once in the log)
                         static std::unordered_set<u32> left_told;
                         if (touch_game && left_told.size() < 96 && left_told.insert(hash).second)
@@ -2424,7 +2429,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                         continue;
                     }
                     backdrop = std::strstr(id, "_bg") != nullptr || std::strstr(id, "uraita") != nullptr ||
-                               std::strstr(id, "_bace") != nullptr;
+                               std::strstr(id, "_bace") != nullptr || (cross && !(chosen[1] >= 38 && chosen[1] <= 40));
                 }
                 if (keyboard_open && IsPlate(hash)) continue;
                 if (!(flags & GROUP_SHOWN)) continue;
