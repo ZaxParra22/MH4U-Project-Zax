@@ -2269,10 +2269,17 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         const auto world_icon = [](u32 h) {  // (ui430's online, offline and ad hoc marks: over the map's corner)
             return h == 0xEC74676Bu || h == 0x8D1D570Bu || h == 0x70741515u;
         };
+        // (0.0.6 prueba 372, Zax at another Smithy's «Comprar»: «que sean independientes, aquí de una forma, allá de
+        // otra») the game draws the Smithy's «X Ver pantalla / Y Habilidades» (ui006_key_assign) in another place on
+        // the purchase list (the table's screen 39) than on the others: the place he gave it there took it past the
+        // left edge here. On that screen it has a place of its own (its key 0x5B39BB3F), the one of the others untouched
+        const auto piece_key = [&](u32 hash) -> u32 {
+            return hash == 0xA45BBB3Fu && chosen[1] == 39 ? 0x5B39BB3Fu : hash ^ kPieceKey;
+        };
         const auto independent = [&](u32 hash, bool& hid, const Place& base) {
             Place own = base;  // (the default this piece starts from)
             hid = std::find(std::begin(kHiddenAtFirst), std::end(kHiddenAtFirst), hash) != std::end(kHiddenAtFirst);
-            if (const auto u = users.find(hash ^ kPieceKey); u != users.end() && u->second.scale > 0) {
+            if (const auto u = users.find(piece_key(hash)); u != users.end() && u->second.scale > 0) {
                 hid = u->second.mode == UserMode::Hidden;
                 own.scale = base.scale * u->second.scale;
                 own.tx[0] = own.tx[1] = u->second.scale * base.tx[1] + u->second.dx;
@@ -2451,7 +2458,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 if (note.game_view != VIEW_TOUCH) continue;
                 bool hid = false;
                 const Place own = independent(hash, hid, hash == 0x0FC2D1CBu ? world_bar : world_icon(hash) ? world : panel);
-                if (backdrop && users.find(hash ^ kPieceKey) == users.end()) {  // (a board behind: hidden at first)
+                if (backdrop && users.find(piece_key(hash)) == users.end()) {  // (a board behind: hidden at first)
                     hid = true;
                     for (OwnPiece& o : own_pieces) if (o.hash == hash) o.hidden = true;
                 }
@@ -2560,7 +2567,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             if (o.hash == 0xF5D23813u) continue;  // (0.0.5c: «Info de jugador» is in its pieces, kParts)
             const int d = DynIndex(o.hash, true);
             if (d < 0) continue;
-            const u32 key = o.hash ^ kPieceKey;
+            const u32 key = piece_key(o.hash);
             edit_blocks[key] = UserBlock{key, o.hidden ? 4 : 1, (bl - 160) * o.at.scale + 200 + o.at.tx[1],
                                          (bt - 120) * o.at.scale + 120 + o.at.ty, (br - 160) * o.at.scale + 200 + o.at.tx[1],
                                          (bb - 120) * o.at.scale + 120 + o.at.ty,
