@@ -21,6 +21,7 @@ public final class ZaxMotorControls extends FrameLayout {
     private static native void stepItem(int direction);
     private ZaxBoxTouch boxTouch;
     private int boxKey;
+    private Runnable hintPlace;private View hintKeys;  // (0.0.6 prueba 364) the X and Y keys beside the game's own hint
     private int hintHeld;private long hintSince;  // (0.0.5c) the game's button hint under a finger, and since when
     private final float[] barBounds = new float[4];
     private static native int beltSlot();
@@ -854,6 +855,7 @@ public final class ZaxMotorControls extends FrameLayout {
                 // (0.4.38) the touch screen's panel shown or not: the menus on the top screen answer the finger
                 boxTouch.update(isShown() && editor==null ? nextFlags & 0x201f00 : 0);
                 boxTouch.hints(isShown() && editor==null && !keyboard.showing() && (nextFlags&ZaxWorldActions.CINEMATIC)==0);
+                if(hintPlace!=null)hintPlace.run();
             }catch(UnsatisfiedLinkError e){ready=false;}
             postDelayed(this,POLL_MS);
         }
@@ -1033,6 +1035,7 @@ public final class ZaxMotorControls extends FrameLayout {
                 int action=e.getActionMasked();
                 if(action==MotionEvent.ACTION_DOWN){
                     int hint=boxTouch.hintAt(e.getX(),e.getY());
+                    android.util.Log.i("ZaxToque","aviso del juego bajo el dedo: "+hint+" en "+Math.round(e.getX())+","+Math.round(e.getY()));
                     if(hint!=0){
                         hintHeld=hint;hintSince=android.os.SystemClock.uptimeMillis();boxKey=hint;submit();
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1065,6 +1068,78 @@ public final class ZaxMotorControls extends FrameLayout {
         };
         boardArea.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(boardArea);
+        // (0.0.6 prueba 364, Zax at the Smithy, circling «X Ver pantalla / Y Habilidades»: «agrégales iconos, una X arriba
+        // de esa X y una Y debajo, que solo aparezca cuando eso aparezca») two keys of the port beside the game's own
+        // hint, only while the game shows it: the X just above its X line, the Y just under its Y line; a touch is
+        // that button of the game, held while the finger is down
+        hintKeys=new View(a){
+            private final android.graphics.Paint fill=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
+                ring=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
+                text=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.RectF[] at={new android.graphics.RectF(),new android.graphics.RectF()};
+            private final boolean[] on=new boolean[2];
+            private final int[] masks={ZaxMotorControls.X,ZaxMotorControls.Y};
+            private int held=-1;
+            {fill.setColor(0xCC101010);ring.setStyle(android.graphics.Paint.Style.STROKE);ring.setColor(0xE6FFFFFF);
+             text.setColor(0xFFFFFFFF);text.setTextAlign(android.graphics.Paint.Align.CENTER);text.setFakeBoldText(true);
+             hintPlace=this::place;}
+            void place(){
+                boolean any=false;
+                float d=getResources().getDisplayMetrics().density;
+                for(int k=0;k<2;k++){
+                    float[] r=boxTouch==null || editor!=null?null:boxTouch.hintRect(masks[k]);
+                    on[k]=r!=null;
+                    if(r==null)continue;
+                    any=true;
+                    float size=Math.max(34*d,(r[3]-r[1])*1.7f),cx=r[0]+(r[3]-r[1])*.5f;
+                    float cy=k==0?r[1]-size*.55f:r[3]+size*.55f;
+                    at[k].set(cx-size/2,cy-size/2,cx+size/2,cy+size/2);
+                }
+                setVisibility(any?VISIBLE:GONE);
+                invalidate();
+            }
+            @Override protected void onDraw(android.graphics.Canvas c){
+                for(int k=0;k<2;k++){
+                    if(!on[k])continue;
+                    android.graphics.RectF r=at[k];
+                    float rad=r.width()/2;
+                    fill.setColor(held==k?0xF0303030:0xCC101010);
+                    c.drawCircle(r.centerX(),r.centerY(),rad,fill);
+                    ring.setStrokeWidth(Math.max(1.5f,rad*.08f));
+                    c.drawCircle(r.centerX(),r.centerY(),rad-ring.getStrokeWidth(),ring);
+                    text.setTextSize(rad*1.05f);
+                    c.drawText(k==0?"X":"Y",r.centerX(),r.centerY()-(text.ascent()+text.descent())/2,text);
+                }
+            }
+            @Override public boolean onTouchEvent(MotionEvent e){
+                int action=e.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN){
+                    for(int k=0;k<2;k++){
+                        if(!on[k])continue;
+                        android.graphics.RectF r=at[k];
+                        float grow=r.width()*.25f;
+                        if(e.getX()<r.left-grow || e.getX()>r.right+grow || e.getY()<r.top-grow || e.getY()>r.bottom+grow)continue;
+                        held=k;hintSince=android.os.SystemClock.uptimeMillis();boxKey=masks[k];submit();
+                        android.util.Log.i("ZaxToque","tecla "+(k==0?"X":"Y")+" del aviso del juego");
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        ZaxTouchBurst.emit(this,r.centerX(),r.centerY(),r.width()*.7f);
+                        invalidate();
+                        return true;
+                    }
+                    return false;
+                }
+                if(held<0)return false;
+                if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
+                    final int mask=masks[held];held=-1;invalidate();
+                    long left=Math.max(0,90-(android.os.SystemClock.uptimeMillis()-hintSince));
+                    postDelayed(()->{if(boxKey==mask){boxKey=0;submit();}},left);
+                }
+                return true;
+            }
+        };
+        hintKeys.setVisibility(GONE);
+        hintKeys.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(hintKeys);
         // (0.0.6, Zax: «el touch de la herrería no funciona») a tap the board's look kept and then found to be the game's
         // goes on to the game's surface, as if it had never been kept (from the board's view to the relay's)
         boxTouch.toGame=ev->{
@@ -1627,6 +1702,7 @@ public final class ZaxMotorControls extends FrameLayout {
         int fullW=MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),fullH=MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY);
         gameSurface.measure(fullW,fullH);
         boardArea.measure(fullW,fullH);
+        if(hintKeys!=null)hintKeys.measure(fullW,fullH);
         int half=w/2;
         moveArea.measure(MeasureSpec.makeMeasureSpec(half,MeasureSpec.EXACTLY),fullH);
         for(ItemZone zone:itemZones){
@@ -1659,6 +1735,7 @@ public final class ZaxMotorControls extends FrameLayout {
         int w=x2-x1,h=y2-y1;
         gameSurface.layout(0,0,w,h);
         boardArea.layout(0,0,w,h);
+        if(hintKeys!=null)hintKeys.layout(0,0,w,h);
         for(ItemZone zone:itemZones)zone.layout(0,0,zone.getMeasuredWidth(),zone.getMeasuredHeight());
         moveArea.layout(0,0,w/2,h);
         if(editor!=null){

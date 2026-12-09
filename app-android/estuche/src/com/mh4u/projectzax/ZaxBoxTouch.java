@@ -661,6 +661,25 @@ final class ZaxBoxTouch {
             },ui);
         }catch(IllegalArgumentException invalid){hintBusy=false;}
     }
+    /** (0.0.6 prueba 364) The game's hint of `button` (ZaxHints' mask) on the screen now, in the owner view's pixels:
+     *  {left, top, right, bottom}, or null when the game does not show it. */
+    float[] hintRect(int button){
+        int[] b=hintBoxes;
+        if(b.length==0 || SystemClock.uptimeMillis()-hintSeen>1500 || !viewport() || surface!=hintSurface || !crop.equals(hintCrop))return null;
+        for(int i=0;i+4<b.length;i+=5){
+            if(b[i+4]!=button)continue;
+            from.reset();to.reset();ZaxGameSurfaceRelay.toRoot(owner,from);ZaxGameSurfaceRelay.toRoot(surface,to);
+            Matrix back=new Matrix();
+            if(!from.invert(back))return null;
+            back.preConcat(to);  // (the surface's pixels to the owner's)
+            float sx=surface.getWidth()/(float)frame.width(),sy=surface.getHeight()/(float)frame.height();
+            float[] pts={(crop.left+b[i]*crop.width()/(float)hintW)*sx,(crop.top+b[i+1]*crop.height()/(float)hintH)*sy,
+                         (crop.left+b[i+2]*crop.width()/(float)hintW)*sx,(crop.top+b[i+3]*crop.height()/(float)hintH)*sy};
+            back.mapPoints(pts);
+            return new float[]{Math.min(pts[0],pts[2]),Math.min(pts[1],pts[3]),Math.max(pts[0],pts[2]),Math.max(pts[1],pts[3])};
+        }
+        return null;
+    }
     /** The button of the hint under the finger (ZaxHints' masks), or 0. */
     int hintAt(float x,float y){
         int[] b=hintBoxes;

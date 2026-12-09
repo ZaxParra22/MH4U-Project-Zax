@@ -2493,6 +2493,28 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             // Smithy's own backdrop (of its pieces the table does not know, on the top screen, the one drawn first: the
             // lowest priority) is a piece too, hidden at first (taken out of sight); shown again from «Ocultos»
             if (smithy_now) {
+                // (prueba 364: what X «Ver pantalla» and Y «Habilidades» change, for the log: every group the game shows
+                // on its touch screen at the Smithy, said when the set changes)
+                {
+                    static std::vector<u32> said_touch;
+                    std::vector<u32> touch_now;
+                    for (u32 i = 0; i < count; ++i) {
+                        const u32 group = rd32(ctx, list + 4 * i);
+                        if (group == 0) continue;
+                        const u32 flags = rd32(ctx, group + GROUP_FLAGS);
+                        if (!(flags & GROUP_SHOWN)) continue;
+                        const auto it = notes.find(group);
+                        const u32 v = it != notes.end() && it->second.view ? it->second.game_view : (flags & VIEW_MASK) >> VIEW_SHIFT;
+                        if (v == VIEW_TOUCH) touch_now.push_back(rd32(ctx, group));
+                    }
+                    std::sort(touch_now.begin(), touch_now.end());
+                    if (touch_now != said_touch) {
+                        said_touch = touch_now;
+                        std::string names;
+                        for (u32 h : touch_now) names += fmt::format(" {:08X}{}", h, now.count(0) ? "" : "");
+                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's touch screen:{}", names);
+                    }
+                }
                 u32 back = 0, back_hash = 0, lowest = 0x100;
                 static std::unordered_set<u32> said_top;
                 for (u32 i = 0; i < count; ++i) {
