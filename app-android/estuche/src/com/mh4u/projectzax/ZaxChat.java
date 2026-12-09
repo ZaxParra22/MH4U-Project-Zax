@@ -79,7 +79,8 @@ final class ZaxChat {
         // to a soft dark at the screen's edge, just enough to read the lines; one thin row (the tabs as words, the
         // close mark), the lines, the quick replies and the bar that opens the port's own keyboard
         // (171, later that day: «salga al medio…») in the middle now: dark at its centre, nothing at its sides
-        column.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x00000000, 0x80000000, 0x00000000}));
+        // (0.0.6 prueba 368, Zax: «en el online oscurece un poco el chat, muy transparente está») darker in its middle
+        column.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x00000000, 0xB8000000, 0xCC000000, 0xB8000000, 0x00000000}));
         column.setPadding(dp(26), dp(4), dp(26), dp(6));
 
         LinearLayout tabs = new LinearLayout(g);
@@ -119,7 +120,7 @@ final class ZaxChat {
         for (String q : QUICK) {
             Button chip = flat(ZaxLang.t(q), 12, IVORY);
             GradientDrawable outline = new GradientDrawable();
-            outline.setColor(0x33000000);
+            outline.setColor(0x66000000);
             outline.setStroke(dp(1), 0x44dcdcdc);
             outline.setCornerRadius(dp(12));
             chip.setBackground(outline);
@@ -147,7 +148,7 @@ final class ZaxChat {
         field.setCursorVisible(false);
         field.setOnClickListener(v -> escribir());
         GradientDrawable box = new GradientDrawable();
-        box.setColor(0x40000000);
+        box.setColor(0x80000000);
         box.setStroke(dp(1), 0x55dcdcdc);
         box.setCornerRadius(dp(16));
         field.setBackground(box);
@@ -312,8 +313,13 @@ final class ZaxChat {
      *  leaves it ready for the next; a touch on anything that is not a key, or back, closes the keyboard and the chat. */
     private ZaxNameKeyboard teclado;
     private void escribir() {
-        if (teclado != null || !inRoom) return;
+        if (teclado != null) return;
+        // (prueba 368, Zax: «el teclado no aparece») out of a room it said nothing: now it says why
+        if (!inRoom) { note.setText(ZaxLang.t("Entra a una sala para escribir.")); return; }
         try {
+            // (prueba 368: the port's keyboard goes on the game's own window, under this chat's: it was drawn behind it and
+            // never seen) the chat steps aside while the keyboard is up; the keyboard's own field shows the line
+            dialog.hide();
             teclado = ZaxNameKeyboard.show(game, ZaxLang.t("Mensaje para la sala"), "", 60, true, new ZaxNameKeyboard.Listener() {
                 public void edited(String value) {}
                 public boolean accepted(String value) {
@@ -321,11 +327,12 @@ final class ZaxChat {
                     if (!text.isEmpty() && say(text) && teclado != null) teclado.replaceFromGame("");
                     return false;  // (it stays for the next line)
                 }
-                public void cancelled() { teclado = null; dialog.dismiss(); }
+                public void cancelled() { teclado = null; dialog.show(); }
             });
             teclado.chatLayout();
         } catch (RuntimeException noKeyboard) {
             teclado = null;
+            dialog.show();
         }
     }
 

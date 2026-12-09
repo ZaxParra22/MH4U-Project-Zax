@@ -638,12 +638,14 @@ final class ZaxBoxTouch {
     void hints(boolean on){
         if(!on){hintBoxes=new int[0];return;}
         long now=SystemClock.uptimeMillis();
-        if(hintBusy || now-hintSeen<700 || !owner.isShown() || !viewport())return;
+        // (prueba 368, Zax: «demoran al aparecer») a look every 0.3 s (0.7 before)
+        if(hintBusy || now-hintSeen<300 || !owner.isShown() || !viewport())return;
         // (0.0.6 prueba 365: the Smithy's «X Ver pantalla / Y Habilidades», a small piece, had its X and Y under 11 pixels
         // on a copy 480 high, and none was found) a copy 600 pixels high
         // (prueba 366) the whole picture, not only the game's: a piece the player moved past it is looked for too
         final Rect whole=new Rect(0,0,frame.width(),frame.height());
-        final int height=Math.round(600f*whole.height()/projectedHeight);
+        // (prueba 368, found on the phone: at 595 the Smithy's X was still missed) 720 high
+        final int height=Math.round(720f*whole.height()/projectedHeight);
         final int width=Math.round(height*whole.width()/(float)whole.height());
         if(width<72 || width>4500 || height<28 || height>1400)return;
         if(hintBitmap==null || hintBitmap.getWidth()!=width || hintBitmap.getHeight()!=height){
