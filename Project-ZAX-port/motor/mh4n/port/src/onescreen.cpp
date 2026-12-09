@@ -2393,8 +2393,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             static std::unordered_set<u32> told;  // (the log names each such group once: the next pieces are found by them)
             // (prueba 360, seen on Zax's phone: the Smithy's screens match no rule of the table (-1 -1 -1); they are
             // known by their own pieces, 03317738 and C1DC38C6, shown on all of them)
+            // (prueba 370, seen on Zax's phone: the Meld's «New Order» also shows those two pieces, and its touch screen's
+            // board came up in front of all; the Smithy's screens match no rule of the table at all (-1 -1 -1))
             const bool smithy_now = (chosen[1] >= 38 && chosen[1] <= 40) ||
-                (std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
+                (chosen[0] < 0 && chosen[1] < 0 && chosen[2] < 0 &&
+                 std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
                  std::find(unknown_shown.begin(), unknown_shown.end(), 0xC1DC38C6u) != unknown_shown.end());
             for (u32 i = 0; !creating && (!hunting || hunt_menu) && !title_menus && !loading && i < count; ++i) {
                 const u32 group = rd32(ctx, list + 4 * i);
