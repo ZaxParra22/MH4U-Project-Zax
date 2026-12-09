@@ -639,9 +639,11 @@ final class ZaxBoxTouch {
         if(!on){hintBoxes=new int[0];return;}
         long now=SystemClock.uptimeMillis();
         if(hintBusy || now-hintSeen<700 || !owner.isShown() || !viewport())return;
-        final int height=Math.round(480f*crop.height()/projectedHeight);
+        // (0.0.6 prueba 365: the Smithy's «X Ver pantalla / Y Habilidades», a small piece, had its X and Y under 11 pixels
+        // on a copy 480 high, and none was found) a copy 600 pixels high
+        final int height=Math.round(600f*crop.height()/projectedHeight);
         final int width=Math.round(height*crop.width()/(float)crop.height());
-        if(width<72 || width>3600 || height<28 || height>484)return;
+        if(width<72 || width>4500 || height<28 || height>604)return;
         if(hintBitmap==null || hintBitmap.getWidth()!=width || hintBitmap.getHeight()!=height){
             hintBitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);hintPixels=new int[width*height];
         }
