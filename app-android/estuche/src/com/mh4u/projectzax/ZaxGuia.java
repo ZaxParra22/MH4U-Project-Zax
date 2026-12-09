@@ -295,7 +295,7 @@ final class ZaxGuia {
     };
 
     /** The topics for what was typed, best first; all of them when nothing was typed. */
-    private static boolean ofrecido(Topic t) { return !t.id.equals("menus"); }  // (0.0.6: out of the menu, its topic too)
+    private static boolean ofrecido(Topic t) { return ZaxBuild.depurable || !t.id.equals("menus"); }  // (0.0.6: out of the menu, its topic too; in a test build both are back)
     static List<Topic> search(String query) {
         List<Topic> out = new ArrayList<>();
         String q = plain(query);

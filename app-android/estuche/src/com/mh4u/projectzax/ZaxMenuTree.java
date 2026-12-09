@@ -290,7 +290,9 @@ final class ZaxMenuTree {
         rows.keySet().removeAll(FUERA_DEL_MENU);
         // (0.0.6, Zax: «Colocar los menús del juego: eso se quita pero no se elimina») out of the menu in every build; its
         // code stays (ZaxMenuPlaces), and a published build keeps the base's places (ZaxMigraciones.lugaresDeLaBase)
-        rows.remove("Colocar los menús del juego");
+        // (0.0.6 prueba 350, Zax: «android con el colocar menu del juego el que ocultamos, quiero hacer unas correcciones»)
+        // back in a test build (debuggable, for Zax), where his own places are kept; a published one still leaves it out
+        if(!ZaxBuild.depurable)rows.remove("Colocar los menús del juego");
         List<Entry> sections=new ArrayList<>();
         if(quick!=null)sections.add(quick);
         for(Object[] sec:LAYOUT){
