@@ -2391,6 +2391,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         {
             static constexpr Bounds kLooseFrame{0, 0, 0, 320, 240};
             static std::unordered_set<u32> told;  // (the log names each such group once: the next pieces are found by them)
+            // (prueba 360, seen on Zax's phone: the Smithy's screens match no rule of the table (-1 -1 -1); they are
+            // known by their own pieces, 03317738 and C1DC38C6, shown on all of them)
+            const bool smithy_now = (chosen[1] >= 38 && chosen[1] <= 40) ||
+                (std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
+                 std::find(unknown_shown.begin(), unknown_shown.end(), 0xC1DC38C6u) != unknown_shown.end());
             for (u32 i = 0; !creating && (!hunting || hunt_menu) && !title_menus && !loading && i < count; ++i) {
                 const u32 group = rd32(ctx, list + 4 * i);
                 if (group == 0 || topped.count(group) != 0 || now.count(group) != 0) continue;
@@ -2419,11 +2424,6 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     // the cross comes too, a piece like the rest: shown at first at the Smithy's lists, the equipment box
                     // and the talismans (the table's screens 38 to 40), hidden at first elsewhere (shown from «Ocultos»)
                     const bool cross = hash == 0x3A59C5D9u;
-                    // (prueba 360, seen on Zax's phone: the Smithy's screens match no rule of the table (-1 -1 -1); they are
-                    // known by their own pieces, 03317738 and C1DC38C6, shown on all of them)
-                    const bool smithy_now = (chosen[1] >= 38 && chosen[1] <= 40) ||
-                        (std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
-                         std::find(unknown_shown.begin(), unknown_shown.end(), 0xC1DC38C6u) != unknown_shown.end());
                     if (!touch_game) {
                         // (a measure: a table's group shown by the game and left below, named once in the log)
                         static std::unordered_set<u32> left_told;
@@ -2462,7 +2462,9 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 const u32 order = rd32(ctx, group + GROUP_ORDER);
                 const u32 priority = (order & PRIORITY_MASK) >> PRIORITY_SHIFT;
                 if (!note.priority || priority != note.written_priority) note.game_priority = priority;
-                const u32 target = std::min<u32>(note.game_priority + 100, 0xFF);
+                // (prueba 361, Zax circling the Smithy's piece drawn under its list: «esto lo quiero adelante de todos») at the
+                // Smithy the pieces brought from the touch screen go in front of everything the top screen draws
+                const u32 target = smithy_now ? 0xFFu : std::min<u32>(note.game_priority + 100, 0xFF);
                 if (priority != target) {
                     wr32(ctx, group + GROUP_ORDER, (order & ~PRIORITY_MASK) | target << PRIORITY_SHIFT);
                     CallGame(ctx, FN_GROUP_CHANGED, group);
