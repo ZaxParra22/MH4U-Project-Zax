@@ -91,9 +91,6 @@ struct ButtonZone { MenuTouch touch; float left, top, right, bottom; int bit; };
 std::vector<ButtonZone> button_zones;  // (under menu_input_mutex)
 std::atomic<bool> bare_touch_screen{false};
 std::atomic<bool> save_window{false};  // (0.0.6) SaveWindowShown(), Frame's
-// (0.0.6 prueba 373, Zax: «el touch quítalo de seleccionar arma, crear armadura, solo herrero, su fila») the Smithy is up
-// (Frame's smithy_now): ZaxBoxTouch leaves its list's rows alone; everything else keeps its touch (L, R, the arrows)
-std::atomic<bool> smithy_shown{false};
 std::atomic<bool> creation_plates{false};  // (171) CreationPlatesOnTop(), Frame's
 /// (132) `groups` is swapped with the published ones: the caller gets the last list back, to fill again (no new memory)
 void PublishMenuTouch(const MenuTouch& input, std::vector<RoutedGroup>& groups) {
@@ -1058,7 +1055,6 @@ void GiveAllBack(RCtx* ctx) {
     part_notes.clear();
     panel_groups.clear();  // (154: their notes are given back above)
     notes.clear();
-    smithy_shown.store(false, std::memory_order_relaxed);  // (prueba 373)
     moves.clear();
     cuts.clear();
     right_edge.clear();
@@ -1246,7 +1242,6 @@ std::string TakeTouchLog() {
 }
 bool CreationPlatesOnTop() { return creation_plates.load(std::memory_order_relaxed); }
 bool SaveWindowShown() { return save_window.load(std::memory_order_relaxed); }
-bool SmithyShown() { return smithy_shown.load(std::memory_order_relaxed); }
 int TouchButton(float x, float y, bool waiting) {
     {
         std::lock_guard lock(menu_input_mutex);
@@ -2274,17 +2269,10 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         const auto world_icon = [](u32 h) {  // (ui430's online, offline and ad hoc marks: over the map's corner)
             return h == 0xEC74676Bu || h == 0x8D1D570Bu || h == 0x70741515u;
         };
-        // (0.0.6 prueba 372, Zax at another Smithy's «Comprar»: «que sean independientes, aquí de una forma, allá de
-        // otra») the game draws the Smithy's «X Ver pantalla / Y Habilidades» (ui006_key_assign) in another place on
-        // the purchase list (the table's screen 39) than on the others: the place he gave it there took it past the
-        // left edge here. On that screen it has a place of its own (its key 0x5B39BB3F), the one of the others untouched
-        const auto piece_key = [&](u32 hash) -> u32 {
-            return hash == 0xA45BBB3Fu && chosen[1] == 39 ? 0x5B39BB3Fu : hash ^ kPieceKey;
-        };
         const auto independent = [&](u32 hash, bool& hid, const Place& base) {
             Place own = base;  // (the default this piece starts from)
             hid = std::find(std::begin(kHiddenAtFirst), std::end(kHiddenAtFirst), hash) != std::end(kHiddenAtFirst);
-            if (const auto u = users.find(piece_key(hash)); u != users.end() && u->second.scale > 0) {
+            if (const auto u = users.find(hash ^ kPieceKey); u != users.end() && u->second.scale > 0) {
                 hid = u->second.mode == UserMode::Hidden;
                 own.scale = base.scale * u->second.scale;
                 own.tx[0] = own.tx[1] = u->second.scale * base.tx[1] + u->second.dx;
@@ -2411,7 +2399,6 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 (chosen[0] < 0 && chosen[1] < 0 && chosen[2] < 0 &&
                  std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
                  std::find(unknown_shown.begin(), unknown_shown.end(), 0xC1DC38C6u) != unknown_shown.end());
-            smithy_shown.store(smithy_now, std::memory_order_relaxed);
             for (u32 i = 0; !creating && (!hunting || hunt_menu) && !title_menus && !loading && i < count; ++i) {
                 const u32 group = rd32(ctx, list + 4 * i);
                 if (group == 0 || topped.count(group) != 0 || now.count(group) != 0) continue;
@@ -2464,7 +2451,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 if (note.game_view != VIEW_TOUCH) continue;
                 bool hid = false;
                 const Place own = independent(hash, hid, hash == 0x0FC2D1CBu ? world_bar : world_icon(hash) ? world : panel);
-                if (backdrop && users.find(piece_key(hash)) == users.end()) {  // (a board behind: hidden at first)
+                if (backdrop && users.find(hash ^ kPieceKey) == users.end()) {  // (a board behind: hidden at first)
                     hid = true;
                     for (OwnPiece& o : own_pieces) if (o.hash == hash) o.hidden = true;
                 }
@@ -2573,7 +2560,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             if (o.hash == 0xF5D23813u) continue;  // (0.0.5c: «Info de jugador» is in its pieces, kParts)
             const int d = DynIndex(o.hash, true);
             if (d < 0) continue;
-            const u32 key = piece_key(o.hash);
+            const u32 key = o.hash ^ kPieceKey;
             edit_blocks[key] = UserBlock{key, o.hidden ? 4 : 1, (bl - 160) * o.at.scale + 200 + o.at.tx[1],
                                          (bt - 120) * o.at.scale + 120 + o.at.ty, (br - 160) * o.at.scale + 200 + o.at.tx[1],
                                          (bb - 120) * o.at.scale + 120 + o.at.ty,

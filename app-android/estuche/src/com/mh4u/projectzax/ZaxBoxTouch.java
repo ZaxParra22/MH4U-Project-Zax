@@ -26,14 +26,6 @@ final class ZaxBoxTouch {
     private static native boolean pick(int ticket,int cell);
     /** The lit cell of a 10x10 board as seen on screen; a negative column says a move of ours was not followed. */
     private static native void observe(int col,int row);
-    // (0.0.6 prueba 373) the engine says the Smithy is up (Zax: «quita eventos táctiles en la herrería de los recuadros,
-    // pero de R, L no, o las crucetas izquierda o derecha»): its rows take no finger here; the page arrows still do
-    private static native boolean smithy();
-    private static boolean smithyKnown=true;
-    private static boolean atSmithy(){
-        if(!smithyKnown)return false;
-        try{return smithy();}catch(UnsatisfiedLinkError olderEngine){smithyKnown=false;return false;}
-    }
     private static boolean observes=true;
     interface Input {
         int state(int[] geometry);
@@ -742,7 +734,6 @@ final class ZaxBoxTouch {
                     return true;
                 }
             }
-            if(atSmithy()){L("herrería: las filas no toman el dedo (ficha="+token+")");return false;}
             if(token==0 || !viewport() || !locate(e.getX(),e.getY())){L("dedo fuera del menú (ficha="+token+")");return false;}
             boolean ready=cached(token),known=held(token);
             L("dedo abajo: ficha="+token+" visto="+known+" listo="+ready+" modo=0x"+Integer.toHexString(mode));
