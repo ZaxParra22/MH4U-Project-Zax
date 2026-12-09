@@ -1252,6 +1252,17 @@ void UpdateRegion(RCtx* ctx, RFunc original) {
     }
     const u32 y0 = rd32(ctx, viewport + VIEWPORT_Y0);
     const u32 y1 = rd32(ctx, viewport + VIEWPORT_Y1);
+    {   // (0.0.6 prueba 379, a measure: Zax, «corrige la espada», the Smithy's weapon drawn out of its box on the one
+        // screen) the owner's region of a top-screen view as the game gives it, said when it changes
+        static u32 said[8] = {};
+        u32 now[8];
+        for (int i = 0; i < 8; ++i) now[i] = rd32(ctx, viewport + 0x20 + 4 * i);
+        if (std::memcmp(now, said, sizeof now) != 0) {
+            std::memcpy(said, now, sizeof now);
+            LogInfo("a view's own region (mode {}): {:08X} {:08X} {:08X} {:08X} {:08X} {:08X} {:08X} {:08X}; rows {}",
+                    mode, now[0], now[1], now[2], now[3], now[4], now[5], now[6], now[7], rows);
+        }
+    }
     auto it = std::find_if(owner_regions.begin(), owner_regions.end(),
                            [viewport](const OwnerRegion& r) { return r.viewport == viewport; });
     if (it != owner_regions.end() && it->y0 == y0 && it->y1 == y1) {

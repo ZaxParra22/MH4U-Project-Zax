@@ -2528,6 +2528,10 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     }
                 }
                 u32 back = 0, back_hash = 0, lowest = 0x100;
+                // (0.0.6 prueba 379, Zax at the Smithy's lists: «quitemos esos bordes anaranjados con su silueta») the
+                // orange board with its zigzag edge is drawn at the same lowest priority as the backdrop hidden since 363:
+                // every piece of that lowest priority is hidden at first now, each shown again from «Ocultos»
+                std::vector<std::pair<u32, u32>> backs;  // (group, hash) at the lowest priority
                 static std::unordered_set<u32> said_top;
                 for (u32 i = 0; i < count; ++i) {
                     const u32 group = rd32(ctx, list + 4 * i);
@@ -2539,9 +2543,19 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     const u32 pr = (rd32(ctx, group + GROUP_ORDER) & PRIORITY_MASK) >> PRIORITY_SHIFT;
                     if (said_top.size() < 64 && said_top.insert(hash).second)
                         line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's own {:08X} priority {}", hash, pr);
-                    if (pr < lowest) lowest = pr, back = group, back_hash = hash;
+                    if (pr < lowest) lowest = pr, back = group, back_hash = hash, backs.clear();
+                    if (pr == lowest) backs.emplace_back(group, hash);
                 }
-                if (back != 0) {
+                {
+                    static std::vector<std::pair<u32, u32>> said_backs;
+                    if (backs != said_backs) {
+                        said_backs = backs;
+                        std::string names;
+                        for (const auto& b : backs) names += fmt::format(" {:08X}", b.second);
+                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's backdrop (priority {}):{}", lowest, names);
+                    }
+                }
+                for (const auto& [back, back_hash] : backs) {
                     bool hid = false;
                     Place same{};
                     same.scale = 1.0f;
