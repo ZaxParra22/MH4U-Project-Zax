@@ -6,6 +6,8 @@ final class ZaxBoxGrid {
     private final float cellWidth,cellHeight;
     private int previousPage=-1,nextPage=-1,valueLeft=-1,valueRight=-1;
     private boolean shoulderPages;
+    /** (0.0.6 prueba 353) a list of plates apart: each plate's own top (row 0's) and height; a finger in a gap is no row */
+    private int plateTop=-1,plateHeight=-1;
     private float promptWidth;
     private int[] titleInk;
     static final int PREVIOUS=1000,NEXT=1001;
@@ -20,10 +22,13 @@ final class ZaxBoxGrid {
     /** (0.0.5c) Row r's top and a row's height, in the picture's pixels. */
     float rowTop(int r){return y+r*cellHeight;}
     float rowHeight(){return cellHeight;}
+    /** (0.0.6 prueba 356) found by its own plates, all of them on the picture: a plate's index is the game's row */
+    boolean plated(){return plateHeight>0;}
     /** (0.4.38) The same board with another cell lit: what the last look at it showed, with the cell the game says now. */
     ZaxBoxGrid lit(int col,int row){
         ZaxBoxGrid g=new ZaxBoxGrid(x,y,cellWidth,cellHeight,cols,rows,col,row);
         g.previousPage=previousPage;g.nextPage=nextPage;g.shoulderPages=shoulderPages;g.promptWidth=promptWidth;g.titleInk=titleInk;
+        g.plateTop=plateTop;g.plateHeight=plateHeight;
         return g;
     }
     int cell(float px,float py){
@@ -37,6 +42,15 @@ final class ZaxBoxGrid {
         // (0.0.6, Zax: «cuando tocas un apartado no reconoce hasta que le des en el medio») a list of one column: its
         // rows answer a finger a good way past the lit bar's sides too (the bar is often only as wide as the words), and
         // from half a row above the first one to half a row under the last
+        // (0.0.6 prueba 353, Zax: «que se separen respetando las separaciones de esos rectángulos») plates apart: only a
+        // finger on a plate (a little past its rim, never into the gap's middle) is that plate's row
+        if(cols==1 && promptWidth<=0 && plateHeight>0){
+            if(px<x-cellHeight*.5f || px>=x+cellWidth+cellHeight*.5f)return -1;
+            int r=Math.round((py-plateTop-plateHeight*.5f)/cellHeight);
+            if(r<0 || r>=rows)return -1;
+            float top=plateTop+r*cellHeight,gap=cellHeight-plateHeight,edge=Math.min(3f,gap*.35f);
+            return py>=top-edge && py<top+plateHeight+edge?r:-1;
+        }
         if(cols==1 && promptWidth<=0){
             float side=Math.max(cellWidth*.35f,cellHeight);
             if(px<x-side || px>=x+cellWidth+side || py<y-cellHeight*.5f || py>=y+cellHeight*(rows+.5f))return -1;
@@ -95,6 +109,85 @@ final class ZaxBoxGrid {
         return b!=null && cols==b.cols && rows==b.rows && Math.abs(x-b.x)<=2 &&
                 Math.abs(y-b.y)<=2 && Math.abs(cellWidth-b.cellWidth)<=2 && Math.abs(cellHeight-b.cellHeight)<=1 &&
                 sameTitle(b);
+    }
+    /**
+     * (0.0.6 prueba 357, Zax: «que se separen respetando las separaciones de esos rectángulos», the Smithy) A list of
+     * plates apart, read straight down the finger's column of this look: the plates (cream or lit) and their gaps. Returns
+     * {plates from the lit one to the finger's (negative above), the finger's plate top, bottom, the lit plate's index},
+     * {Integer.MIN_VALUE} for a finger in a gap between plates (no row), or null where no such list is under the finger.
+     */
+    static int[] plateUnder(int[] p,int w,int h,int fx,int fy,int rows){
+        if(fx<0 || fx>=w || fy<0 || fy>=h)return null;
+        // each pixel row across 81 pixels round the finger: how much of it is plate (cream or lit), how much lit
+        final int x0=Math.max(0,fx-40),x1=Math.min(w-1,fx+40),n=x1-x0+1;
+        final float[] on=new float[h],lit=new float[h];
+        for(int y=0;y<h;y++){
+            int c=0,f=0;
+            for(int x=x0;x<=x1;x++){int v=p[y*w+x];if(focus(v))f++;else if(cream(v))c++;}
+            on[y]=(c+f)/(float)n;lit[y]=f/(float)n;
+        }
+        // the plates: between the dark lines that rim them (a row with almost no plate in it), their edges trimmed to
+        // the rows that are mostly plate; a line of letters inside a plate still has plenty of it
+        java.util.List<int[]> plates=new java.util.ArrayList<>();
+        int y=0;
+        while(y<h){
+            while(y<h && on[y]<.1f)y++;
+            int s0=y;
+            while(y<h && on[y]>=.1f)y++;
+            int e0=y-1;
+            while(s0<=e0 && on[s0]<.5f)s0++;
+            while(e0>=s0 && on[e0]<.5f)e0--;
+            if(e0-s0+1>=8 && e0-s0+1<=32){
+                int l=0;for(int k=s0;k<=e0;k++)if(lit[k]>=.5f)l++;
+                plates.add(new int[]{s0,e0,l*2>=e0-s0+1?1:0});
+            }
+        }
+        // a plate the rim does not part from what is above or under it (the list's first under the menu's title): one pitch
+        // past its fellows, where the picture is mostly plate there, up to the game's count of rows
+        if(plates.size()>=2){
+            int pitch=plates.get(1)[0]-plates.get(0)[0];
+            if(pitch>=10 && pitch<=44){
+                while(plates.size()<rows){
+                    int[] f=plates.get(0);
+                    int t=f[0]-pitch,b=f[1]-pitch;
+                    if(t<0 || !mostly(on,lit,t,b))break;
+                    plates.add(0,new int[]{t,b,litRows(lit,t,b)});
+                }
+                while(plates.size()<rows){
+                    int[] l=plates.get(plates.size()-1);
+                    int t=l[0]+pitch,b=l[1]+pitch;
+                    if(b>=h || !mostly(on,lit,t,b))break;
+                    plates.add(new int[]{t,b,litRows(lit,t,b)});
+                }
+            }
+        }
+        int mine=-1,litOne=-1;
+        for(int i=0;i<plates.size();i++){
+            int[] r=plates.get(i);
+            if(fy>=r[0] && fy<=r[1])mine=i;
+            if(r[2]==1 && litOne<0)litOne=i;
+        }
+        if(litOne<0)return null;
+        if(mine<0){
+            // between two plates of the list: no row
+            for(int i=0;i+1<plates.size();i++)
+                if(fy>plates.get(i)[1] && fy<plates.get(i+1)[0] && plates.get(i+1)[0]-plates.get(i)[1]<=16)return new int[]{Integer.MIN_VALUE};
+            return null;
+        }
+        int a=Math.min(mine,litOne),b=Math.max(mine,litOne);
+        for(int i=a;i<b;i++){
+            int step=plates.get(i+1)[0]-plates.get(i)[0];
+            if(step<10 || step>44)return null;
+        }
+        return new int[]{mine-litOne,plates.get(mine)[0],plates.get(mine)[1],litOne};
+    }
+    private static boolean mostly(float[] on,float[] lit,int t,int b){
+        float sum=0;for(int y=t;y<=b;y++)sum+=on[y];
+        return sum/(b-t+1)>=.6f;
+    }
+    private static int litRows(float[] lit,int t,int b){
+        int l=0;for(int y=t;y<=b;y++)if(lit[y]>=.5f)l++;
+        return l*2>=b-t+1?1:0;
     }
     private static boolean focus(int c){
         int r=c>>16&255,g=c>>8&255,b=c&255;
@@ -754,6 +847,7 @@ final class ZaxBoxGrid {
             if(rows>0 && count!=rows)continue;
             int gap=pitch-bh;
             ZaxBoxGrid g=new ZaxBoxGrid(x0,first-gap/2,x1-x0+1,pitch,1,count,0,Math.round((lit-first)/(float)pitch));
+            g.plateTop=first;g.plateHeight=bh+1;
             return g;
         }
         return null;
@@ -768,6 +862,11 @@ final class ZaxBoxGrid {
             L=Look.of(p,w,h);
             ZaxBoxGrid anchored=anchored(L,cols,rows,cursor%cols,cursor/cols);
             if(anchored!=null)return anchored;
+        }
+        // (0.0.6 prueba 353) a list of plates apart (the Smithy's, the market's): its own plates first, gaps and all
+        if(cols==1 && rows>1 && cursor>=0 && cursor<rows){
+            ZaxBoxGrid plated=plates(p,w,h,rows);
+            if(plated!=null)return plated;
         }
         ZaxBoxGrid g=findList(p,w,h);
         if(g==null){
