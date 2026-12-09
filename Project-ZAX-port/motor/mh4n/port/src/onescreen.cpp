@@ -2419,6 +2419,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     // the cross comes too, a piece like the rest: shown at first at the Smithy's lists, the equipment box
                     // and the talismans (the table's screens 38 to 40), hidden at first elsewhere (shown from «Ocultos»)
                     const bool cross = hash == 0x3A59C5D9u;
+                    // (prueba 360, seen on Zax's phone: the Smithy's screens match no rule of the table (-1 -1 -1); they are
+                    // known by their own pieces, 03317738 and C1DC38C6, shown on all of them)
+                    const bool smithy_now = (chosen[1] >= 38 && chosen[1] <= 40) ||
+                        (std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
+                         std::find(unknown_shown.begin(), unknown_shown.end(), 0xC1DC38C6u) != unknown_shown.end());
                     if (!touch_game) {
                         // (a measure: a table's group shown by the game and left below, named once in the log)
                         static std::unordered_set<u32> left_told;
@@ -2429,7 +2434,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                         continue;
                     }
                     backdrop = std::strstr(id, "_bg") != nullptr || std::strstr(id, "uraita") != nullptr ||
-                               std::strstr(id, "_bace") != nullptr || (cross && !(chosen[1] >= 38 && chosen[1] <= 40));
+                               std::strstr(id, "_bace") != nullptr || (cross && !smithy_now);
                 }
                 if (keyboard_open && IsPlate(hash)) continue;
                 if (!(flags & GROUP_SHOWN)) continue;
