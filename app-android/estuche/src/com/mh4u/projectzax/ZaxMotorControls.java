@@ -1035,7 +1035,6 @@ public final class ZaxMotorControls extends FrameLayout {
                 int action=e.getActionMasked();
                 if(action==MotionEvent.ACTION_DOWN){
                     int hint=boxTouch.hintAt(e.getX(),e.getY());
-                    android.util.Log.i("ZaxToque","aviso del juego bajo el dedo: "+hint+" en "+Math.round(e.getX())+","+Math.round(e.getY()));
                     if(hint!=0){
                         hintHeld=hint;hintSince=android.os.SystemClock.uptimeMillis();boxKey=hint;submit();
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1120,7 +1119,6 @@ public final class ZaxMotorControls extends FrameLayout {
                         float grow=r.width()*.25f;
                         if(e.getX()<r.left-grow || e.getX()>r.right+grow || e.getY()<r.top-grow || e.getY()>r.bottom+grow)continue;
                         held=k;hintSince=android.os.SystemClock.uptimeMillis();boxKey=masks[k];submit();
-                        android.util.Log.i("ZaxToque","tecla "+(k==0?"X":"Y")+" del aviso del juego");
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                         ZaxTouchBurst.emit(this,r.centerX(),r.centerY(),r.width()*.7f);
                         invalidate();

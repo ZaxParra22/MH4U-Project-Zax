@@ -21,7 +21,7 @@ import java.util.function.IntSupplier;
 /** The image describes where the board is drawn. The live guest controller owns its selection. */
 final class ZaxBoxTouch {
     // (0.0.6 prueba 353) each finger on a menu and what it did, in Android's log («registro-app» of the bridge)
-    private static void L(String m){android.util.Log.i("ZaxToque",m);}
+    private static void L(String m){if(ZaxBuild.depurable)android.util.Log.i("ZaxToque",m);}  // (only in a test build)
     private static native int readCursor(int[] geometry);
     private static native boolean pick(int ticket,int cell);
     /** The lit cell of a 10x10 board as seen on screen; a negative column says a move of ours was not followed. */
