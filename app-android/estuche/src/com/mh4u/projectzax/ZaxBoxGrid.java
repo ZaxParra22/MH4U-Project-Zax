@@ -181,6 +181,68 @@ final class ZaxBoxGrid {
         }
         return new int[]{mine-litOne,plates.get(mine)[0],plates.get(mine)[1],litOne};
     }
+    /**
+     * (0.0.6 prueba 358, the Smithy's «Caja de equipo»: a dark board the other finders do not take) The lit cell nearest the
+     * finger (its square rim in the lit colour) and the board's pitch read from the picture along its row and its column.
+     * Returns {columns, rows from the lit cell to the finger's}, or {MIN_VALUE} for a finger on a seam between two cells,
+     * or null with no such board under the finger.
+     */
+    static int[] litCellTap(int[] p,int w,int h,int fx,int fy){
+        int bx0=-1,by0=-1,bx1=-1,by1=-1;long best=Long.MAX_VALUE;
+        for(int y=1;y<h-12;y++)for(int x=1;x<w-12;x++){
+            if(!focus(p[y*w+x]) || focus(p[y*w+x-1]))continue;
+            int end=x+1;while(end<w && focus(p[y*w+end]))end++;
+            int run=end-x;
+            if(run<12 || run>32){x=end-1;continue;}
+            for(int d=run-3;d<=run+3;d++){
+                if(y+d>=h)break;
+                int bottom=0,left=0,right=0;
+                for(int k=x+2;k<end-2;k++)if(focus(p[(y+d)*w+k]))bottom++;
+                for(int k=y+2;k<y+d-2;k++){if(focus(p[k*w+x])||focus(p[k*w+x+1]))left++;if(focus(p[k*w+end-1])||focus(p[k*w+end-2]))right++;}
+                if(bottom*3<(run-4)*2 || left*3<(d-4)*2 || right*3<(d-4)*2)continue;
+                long cx=x+run/2,cy=y+d/2,dist=(cx-fx)*(cx-fx)+(cy-fy)*(cy-fy);
+                if(dist<best){best=dist;bx0=x;by0=y;bx1=end-1;by1=y+d;}
+                break;
+            }
+            x=end-1;
+        }
+        if(bx0<0)return null;
+        final int cx=(bx0+bx1)/2,cy=(by0+by1)/2,size=bx1-bx0+1;
+        int px=period(p,w,h,cx,cy,true,size),py=period(p,w,h,cx,cy,false,size);
+        if(px<=0 && py<=0)return null;
+        if(px<=0)px=py;if(py<=0)py=px;
+        if(Math.abs(py-px)>px*.2f)py=px;  // (square cells: a column read through the icons' own detail gives way to the row's)
+        float dx=(fx-cx)/(float)px,dy=(fy-cy)/(float)py;
+        int c=Math.round(dx),r=Math.round(dy);
+        if(Math.abs(c)>11 || Math.abs(r)>11)return null;
+        // a finger on the seam between two cells: none of them
+        if(Math.abs(dx-c)>.42f || Math.abs(dy-r)>.42f)return new int[]{Integer.MIN_VALUE};
+        return new int[]{c,r,px,py,cx,cy};
+    }
+    /** The repeat of the board's cells along a row (or a column) through (cx, cy), 0.6 to 1.3 times the rim's size. */
+    private static int period(int[] p,int w,int h,int cx,int cy,boolean across,int size){
+        int lo=Math.max(8,Math.round(size*.6f)),hi=Math.round(size*1.3f);
+        int n=across?w:h,from=Math.max(0,(across?cx:cy)-hi*5),to=Math.min(n-1,(across?cx:cy)+hi*5);
+        if(to-from<hi*3)return 0;
+        float[] l=new float[to-from+1];
+        for(int i=from;i<=to;i++){
+            float sum=0;
+            for(int k=-1;k<=1;k++){
+                int x=across?i:Math.max(0,Math.min(w-1,cx+k*3)),y=across?Math.max(0,Math.min(h-1,cy+k*3)):i;
+                int v=p[y*w+x];sum+=(v>>16&255)+(v>>8&255)+(v&255);
+            }
+            l[i-from]=sum;
+        }
+        int bestT=0;float bestE=Float.MAX_VALUE;
+        for(int t=lo;t<=hi;t++){
+            float e=0;int m=0;
+            for(int i=0;i+t<l.length;i++){e+=Math.abs(l[i]-l[i+t]);m++;}
+            if(m<t*2)continue;
+            e/=m;
+            if(e<bestE*.97f){bestE=e;bestT=t;}
+        }
+        return bestT;
+    }
     private static boolean mostly(float[] on,float[] lit,int t,int b){
         float sum=0;for(int y=t;y<=b;y++)sum+=on[y];
         return sum/(b-t+1)>=.6f;
@@ -1135,10 +1197,10 @@ final class ZaxBoxGrid {
                     int left=0,right=0,up=0,down=0;
                     while(left<12 && tile(L,cx-(left+1)*step,cy,step))left++;
                     while(right<12 && tile(L,cx+(right+1)*step,cy,step))right++;
-                    while(up<8 && tile(L,cx,cy-(up+1)*step,step))up++;
-                    while(down<8 && tile(L,cx,cy+(down+1)*step,step))down++;
+                    while(up<10 && tile(L,cx,cy-(up+1)*step,step))up++;
+                    while(down<10 && tile(L,cx,cy+(down+1)*step,step))down++;
                     int cols=1+left+right,rows=1+up+down;
-                    if(cols<3 || rows<2 || cols>12 || rows>8)continue;
+                    if(cols<3 || rows<2 || cols>12 || rows>11)continue;
                     int valid=1,seams=0,vertical=0,horizontal=0;
                     for(int r=-up;r<=down;r++)for(int c=-left;c<=right;c++){
                         int px=cx+c*step,py=cy+r*step;

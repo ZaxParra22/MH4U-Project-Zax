@@ -469,6 +469,14 @@ final class ZaxBoxTouch {
     // (0.0.5c) a list the engine follows but whose tap did not take: one arrow at a time, the game's cursor read after
     // each, until it is on the row; then the confirm. A row the cursor skips (greyed out) is never confirmed
     private int walkTarget=-1,walkSteps,walkRoute;
+    /** (0.0.6 prueba 358) the game's arrows one after another (55 ms each, 80 ms apart), then the confirm */
+    private void stepTo(int[] keys,int i,int which){
+        if(which!=walkRoute)return;
+        if(pagePressed){pageHandler.postDelayed(()->stepTo(keys,i,which),40);return;}
+        if(i>=keys.length){L("en la casilla: confirma en 200 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},200);return;}
+        pagePressed=true;pad.accept(keys[i]);
+        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;pageHandler.postDelayed(()->stepTo(keys,i+1,which),80);},55);
+    }
     private void walk(int target){L("camina a "+target+" desde "+geometry[2]);walkTarget=target;walkSteps=0;walkStep(++walkRoute);}
     private void walkStep(int which){
         if(which!=walkRoute || walkTarget<0)return;
@@ -536,6 +544,24 @@ final class ZaxBoxTouch {
                 return;
             }
             L("sin placas bajo el dedo ("+ix+","+iy+")");
+        }
+        if(fingerTicket<0 && seen>=downAt && pixels!=null && bitmap!=null && locate(downX,downY) &&
+           !(held(fingerTicket) && cell(downX,downY)!=-1)){
+            int ix=Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width()),iy=Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height());
+            int[] c=ZaxBoxGrid.litCellTap(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy);
+            if(c!=null){
+                fingerTicket=0;released=false;dropBlind();
+                if(c[0]==Integer.MIN_VALUE){L("entre dos casillas ("+ix+","+iy+"): ninguna");return;}
+                L("casilla bajo el dedo ("+ix+","+iy+"): "+c[0]+" columnas, "+c[1]+" filas desde la encendida (paso "+c[2]+")");
+                final int[] keys=new int[Math.abs(c[0])+Math.abs(c[1])];
+                int k=0;
+                for(int i=0;i<Math.abs(c[0]);i++)keys[k++]=c[0]>0?16:32;
+                for(int i=0;i<Math.abs(c[1]);i++)keys[k++]=c[1]>0?128:64;
+                stepTo(keys,0,++walkRoute);
+                owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                ZaxTouchBurst.emit(owner,downX,downY,Math.max(owner.getResources().getDisplayMetrics().density*22f,owner.getHeight()*.055f));
+                return;
+            }
         }
         if(fingerTicket>0 && geometry[0]==1 && seen<downAt){ui.postDelayed(retryLook,16);return;}  // (its look of now first)
         if(!cached(fingerTicket)){ui.postDelayed(retryLook,16);return;}
@@ -714,6 +740,17 @@ final class ZaxBoxTouch {
             final boolean listaDelJuego=token>0 && geometry[0]==1;
             downAt=SystemClock.uptimeMillis();
             if(known && !listaDelJuego && cell(e.getX(),e.getY())==-1){
+                if(token<0){
+                    // (0.0.6 prueba 358) a board only the picture shows: the look of now decides (a dark box the board
+                    // finders miss: its lit cell and pitch), else the finger is the game's
+                    touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
+                    touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
+                    downX=e.getX();downY=e.getY();upX=downX;upY=downY;touchId=e.getPointerId(0);fingerTicket=token;
+                    released=true;lifted=false;deadline=SystemClock.uptimeMillis()+1500;
+                    dropBlind();blindDown=MotionEvent.obtain(e);forwarding=false;
+                    lastRefresh=0;seen=0;sample();
+                    return true;
+                }
                 L("fuera de las filas: dedo en la imagen "+Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width())+","+Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height())+
                   " tablero x="+grid.x+" y="+grid.y+" alto="+grid.rowHeight()+" filas="+grid.rows+" paso="+grid.pitch+" (imagen "+bitmap.getWidth()+"x"+bitmap.getHeight()+") -> al juego");
                 return false;
