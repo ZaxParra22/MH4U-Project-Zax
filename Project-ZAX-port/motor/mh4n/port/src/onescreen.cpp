@@ -2274,6 +2274,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         const auto world_icon = [](u32 h) {  // (ui430's online, offline and ad hoc marks: over the map's corner)
             return h == 0xEC74676Bu || h == 0x8D1D570Bu || h == 0x70741515u;
         };
+        // (0.0.6 prueba 381, Zax at the Smithy: «quiero esos recursos de la pantalla inferior en la principal») a place he
+        // gave a touch-screen piece on another screen can take it past the edge here (the game draws it elsewhere at the
+        // Smithy: «X Ver pantalla / Y Habilidades» and the cross went left of the picture): at the Smithy, a piece of his
+        // is kept inside the screen, moved only by what was outside; his place itself is not changed
+        bool keep_inside = false;
         const auto independent = [&](u32 hash, bool& hid, const Place& base) {
             Place own = base;  // (the default this piece starts from)
             hid = std::find(std::begin(kHiddenAtFirst), std::end(kHiddenAtFirst), hash) != std::end(kHiddenAtFirst);
@@ -2282,6 +2287,20 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 own.scale = base.scale * u->second.scale;
                 own.tx[0] = own.tx[1] = u->second.scale * base.tx[1] + u->second.dx;
                 own.ty = u->second.scale * base.ty + u->second.dy;
+                if (keep_inside) {
+                    float bl = 0, bt = 0, br = 320, bb = 240;
+                    const auto* surface = std::lower_bound(std::begin(eligible), std::end(eligible), hash,
+                        [](const Bounds& b, u32 h) { return b.hash < h; });
+                    if (surface != std::end(eligible) && surface->hash == hash) bl = surface->left, bt = surface->top, br = surface->right, bb = surface->bottom;
+                    else if (!RestBox(hash, bl, bt, br, bb) && !FrameBox(hash, bl, bt, br, bb)) bl = 0, bt = 0, br = 320, bb = 240;
+                    const float l = (bl - 160) * own.scale + 200 + own.tx[1], r = (br - 160) * own.scale + 200 + own.tx[1];
+                    const float t = (bt - 120) * own.scale + 120 + own.ty, b = (bb - 120) * own.scale + 120 + own.ty;
+                    float dx = 0, dy = 0;
+                    if (r - l <= 400) dx = l < 0 ? -l : (r > 400 ? 400 - r : 0);
+                    if (b - t <= 240) dy = t < 0 ? -t : (b > 240 ? 240 - b : 0);
+                    own.tx[0] = own.tx[1] = own.tx[1] + dx;
+                    own.ty += dy;
+                }
             }
             if (std::none_of(own_pieces.begin(), own_pieces.end(), [&](const OwnPiece& o) { return o.hash == hash; }))
                 own_pieces.push_back({hash, own, hid});
@@ -2404,6 +2423,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 (chosen[0] < 0 && chosen[1] < 0 && chosen[2] < 0 &&
                  std::find(unknown_shown.begin(), unknown_shown.end(), 0x03317738u) != unknown_shown.end() &&
                  std::find(unknown_shown.begin(), unknown_shown.end(), 0xC1DC38C6u) != unknown_shown.end());
+            keep_inside = smithy_now;  // (prueba 381)
             smithy_shown.store(smithy_now, std::memory_order_relaxed);  // (prueba 375)
             for (u32 i = 0; !creating && (!hunting || hunt_menu) && !title_menus && !loading && i < count; ++i) {
                 const u32 group = rd32(ctx, list + 4 * i);
@@ -2545,6 +2565,15 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                         line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's own {:08X} priority {}", hash, pr);
                     if (pr < lowest) lowest = pr, back = group, back_hash = hash, backs.clear();
                     if (pr == lowest) backs.emplace_back(group, hash);
+                }
+                // (prueba 381, Zax: «quitar ese fondo anaranjado»; prueba 380's measure: the Smithy's top screen drawn
+                // first is ui001_pop1, F24BC1DA, priority 0: the orange board with its zigzag edge) hidden at first at the
+                // Smithy only, like its backdrop; shown again from «Ocultos»
+                for (u32 i = 0; i < count; ++i) {
+                    const u32 group = rd32(ctx, list + 4 * i);
+                    if (group == 0 || rd32(ctx, group) != 0xF24BC1DAu) continue;
+                    const u32 flags = rd32(ctx, group + GROUP_FLAGS);
+                    if ((flags & GROUP_SHOWN) && (flags & VIEW_MASK) >> VIEW_SHIFT == VIEW_TOP) backs.emplace_back(group, 0xF24BC1DAu);
                 }
                 {
                     static std::vector<std::pair<u32, u32>> said_backs;
