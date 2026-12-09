@@ -2464,7 +2464,8 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 if (!note.priority || priority != note.written_priority) note.game_priority = priority;
                 // (prueba 361, Zax circling the Smithy's piece drawn under its list: «esto lo quiero adelante de todos») at the
                 // Smithy the pieces brought from the touch screen go in front of everything the top screen draws
-                const u32 target = smithy_now ? 0xFFu : std::min<u32>(note.game_priority + 100, 0xFF);
+                // (prueba 362: its key assignment, «X Ver pantalla / Y Habilidades», over the other pieces too)
+                const u32 target = smithy_now ? (hash == 0xA45BBB3Fu ? 0xFFu : 0xFEu) : std::min<u32>(note.game_priority + 100, 0xFF);
                 if (priority != target) {
                     wr32(ctx, group + GROUP_ORDER, (order & ~PRIORITY_MASK) | target << PRIORITY_SHIFT);
                     CallGame(ctx, FN_GROUP_CHANGED, group);
