@@ -356,9 +356,12 @@ void WheelStep(RCtx* ctx) {
     // (0.0.6, Zax: «hay consumibles infinitos debido al menú radial») the item box is the town's, as in the game: in a
     // quest the wheel uses only what the pouch carries; it no longer takes one more out of the box each time the pouch's
     // runs out (an endless supply in the hunt)
+    // (0.0.6 prueba 367, Zax again: «el menú radial al utilizar cosas del baúl hace que genere consumibles infinitos»)
+    // only in a town (the game's mode 2): never in a quest of any kind, the Arena's equipment (3) or any moment the mode
+    // can't be read
     const u32 game_control = rd32(ctx, GAME_CONTROL);
-    const bool questing = !HeapPointer(game_control) || rd8(ctx, game_control + MOD_GAME_MODE) == MOD_QUEST_MODE;
-    if ((slot == NO_SLOT || slot >= POUCH_ITEMS) && wheel_from_box.load(std::memory_order_relaxed) && !questing) {
+    const bool in_town = HeapPointer(game_control) && rd8(ctx, game_control + MOD_GAME_MODE) == 2;
+    if ((slot == NO_SLOT || slot >= POUCH_ITEMS) && wheel_from_box.load(std::memory_order_relaxed) && in_town) {
         // (only when the item could be put on the bar now: nothing leaves the box for a step that is then not taken)
         const bool bar_now = item_bar_drawn_at != 0 && frames - item_bar_drawn_at <= ITEM_BAR_FRAMES;
         if (!bar_now || GameMenuOpen(ctx) || !ItemSelectAllowed(ctx, hunter)) {
