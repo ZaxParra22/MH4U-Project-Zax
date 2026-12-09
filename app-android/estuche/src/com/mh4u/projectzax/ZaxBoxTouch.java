@@ -70,7 +70,7 @@ final class ZaxBoxTouch {
     private final Rect frame=new Rect(),crop=new Rect(),sampledCrop=new Rect(),sampledFrame=new Rect();
     private int generation,boardTicket,fingerTicket,touchId=-1,mode;
     private float downX,downY,upX,upY;
-    private boolean busy,released,pagePressed;
+    private boolean busy,released,pagePressed,lifted=true;
     private long deadline,seen;
     private float projectedHeight;
     private final Rect nativeViewport=new Rect(),sampledViewport=new Rect(),touchViewport=new Rect(),touchFrame=new Rect();
@@ -128,7 +128,7 @@ final class ZaxBoxTouch {
     void reset(){
         targetSlot=expectedSlot=-1;targetBoard=null;confirmCell=-1;walkTarget=-1;walkRoute++;seekY=-1;seekRoute++;arrows=null;arrowHeld=0;
         ui.removeCallbacks(retryLook);gridSurface=null;
-        generation++;mode=0;grid=null;boardTicket=0;fingerTicket=0;touchId=-1;released=false;dropBlind();forwarding=false;
+        generation++;mode=0;grid=null;boardTicket=0;fingerTicket=0;touchId=-1;released=false;lifted=true;dropBlind();forwarding=false;
         menuKey=0;boardKey=0;looksLeft=0;
         pageHandler.removeCallbacksAndMessages(null);
         if(pagePressed){pad.accept(0);pagePressed=false;}
@@ -286,7 +286,7 @@ final class ZaxBoxTouch {
         final MotionEvent down=blindDown;
         blindDown=null;
         if(down==null)return;
-        final boolean up=released;
+        final boolean up=lifted;  // (0.0.6 prueba 352: the finger itself, lifted or still down)
         fingerTicket=0;released=false;
         if(toGame==null){down.recycle();return;}
         toGame.accept(down);
@@ -645,7 +645,10 @@ final class ZaxBoxTouch {
                 touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
                 touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
                 downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
-                released=false;deadline=SystemClock.uptimeMillis()+1500;
+                // (0.0.6 prueba 352, Zax: «solo es un touch sensible o un touch permanente, sea cual sea debe de dar la
+                // respuesta… la sensibilidad debe de ser al toque») the tap is the finger going down: it acts as soon as
+                // the look lands, whether the finger is still on the glass or already lifted, however long it stays
+                upX=downX;upY=downY;released=true;lifted=false;deadline=SystemClock.uptimeMillis()+1500;
                 dropBlind();blindDown=MotionEvent.obtain(e);forwarding=false;
                 sample();
                 return true;
@@ -655,10 +658,13 @@ final class ZaxBoxTouch {
             touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
             touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
             downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
-            released=false;deadline=SystemClock.uptimeMillis()+1500;  // (0.0.6: a slower tap too; 900 ms before)
-            if(!ready)sample();
+            // (0.0.6 prueba 352) the board's cell under the finger: chosen at once, as the finger goes down (a light touch
+            // or one that stays); a board seen a while ago: chosen the moment its fresh look lands
+            upX=downX;upY=downY;released=true;lifted=false;deadline=SystemClock.uptimeMillis()+1500;
+            if(ready)finish();else sample();
             return true;
         }
+        if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL)lifted=true;
         if(forwarding){
             if(toGame!=null)toGame.accept(e);
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){forwarding=false;touchId=-1;}
@@ -683,12 +689,11 @@ final class ZaxBoxTouch {
         }else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL){fingerTicket=0;dropBlind();}
         if(action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_UP){
 
-            if(action==MotionEvent.ACTION_UP && fingerTicket!=0 && mode==live.getAsInt()){
-                upX=e.getX();upY=e.getY();
-                released=Math.hypot(upX-downX,upY-downY)<=slop*3;
-                if(!released && blindDown!=null){released=true;giveToGame();}  // (moved away and lifted: the game's)
-                else if(released){finish();if(released)sample();}
-            }
+            lifted=true;
+            // (0.0.6 prueba 352) the tap already counted as the finger went down: the lift only ends the finger (a finger
+            // still kept for a look that has not landed: its look decides, the lift goes with it)
+            if(action==MotionEvent.ACTION_UP && fingerTicket!=0 && mode==live.getAsInt() && blindDown!=null &&
+               Math.hypot(e.getX()-downX,e.getY()-downY)>slop*3)giveToGame();  // (moved away and lifted: the game's)
             touchId=-1;
         }
         return true;
