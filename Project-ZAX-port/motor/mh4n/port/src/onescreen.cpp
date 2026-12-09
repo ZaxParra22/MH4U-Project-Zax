@@ -2489,6 +2489,37 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                 }
                 now.insert(group);
             }
+            // (0.0.6 prueba 363, Zax at the Smithy, marking its orange board: «¿y si quitas ese cuadrado anaranjado?») the
+            // Smithy's own backdrop (of its pieces the table does not know, on the top screen, the one drawn first: the
+            // lowest priority) is a piece too, hidden at first (taken out of sight); shown again from «Ocultos»
+            if (smithy_now) {
+                u32 back = 0, back_hash = 0, lowest = 0x100;
+                static std::unordered_set<u32> said_top;
+                for (u32 i = 0; i < count; ++i) {
+                    const u32 group = rd32(ctx, list + 4 * i);
+                    if (group == 0 || now.count(group) != 0) continue;
+                    const u32 hash = rd32(ctx, group);
+                    if (NameIndex(hash) >= 0) continue;
+                    const u32 flags = rd32(ctx, group + GROUP_FLAGS);
+                    if (!(flags & GROUP_SHOWN) || (flags & VIEW_MASK) >> VIEW_SHIFT != VIEW_TOP) continue;
+                    const u32 pr = (rd32(ctx, group + GROUP_ORDER) & PRIORITY_MASK) >> PRIORITY_SHIFT;
+                    if (said_top.size() < 64 && said_top.insert(hash).second)
+                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's own {:08X} priority {}", hash, pr);
+                    if (pr < lowest) lowest = pr, back = group, back_hash = hash;
+                }
+                if (back != 0) {
+                    bool hid = false;
+                    Place same{};
+                    same.scale = 1.0f;
+                    const Place own = independent(back_hash, hid, same);
+                    if (users.find(back_hash ^ kPieceKey) == users.end()) {
+                        hid = true;
+                        for (OwnPiece& o : own_pieces) if (o.hash == back_hash) o.hidden = true;
+                    }
+                    if (hid) moves[back] = Move{1.0f, 20000.0f, 0.0f};
+                    else if (own.scale != 1.0f || own.tx[1] != 0.0f || own.ty != 0.0f) moves[back] = Move{own.scale, own.tx[1], own.ty};
+                }
+            }
         }
         // the placing screen: the piece as a whole (the touch screen's frame where it is drawn)
         for (const OwnPiece& o : own_pieces) {  // (0.0.5c) each piece of its own, framed by what the layouts say of it
