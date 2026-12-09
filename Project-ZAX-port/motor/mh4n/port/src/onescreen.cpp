@@ -2437,7 +2437,10 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                         continue;
                     }
                     backdrop = std::strstr(id, "_bg") != nullptr || std::strstr(id, "uraita") != nullptr ||
-                               std::strstr(id, "_bace") != nullptr || (cross && !smithy_now);
+                               std::strstr(id, "_bace") != nullptr || (cross && !smithy_now) ||
+                               // (prueba 371, Zax at the Meld, «New Order»: its touch screen's whole board, a yellow box over
+                               // the list he could not reach: under 688A1837, the same size) a board behind, hidden at first
+                               hash == 0xC36FDC03u;
                 }
                 if (keyboard_open && IsPlate(hash)) continue;
                 if (!(flags & GROUP_SHOWN)) continue;
