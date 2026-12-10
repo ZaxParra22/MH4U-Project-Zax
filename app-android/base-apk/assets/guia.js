@@ -104,6 +104,13 @@
   const ico = el('img'); ico.src = 'menu-iconos/copy_log.png'; ico.alt = '';
   registro.append(ico, document.createTextNode('Copiar registro'));
   pieDer.append(registro, reporte);
+  // (0.0.7 prueba 424, Zax: «un botón Donar encima de Enviar reporte») ProjectZax's Ko-fi page
+  const pieDonar = el('div', 'zg-pie der donar'); pieDonar.hidden = true;
+  const donar = el('button', '', ''); donar.type = 'button';
+  const icoDonar = el('img'); icoDonar.src = 'menu-iconos/comunidad_kofi.png'; icoDonar.alt = '';
+  donar.append(icoDonar, document.createTextNode('Donar'));
+  donar.onclick = () => kit?.donar?.();
+  pieDonar.append(donar);
   // «Novedades» and «Buscar actualización» are the page's own buttons: moved to the corner and back, so they keep
   // working as they are (their sheet, the download, the install)
   let prestados = [];
@@ -123,7 +130,7 @@
   let puesto = false;
   function poner() {
     if (puesto) return; puesto = true;
-    document.body.append(chispas, inicio, pieIzq, pieDer);
+    document.body.append(chispas, inicio, pieIzq, pieDer, pieDonar);
   }
 
   /**
@@ -145,7 +152,7 @@
     // the start screen (B)
     const hayVersion = window.zaxHayActualizacion === true;
     const enInicio = ctx.instalada && !ctx.busy && !ctx.verArchivos && !hayVersion;
-    inicio.hidden = pieIzq.hidden = pieDer.hidden = !enInicio;
+    inicio.hidden = pieIzq.hidden = pieDer.hidden = pieDonar.hidden = !enInicio;
     document.body.classList.toggle('zg-en-inicio', enInicio);
     prestar(enInicio);
     estado.textContent = enInicio ? (ctx.mensaje || '') : '';

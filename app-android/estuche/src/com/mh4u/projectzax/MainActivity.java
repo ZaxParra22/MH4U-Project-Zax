@@ -336,6 +336,8 @@ public final class MainActivity extends Activity {
         // the last build's on the clipboard, no file anywhere; the page says what happened. («Calcular huellas» shows its
         // fingerprints in the page itself.)
         // (0.0.5c, Zax: «en una esquina derecha inferior copiar registro, enviar reporte») the game's Reporte, from the launcher
+        // (0.0.7 prueba 424, Zax: «un botón Donar en el inicio») ProjectZax's Ko-fi page, in the browser
+        @JavascriptInterface public void donar() { runOnUiThread(() -> { if (!destroyed) ZaxDonar.abrir(MainActivity.this); }); }
         @JavascriptInterface public void enviarReporte() { runOnUiThread(() -> { if (!destroyed) ZaxReporte.abrir(MainActivity.this); }); }
         @JavascriptInterface public void copiarRegistro() {
             new Thread(() -> {

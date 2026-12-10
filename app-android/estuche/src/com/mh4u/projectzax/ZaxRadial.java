@@ -378,6 +378,11 @@ public final class ZaxRadial extends FrameLayout {
         helpButton=new ZaxBotonVivo(game,L("Asistente de ajustes","Settings assistant"),null,true,this::toggleHelp);
         helpButton.setTag("zax:help");
         LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(MATCH,dp(56));cb.topMargin=dp(4);
+        // (0.0.7 prueba 424, Zax: «Donar en el menú, que no sea grande, que no ocupe tanto espacio») a small row over Reporte
+        Button donate=action(L("Donar","Donate"),"donate",()->ZaxDonar.abrir(game));
+        donate.setTag("zax:donate");donate.setMinHeight(0);donate.setMinimumHeight(0);donate.setTextSize(13);
+        donate.setPadding(dp(8),0,dp(8),0);
+        corner.addView(donate,new LinearLayout.LayoutParams(MATCH,dp(34)));
         corner.addView(reportButton,cb);corner.addView(helpButton,new LinearLayout.LayoutParams(MATCH,dp(60)));
         descriptionPane.addView(corner,new LinearLayout.LayoutParams(MATCH,WRAP));
         LinearLayout.LayoutParams paneCell=new LinearLayout.LayoutParams(0,MATCH,.34f);paneCell.leftMargin=dp(8);

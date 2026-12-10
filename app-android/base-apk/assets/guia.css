@@ -54,6 +54,7 @@ body.zg-en-inicio .brand,body.zg-en-inicio .manager{visibility:hidden}
 .zg-pie{position:fixed;bottom:14px;display:flex;gap:6px;z-index:41;align-items:center}
 .zg-pie.izq{left:22px}
 .zg-pie.der{right:22px}
+.zg-pie.der.donar{bottom:54px}
 .zg-pie button{flex:0 0 auto;min-height:32px;font-size:.7em;border:1px solid var(--line);border-radius:30px;padding:3px 12px;display:flex;align-items:center;gap:6px;width:auto}
 .zg-pie img{width:16px;height:16px}
 .zg-pie .act-nota{font-size:.66em;color:var(--sub);max-width:28vw}
