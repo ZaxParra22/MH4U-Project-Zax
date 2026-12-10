@@ -5921,7 +5921,6 @@ u32 FpHunter(RCtx* ctx) {
 constexpr float kFpFace = 7.0f, kFpHeadUp = 3.0f;  // (prueba 411: the eyes, from the head's joint)
 constexpr float kFpTilt = 0.30f;
 constexpr float kFpUpGain = 3.0f;
-constexpr float kFpSteer = 0.12f;  // (prueba 416: the share of the way the game's camera yaw follows the view each frame)
 float fp_off_pitch = 0.0f;  // (prueba 415: the free look's pitch now)
 constexpr float kFpFreeYaw = 2.10f, kFpFreeDown = 1.20f, kFpFreeUp = 1.25f;  // (prueba 414: the free look's reach: 120, 69, 57 degrees)  // (prueba 412: the look 17 degrees under the head's own, his hands and feet in sight)
 /// (prueba 412) the head joint and which axes of its world matrix (rows at + 8, + 0x18, + 0x28) point ahead and up,
@@ -6110,24 +6109,9 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
                 turn(fwd, right, off_pitch);
                 turn(up, right, off_pitch);
             }
-            // (0.0.7 prueba 416, Zax: «haz que el personaje siga el joystick izquierdo, solo va en línea recta») the
-            // circle pad goes by the game's camera's yaw: that yaw is brought toward where the eyes look (a part of the
-            // way each frame), so pushing the pad takes him where the view says; the turn written is the free look's
-            // own (last_yaw: what the game will show next frame, so only a hand's turn counts as one)
-            const float view_yaw = std::atan2(fwd[0], fwd[2]);
-            float step = view_yaw - now_yaw;
-            while (step > kPi) step -= 2.0f * kPi;
-            while (step < -kPi) step += 2.0f * kPi;
-            step *= kFpSteer;
-            const u32 sm = rd32(ctx, SCAMERA_INSTANCE);
-            const int units = static_cast<int>(std::lround(step * 65536.0f / (2.0f * kPi)));
-            if (HeapPointer(sm) && units != 0) {
-                const u32 input = sm + CAMERA_INPUT_MAIN, rig = sm + CAMERA_RIG;
-                wr32(ctx, input + INPUT_YAW, static_cast<u16>((rd32(ctx, input + INPUT_YAW) & 0xffff) + units));
-                for (const u32 field : {RIG_YAW, RIG_YAW_NOW})
-                    wr32(ctx, rig + field, static_cast<u16>((rd32(ctx, rig + field) & 0xffff) + units));
-                last_yaw = now_yaw + step;
-            }
+            // (0.0.7 prueba 418, Zax: «el seguimiento mediante cámara, mala idea; mejor el que no tenía seguimiento por
+            // joystick y por cámara, así nativo, movimientos naturales») 416-417's turning of the game's camera toward the
+            // view is gone: the pad goes by the game's own camera as ever
         }
         // (prueba 415) looking up, the look's tilt down goes away
         const float tilt = kFpTilt * std::clamp(1.0f - fp_off_pitch / 0.35f, 0.0f, 1.0f);
