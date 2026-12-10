@@ -18,7 +18,7 @@
 
 **[Download MH4U-Project-Zax-0.0.7.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
 
-**What's new in 0.0.7:** <!--notes-en-->First person and free camera in town (Add-ons); in the game's menus a tap is a tap and the green arrows, the Guildmarm's too, turn the page as the cross does, and L/R switch the quest info by touch; Arena and Smithy by touch; radial menu without infinite consumables and with a notice for the items taken from the item box; drinking on the move only on the run; Leave and Restart in the menu, which ask whether you saved, and a notice to restart after restoring a save or changing textures; Donate (Ko-fi); new factory layout.<!--/notes-en-->
+**What's new in 0.0.7:** <!--notes-en-->First person and free camera in town; game menus that are no longer covered and that answer every touch (Quest Counter arrows, L/R, Arena, Smithy); radial…<!--/notes-en-->
 
 > **🧭 Meet Zax, the guide.** In the port's menu (the gear), tap **Settings assistant** and choose what you want to do:
 > Zax appears in a balloon beside the right spot and walks you through it step by step, in real time, in English or
@@ -186,7 +186,7 @@ Each entry is the licence text of something that goes inside the APK.
 
 **Android** disponible (0.0.7) · **PC** próximamente · **Switch** próximamente
 
-**Novedades de la 0.0.7:** <!--notes-es-->Primera persona y cámara libre en el pueblo (Añadidos); en los menús del juego un toque es un toque y las flechas verdes, también las de la encargada, pasan de página como la cruceta, y L/R cambian la información de la misión al tocarlas; Arena y Herrería al tacto; menú radial sin consumibles infinitos y con aviso de los objetos que salen del baúl; beber en marcha solo al correr; Salir y Reiniciar en el menú, que preguntan si guardaste, y aviso para reiniciar al restaurar partida o cambiar texturas; Donar (Ko-fi); nueva distribución de fábrica.<!--/notes-es-->
+**Novedades de la 0.0.7:** <!--notes-es-->Primera persona y cámara libre en el pueblo; menús del juego que ya no quedan tapados y que responden a cada toque (flechas y L/R de la encargada, Arena…<!--/notes-es-->
 
 > **🧭 Conoce a Zax, la guía.** En el menú del port (el engranaje), toca **Asistente de ajustes** y elige qué quieres
 > hacer: Zax aparece en un globo junto al sitio justo y te lleva paso a paso, en tiempo real, en español o en inglés.
