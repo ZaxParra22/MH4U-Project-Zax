@@ -298,12 +298,16 @@ final class ZaxBoxTouch {
     java.util.function.Consumer<MotionEvent> toGame;
     private MotionEvent blindDown;
     private boolean forwarding;
-    private void giveToGame(){
-        L("al juego (sin tablero bajo el dedo) levantado="+lifted);
+    private void giveToGame(){giveToGame(false);}
+    /** (0.0.7 prueba 396, Zax: «un toque es un toque, como una pulsación, aunque esté presionado mucho tiempo») the finger
+     *  handed to the game is one tap (down, then up 70 ms later) however long it stays on the glass; only a finger that
+     *  slid (a drag) goes on to the game as it moves */
+    private void giveToGame(boolean drag){
+        L("al juego (sin tablero bajo el dedo) levantado="+lifted+(drag?" arrastre":" toque"));
         final MotionEvent down=blindDown;
         blindDown=null;
         if(down==null)return;
-        final boolean up=lifted;  // (0.0.6 prueba 352: the finger itself, lifted or still down)
+        final boolean up=lifted || !drag;  // (0.0.6 prueba 352: the finger itself, lifted or still down)
         fingerTicket=0;released=false;
         if(toGame==null){down.recycle();return;}
         toGame.accept(down);
@@ -389,9 +393,10 @@ final class ZaxBoxTouch {
         final int col=targetSlot%grid.cols,row=targetSlot/grid.cols;
         if(col==grid.col && row==grid.row){  // (the look shows the cursor on the cell: confirmed)
             targetSlot=-1;
-            pulse(1);
+            if(!TWO_TAPS || !gridMoved)pulse(1);  // (prueba 396: a cell reached by this tap is only chosen)
             return;
         }
+        gridMoved=true;
         final int across=col-grid.col,down=row-grid.row;
         final int[] keys=new int[Math.abs(across)+Math.abs(down)];
         int k=0;
@@ -403,6 +408,15 @@ final class ZaxBoxTouch {
     // (0.0.5c) the list's seek: the finger's height in the picture, until when, and what was seen of the lit row
     private ZaxBoxGrid arrows;  // (0.0.5c) the page arrows seen beside the board in the last look
     private int arrowHeld;private long arrowSince;
+    /** (prueba 396, Zax: «un toque es un toque») a page arrow: one press of 70 ms, however long the finger stays; the rest
+     *  of the finger is kept (arrowHeld) so nothing else takes it */
+    private void tapKey(int key){
+        arrowHeld=key;arrowSince=SystemClock.uptimeMillis();pagePressed=true;pad.accept(key);
+        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;},70);
+    }
+    /** (prueba 396, Zax: «si quiero avanzar toco 2 veces, al igual con la selección») a tap on what is not chosen yet only
+     *  chooses it; a tap on what is already chosen goes ahead (the game's confirm) */
+    private static final boolean TWO_TAPS=true;
     private float seekY=-1,lastLitTop=-999;
     private int lastLitRow=-1,seekLooks;
     private int seekToken,seekTries,seekStuck,seekRoute;
@@ -431,7 +445,7 @@ final class ZaxBoxTouch {
         if(g==null || g.cols!=1 || now==0 || (now<0)!=(seekToken<0) || SystemClock.uptimeMillis()>seekDeadline){seekY=-1;return;}
         final float top=g.rowTop(g.row),height=g.rowHeight(),bottom=top+height;
 
-        if(seekY>=top-1 && seekY<=bottom+1){L("lista: en la fila, confirma");seekY=-1;pulse(1);return;}
+        if(seekY>=top-1 && seekY<=bottom+1){seekY=-1;if(TWO_TAPS && seekTries>0){L("lista: en la fila, elegida");return;}L("lista: en la fila, confirma");pulse(1);return;}
         // (0.0.5c, Zax: «se pasa y no le da exacto», found on his phone: a board taken from the wrong place, its lit row
         // said to move while the picture's stayed) the lit row must move in the picture as the cursor does: if it does
         // not, the board is not this list's, and nothing more is pressed
@@ -484,6 +498,7 @@ final class ZaxBoxTouch {
     // (0.0.5c) a list the engine follows but whose tap did not take: one arrow at a time, the game's cursor read after
     // each, until it is on the row; then the confirm. A row the cursor skips (greyed out) is never confirmed
     private int walkTarget=-1,walkSteps,walkRoute;
+    private boolean gridMoved;
     /** (0.0.6 prueba 358) the game's arrows one after another (55 ms each, 80 ms apart), then the confirm */
     /** (0.0.7 prueba 386) a stack of plates (the Arena's options) under the finger in the last look: the finger is kept for it. */
     private boolean stackUnder(){
@@ -494,7 +509,7 @@ final class ZaxBoxTouch {
     private void stepTo(int[] keys,int i,int which){
         if(which!=walkRoute)return;
         if(pagePressed){pageHandler.postDelayed(()->stepTo(keys,i,which),40);return;}
-        if(i>=keys.length){L("en la casilla: confirma en 110 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},110);return;}
+        if(i>=keys.length){if(TWO_TAPS){L("en la casilla: elegida (otro toque avanza)");return;}L("en la casilla: confirma en 110 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},110);return;}
         pagePressed=true;pad.accept(keys[i]);
         pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;pageHandler.postDelayed(()->stepTo(keys,i+1,which),45);},50);
     }
@@ -505,7 +520,7 @@ final class ZaxBoxTouch {
         if(token>0 && input.choose(token,target)){
             L("directo a "+target);
             final int sent=token;
-            ui.postDelayed(()->{if(ticket()!=sent)return;if(geometry[2]==target)pulse(1);else walk(target);},90);
+            ui.postDelayed(()->{if(ticket()!=sent)return;if(geometry[2]==target){if(!TWO_TAPS)pulse(1);}else walk(target);},90);
             return;
         }
         walk(target);
@@ -517,7 +532,7 @@ final class ZaxBoxTouch {
         if(pagePressed){pageHandler.postDelayed(()->walkStep(which),40);return;}
         if(ticket()<=0){walkTarget=-1;return;}
         final int cols=Math.max(1,geometry[0]),now=geometry[2];
-        if(now==walkTarget){walkTarget=-1;L("en la fila: confirma en 110 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},110);return;}
+        if(now==walkTarget){walkTarget=-1;if(TWO_TAPS){L("en la fila: elegida (otro toque avanza)");return;}L("en la fila: confirma en 110 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},110);return;}
         if(++walkSteps>geometry[1]*2+4){walkTarget=-1;return;}
         final int down=walkTarget/cols-now/cols,across=walkTarget%cols-now%cols;
         final int key=down>0?128:down<0?64:across>0?16:32;
@@ -659,11 +674,16 @@ final class ZaxBoxTouch {
                 if(to==geometry[2])pulse(1);else direct(fingerTicketOr(to),to);
             }else seek((point[1]-crop.top)*bitmap.getHeight()/crop.height(),token);
         }else if(token<0){
-            targetSlot=target;expectedSlot=-1;targetBoard=grid;navigationDeadline=SystemClock.uptimeMillis()+4000;
+            targetSlot=target;expectedSlot=-1;targetBoard=grid;navigationDeadline=SystemClock.uptimeMillis()+4000;gridMoved=false;
             advanceGrid();
         }else{
             final boolean moveOnly=geometry[3]==BOARD;
             final int kindNow=geometry[3];
+            // (prueba 396) a tap on the cell already chosen goes ahead; any other only chooses it
+            if(TWO_TAPS && target>=0 && target==geometry[2] && kindNow!=9){L("ya elegida: avanza");pulse(1);
+                owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                ZaxTouchBurst.emit(owner,downX,downY,Math.max(owner.getResources().getDisplayMetrics().density*22f,owner.getHeight()*.055f));
+                return;}
             final boolean took=input.choose(token,target);
             L("motor elige celda "+target+": "+(took?"tomado":"no tomado"));
 
@@ -677,9 +697,9 @@ final class ZaxBoxTouch {
                 // the engine took the tap but the menu did not move: the arrows' way, from where the game says it is
                 final int sent=token;
                 ui.postDelayed(()->{if(walkTarget<0 && ticket()==sent && geometry[2]!=target)walk(target);
-                    else if(walkTarget<0 && ticket()==sent)pulse(1);},260);
+                    else if(walkTarget<0 && ticket()==sent && !TWO_TAPS)pulse(1);},260);
             }
-            if(moveOnly){confirmCell=target;confirmDeadline=SystemClock.uptimeMillis()+900;ui.postDelayed(retryLook,45);}
+            if(moveOnly && !TWO_TAPS){confirmCell=target;confirmDeadline=SystemClock.uptimeMillis()+900;ui.postDelayed(retryLook,45);}
         }
         owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         // (0.4.38) the port's touch effect where the finger chose, as on its buttons
@@ -785,7 +805,7 @@ final class ZaxBoxTouch {
                 float ix=(point[0]-crop.left)*bitmap.getWidth()/crop.width(),iy=(point[1]-crop.top)*bitmap.getHeight()/crop.height();
                 int key=arrows.pageKey(arrows.cell(ix,iy));
                 if(key!=0 && !pagePressed){
-                    arrowHeld=key;arrowSince=SystemClock.uptimeMillis();pagePressed=true;pad.accept(key);touchId=e.getPointerId(0);
+                    tapKey(key);touchId=e.getPointerId(0);
                     owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     return true;
                 }
@@ -800,7 +820,7 @@ final class ZaxBoxTouch {
                 int key=beside?ZaxBoxGrid.sideArrow(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy):0;
                 if(key!=0){
                     L("flecha verde bajo el dedo ("+ix+","+iy+"): "+(key==32?"página anterior":"página siguiente"));
-                    arrowHeld=key;arrowSince=SystemClock.uptimeMillis();pagePressed=true;pad.accept(key);touchId=e.getPointerId(0);
+                    tapKey(key);touchId=e.getPointerId(0);
                     owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     return true;
                 }
@@ -878,18 +898,14 @@ final class ZaxBoxTouch {
         }
         if(touchId<0)return false;
         if(arrowHeld!=0){
-            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
-                long left=Math.max(0,90-(SystemClock.uptimeMillis()-arrowSince));
-                arrowHeld=0;touchId=-1;
-                pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;},left);
-            }
+            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){arrowHeld=0;touchId=-1;}
             return true;
         }
         if(action==MotionEvent.ACTION_MOVE){
             int i=e.findPointerIndex(touchId);
             // (0.0.6) a finger that moves a little is still a tap: up to three times the system's slop
             if(i<0 || Math.hypot(e.getX(i)-downX,e.getY(i)-downY)>slop*3){
-                if(blindDown!=null){giveToGame();if(forwarding && toGame!=null)toGame.accept(e);return true;}
+                if(blindDown!=null){giveToGame(true);if(forwarding && toGame!=null)toGame.accept(e);return true;}
                 fingerTicket=0;
             }
         }else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL){fingerTicket=0;dropBlind();}
