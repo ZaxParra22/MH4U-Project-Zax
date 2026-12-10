@@ -656,6 +656,12 @@ public final class ZaxRadial extends FrameLayout {
         }
         case "menu_places":{int n=ZaxMenuPlaces.changed(game);value=ZaxLang.english()?(n==0?"No changes":n==1?"1 block changed":n+" blocks changed"):(n==0?"Sin cambios":n==1?"1 bloque cambiado":n+" bloques cambiados");break;}  // (0.0.6) in English too  // (0.4.51)
         // (0.4.46) Menú › Funciones
+        // (0.0.7 prueba 419) the first person's page
+        case "fp_fov":{int v=nativeRead("fp_fov");if(v<0)return "";value=FP_FOV[Math.max(0,Math.min(2,v))];break;}
+        case "fp_return":{int v=nativeRead("fp_return");if(v<0)return "";value=FP_RETURN[Math.max(0,Math.min(2,v))];break;}
+        case "fp_shake":{int v=nativeRead("fp_shake");if(v<0)return "";value=v+" %";break;}
+        case "fp_eye":{int v=nativeRead("fp_eye");if(v<0)return "";value=v==50?"Normal":(v>50?"+":"")+(v-50);break;}
+        case "fp_free":case "fp_lock_third":{int v=nativeRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
         case "gather_hold":case "horn_songs":case "first_person":{int v=functionRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
         case "weapon_sharpness":{int st=nativeRead("sharp_style");if(st<0)return "";value=toggleLabel(st==2);break;}  // (135; 171: the port's own blade)
         case "quick_menu":value=toggleLabel(quickOn(game));break;
@@ -1479,6 +1485,14 @@ public final class ZaxRadial extends FrameLayout {
         case "monster_health_bar":  // (171, Zax: «la barra de vida de los monstruos… con su interruptor»)
             if(nativeRead("monster_health_bar")<0){unavailable();return;}
             toggle(e.name,()->nativeRead("monster_health_bar")==1?1:0,n->nativeWrite("monster_health_bar",n));return;
+        case "fp_fov":case "fp_return":{  // (0.0.7 prueba 419)
+            final String k=e.key;final int v=nativeRead(k);
+            if(v<0){unavailable();return;}
+            choices(k.equals("fp_fov")?FP_FOV:FP_RETURN,Math.max(0,Math.min(2,v)),n->nativeWrite(k,n));return;}
+        case "fp_shake":case "fp_eye":{
+            final String k=e.key;final int v=nativeRead(k);
+            if(v<0){unavailable();return;}
+            range(e.name,v,0,100,0,n->nativeWrite(k,n),(a,b)->record(()->nativeWrite(k,a)));return;}
         case "lock_mode":  // (171, Zax: «fijar objetivo… un ajuste propio en adicionales»)
             choices(new String[]{"Del port","Clásico: pulso de L"},ZaxMod.lockClassic(game)?1:0,n->{ZaxMod.lockClassic(game,n==1);return true;});return;
         case "voice_chat":{
@@ -2094,6 +2108,8 @@ public final class ZaxRadial extends FrameLayout {
     private void setEdge(int value){
         edge=value;game.getSharedPreferences("radial",0).edit().putInt("edge",edge).apply();position(getWidth(),getHeight());
     }
+    /** (0.0.7 prueba 419) the first person page's choices */
+    private static final String[] FP_FOV={"Normal","Amplio","Muy amplio"},FP_RETURN={"Nunca","Suave","Rápido"};
     private void choices(String[] labels,int selected,java.util.function.IntPredicate setter){
         if(probed!=null){Control c=new Control(Control.CHOICE,probeSection);c.labels=labels;c.selected=selected;c.choose=setter;probed.add(c);return;}
         for(int i=0;i<labels.length;i++){

@@ -133,6 +133,13 @@ final class ZaxMenuTree {
         g.add("Patada","kick","kick","{patada} sale en la caza con el arma enfundada y da la patada del juego, la del panel táctil.");
         // (0.0.7 prueba 404, Zax: «un mod de primera persona con interruptor en Añadidos») the engine's first_person
         g.add("Primera persona","first_person","first_person","En la caza, la cámara se pone en los ojos del cazador: ves sus manos y sus pies y todo lo que tiene delante. Mira hacia donde mueves la cámara de siempre, con los límites de una cabeza: arriba, abajo y a los lados lo necesario. Apagado, la cámara vuelve a la del juego.");
+        // (0.0.7 prueba 419, Zax approved the page) the first person's own settings, on its page
+        g.add("Amplitud de la vista","fp_fov","first_person","Abre la vista en primera persona para que entren en pantalla las manos, el arma y los pies. Normal, Amplio o Muy amplio.");
+        g.add("Movimiento de cabeza","fp_shake","first_person","Cuánto se sacude la vista con la cabeza del cazador al caminar, correr o golpear. Al 100 % se ve todo su movimiento; más bajo, la vista es más tranquila.");
+        g.add("Mirada libre","fp_free","first_person","Arrastra la cámara para mirar alrededor desde los ojos del cazador, sin cortar el movimiento de su cabeza.");
+        g.add("Volver la mirada al correr","fp_return","first_person","Al moverte sin tocar la cámara, la mirada regresa al frente: Nunca, Suave o Rápido.");
+        g.add("Altura de los ojos","fp_eye","first_person","Sube o baja los ojos del cazador, para cascos altos o bajos.");
+        g.add("Tercera persona al fijar","fp_lock_third","first_person","Mientras fijas a un monstruo, vuelve la cámara del juego; al soltar el fijado, regresa la primera persona.");
         g.add("Canciones del cuerno","horn_songs","horn_songs","Con un cuerno de caza en la misión, sus canciones a la derecha, bajo el mapa: sus notas, su nombre y las que vas tocando encendidas; en verde la que tiene su efecto activo.");
         // (0.4.59, Zax) the port's own health and stamina bars in place of the game's, with their three looks
         // (171, Zax: «la barra de vida de los monstruos, ponerlos en funciones adicionales, y con su interruptor») the
@@ -254,7 +261,8 @@ final class ZaxMenuTree {
             {"Barras de caza","vitals_bars","Barra de vida","Barra de vida de los monstruos","Filo del arma","Canciones del cuerno"},
             {"Fijar objetivo","fn_hunt","Fijar objetivo"},
             {"Beber en marcha","fn_hunt","Beber en marcha"},
-            {"Primera persona","first_person","Primera persona"},  // (0.0.7 prueba 404)  // (171)  // (171, 6-12: its own setting: the port's lock or a pulse of L)
+            {"Primera persona","first_person","Primera persona","Amplitud de la vista","Movimiento de cabeza","Mirada libre",
+             "Volver la mirada al correr","Altura de los ojos","Tercera persona al fijar"},  // (0.0.7 prueba 404, 419)  // (171)  // (171, 6-12: its own setting: the port's lock or a pulse of L)
             {"Menú radial","wheel","Menú radial"},  // (171, 6-12: its colour, its size and the item box's switch are on its page)
             {"Pueblo","fn_town"}}},  // (0.0.6: «Árbol de armas» removed; a group left empty is not shown)
         {"Sistema","more","more",new String[][]{

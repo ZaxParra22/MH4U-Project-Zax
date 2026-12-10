@@ -56,6 +56,13 @@ constexpr Setting settings[] = {
     {"horn_songs", Kind::GameSwitch, "horn_songs", 0, 0, 1},
     // (0.0.7 prueba 404) the hunter's own view (first_person: live, off unless set)
     {"first_person", Kind::GameSwitch, "first_person", 0, 0, 1},
+    // (0.0.7 prueba 419) its page's settings
+    {"fp_fov", Kind::GameLevel, "fp_fov", 1, 0, 2},
+    {"fp_shake", Kind::GameLevel, "fp_shake", 100, 0, 100},
+    {"fp_free", Kind::GameSwitch, "fp_free", 1, 0, 1},
+    {"fp_return", Kind::GameLevel, "fp_return", 1, 0, 2},
+    {"fp_eye", Kind::GameLevel, "fp_eye", 50, 0, 100},
+    {"fp_lock_third", Kind::GameSwitch, "fp_lock_third", 0, 0, 1},
     // (135, Zax: «el registro que tenga interruptor… para evitar sobrecargas») the detailed log: off unless turned on
     // (zax_registro.cpp: off, the engine's lines from Warning up, and the summaries)
     {"log_detail", Kind::LogDetail, "Detailed", 0, 0, 1},

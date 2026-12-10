@@ -249,6 +249,11 @@ struct Options {
     // (0.0.7 prueba 404, Zax: «un mod de primera persona con interruptor en Añadidos») first_person: the top screen's
     // player camera seen from the hunter's eyes, its look the game's own camera's within a head's limits (FirstPersonView)
     bool first_person = false;
+    // (0.0.7 prueba 419, Zax approved the page: Añadidos › Primera persona) its settings: the view's width (0 normal,
+    // 1 wide, 2 very wide), how much of the head's motion shows (0-100), the free look (on), how the look comes back on
+    // the move (0 never, 1 soft, 2 quick), the eyes' height (0-100, 50 as is), the game's camera while locked on (off)
+    int fp_fov = 1, fp_shake = 100, fp_return = 1, fp_eye = 50;
+    bool fp_free = true, fp_lock_third = false;
     // qol_drink_walk (MH4U-project Zax, QolDrinkWalk below): the circle pad moves the hunter while he drinks, at the pace
     // he last walked or ran at; the drink keeps its own time. Off unless set
     bool qol_drink_walk = true;   // (0.4.37: part of the port, on always; the mod «Beber en marcha» is no more)
@@ -517,6 +522,19 @@ void Set(Options& o, const std::string& key, const std::string& value) {
         o.horn_songs = IsOn(value);
     } else if (key == "first_person") {
         o.first_person = IsOn(value);
+    } else if (key == "fp_fov" || key == "fp_shake" || key == "fp_return" || key == "fp_eye") {
+        char* end = nullptr;
+        const long v = std::strtol(value.c_str(), &end, 10);
+        if (end != value.c_str()) {
+            if (key == "fp_fov") o.fp_fov = static_cast<int>(std::clamp(v, 0L, 2L));
+            else if (key == "fp_shake") o.fp_shake = static_cast<int>(std::clamp(v, 0L, 100L));
+            else if (key == "fp_return") o.fp_return = static_cast<int>(std::clamp(v, 0L, 2L));
+            else o.fp_eye = static_cast<int>(std::clamp(v, 0L, 100L));
+        }
+    } else if (key == "fp_free") {
+        o.fp_free = IsOn(value);
+    } else if (key == "fp_lock_third") {
+        o.fp_lock_third = IsOn(value);
     } else if (key == "qol_flex_cancel") {
         o.qol_flex_cancel = IsOn(value);
     } else if (key == "qol_drink_walk") {
@@ -1156,11 +1174,11 @@ s64 SteadyNs();
 /// the picture squeezed to that shape keeps its proportions.
 u32 WideRows();
 
-void FirstPersonOnProjection(RCtx* ctx, u32 camera);
+bool FirstPersonOnProjection(RCtx* ctx, u32 camera);
 void GetProjMatrix(RCtx* ctx, RFunc original) {
     const u32 out = ctx->r[0];
     const u32 camera = ctx->r[1];
-    FirstPersonOnProjection(ctx, camera);  // (prueba 407)
+    const bool fp_now = FirstPersonOnProjection(ctx, camera);  // (prueba 407)
     original(ctx);
     // with wide_render the game's own aspect is already W/240; what is left (a target wider
     // than the widest render target, or narrower than the 3DS's) is done here and the frontend
@@ -1178,6 +1196,17 @@ void GetProjMatrix(RCtx* ctx, RFunc original) {
         if (m11 > 0.0f) {
             const float fovy = 2.0f * std::atan(1.0f / m11);
             const float wanted = std::clamp(fovy * options.fov, 0.05f, 3.0f);
+            const float k = std::tan(fovy * 0.5f) / std::tan(wanted * 0.5f);
+            WriteF32(ctx, out, ReadF32(ctx, out) * k);
+            WriteF32(ctx, out + 20, m11 * k);
+        }
+    }
+    // (prueba 419) the first person's width: the view opened up, so the hands and the feet come into it
+    if (fp_now && options.fp_fov > 0 && ReadF32(ctx, out + 60) == 0.0f) {
+        const float m11 = ReadF32(ctx, out + 20);
+        if (m11 > 0.0f) {
+            const float fovy = 2.0f * std::atan(1.0f / m11);
+            const float wanted = std::clamp(fovy * (options.fp_fov == 2 ? 1.45f : 1.22f), 0.05f, 2.6f);
             const float k = std::tan(fovy * 0.5f) / std::tan(wanted * 0.5f);
             WriteF32(ctx, out, ReadF32(ctx, out) * k);
             WriteF32(ctx, out + 20, m11 * k);
@@ -5808,8 +5837,8 @@ bool FpMatches(RCtx* ctx, u32 at, const float (&v)[16]) {
     }
     return true;
 }
-void FirstPersonOnProjection(RCtx* ctx, u32 camera) {
-    if (!options.first_person || !HeapPointer(camera) || !CameraOnDisplay(ctx, camera, 0)) return;
+bool FirstPersonOnProjection(RCtx* ctx, u32 camera) {
+    if (!options.first_person || !HeapPointer(camera) || !CameraOnDisplay(ctx, camera, 0)) return false;
     float game_view[16], e[3], t[3], up[3];
     for (int i = 0; i < 3; ++i) {
         e[i] = ReadF32(ctx, camera + 0x40 + 4 * i);
@@ -5833,10 +5862,10 @@ void FirstPersonOnProjection(RCtx* ctx, u32 camera) {
             LogInfo("first person: the game's view matrix found at:{}{}", where.empty() ? " nowhere" : where,
                     fmt::format(" (eye {:.0f},{:.0f},{:.0f})", e[0], e[1], e[2]));
         }
-        if (fp_view_at.empty()) return;
+        if (fp_view_at.empty()) return false;
     }
     float mine[6];
-    if (!FirstPersonPlace(ctx, camera, mine)) return;
+    if (!FirstPersonPlace(ctx, camera, mine)) return false;
     const float me[3] = {mine[0], mine[1], mine[2]}, mt[3] = {mine[3], mine[4], mine[5]};
     float view[16];
     FpLookAt(me, mt, fp_up, view);
@@ -5845,6 +5874,7 @@ void FirstPersonOnProjection(RCtx* ctx, u32 camera) {
                                          : camera + w;
         for (int k = 0; k < 16; ++k) WriteF32(ctx, at + 4 * k, view[k]);
     }
+    return true;
 }
 void FirstPersonView(RCtx* ctx, RFunc original) {
     const u32 camera = ctx->r[1] - 0x40;
@@ -5918,8 +5948,10 @@ u32 FpHunter(RCtx* ctx) {
     const u32 hunter = rd32(ctx, players + SPLAYER_UNITS + 4 * static_cast<u32>(number));
     return HeapPointer(hunter) ? hunter : 0;
 }
-constexpr float kFpFace = 7.0f, kFpHeadUp = 3.0f;  // (prueba 411: the eyes, from the head's joint)
-constexpr float kFpTilt = 0.30f;
+constexpr float kFpFace = 20.0f, kFpHeadUp = 5.0f;  // (prueba 420: 7 and 3 left the helmet's and shoulders' spikes in sight)
+//  // (prueba 411: the eyes, from the head's joint)
+constexpr float kFpTilt = 0.18f;  // (prueba 420: 10 degrees; 0.30 with a running lean stared at the ground)
+constexpr float kFpLevelShare = 0.5f;  // (prueba 420: half of the head's own up and down kept)
 constexpr float kFpUpGain = 3.0f;
 float fp_off_pitch = 0.0f;  // (prueba 415: the free look's pitch now)
 constexpr float kFpFreeYaw = 2.10f, kFpFreeDown = 1.20f, kFpFreeUp = 1.25f;  // (prueba 414: the free look's reach: 120, 69, 57 degrees)  // (prueba 412: the look 17 degrees under the head's own, his hands and feet in sight)
@@ -6010,6 +6042,8 @@ bool FpHead(RCtx* ctx, u32 hunter, float px, float pz, float* x, float* y, float
     return found;
 }
 bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
+    // (prueba 419: «Tercera persona al fijar») while the camera follows a monster the lock-on chose, the game's own view
+    if (options.fp_lock_third && SteadyNs() - lock_followed_at.load(std::memory_order_relaxed) < 300000000) return false;
     ++fp_seen.calls; fp_seen.cam = camera; fp_seen.vt = rd32(ctx, camera);
     const u32 hunter = FpHunter(ctx);
     const u32 state = hunter ? rd32(ctx, hunter + HUNTER_STATE) : 0;
@@ -6065,6 +6099,36 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
     // his weapon and his feet in sight), and their up: he rolls, the view rolls; he bows, it bows
     float head[3], fwd[3], up[3];
     if (FpHeadView(ctx, hunter, px, pz, facing, head, fwd, up)) {
+        // (prueba 419: «Movimiento de cabeza») the head's motion eased by how much of it the player wants to see
+        {
+            static float sh[3], sf[3], su[3];
+            static u64 seen_at = 0;
+            const float a = options.fp_shake >= 100 || frames - seen_at > 3 ? 1.0f : 0.05f + 0.95f * options.fp_shake / 100.0f;
+            seen_at = frames;
+            for (int i = 0; i < 3; ++i) {
+                sh[i] += (head[i] - sh[i]) * a, sf[i] += (fwd[i] - sf[i]) * a, su[i] += (up[i] - su[i]) * a;
+                head[i] = sh[i];
+            }
+            const float fl = std::sqrt(sf[0] * sf[0] + sf[1] * sf[1] + sf[2] * sf[2]), ul = std::sqrt(su[0] * su[0] + su[1] * su[1] + su[2] * su[2]);
+            if (fl > 1.0e-4f && ul > 1.0e-4f) for (int i = 0; i < 3; ++i) fwd[i] = sf[i] / fl, up[i] = su[i] / ul;
+        }
+        // (0.0.7 prueba 420, Zax's video: the run's lean and the head's nods kept the eyes on the ground) half of the
+        // head's own pitch is taken back toward the level: the head still bobs, rolls and turns, the eyes see ahead
+        {
+            const float horiz = std::sqrt(fwd[0] * fwd[0] + fwd[2] * fwd[2]);
+            const float pitch_head = std::atan2(fwd[1], horiz);
+            float rgt[3] = {fwd[1] * up[2] - fwd[2] * up[1], fwd[2] * up[0] - fwd[0] * up[2], fwd[0] * up[1] - fwd[1] * up[0]};
+            const float rl = std::sqrt(rgt[0] * rgt[0] + rgt[1] * rgt[1] + rgt[2] * rgt[2]);
+            if (rl > 1.0e-4f && horiz > 1.0e-3f) {
+                for (float& c : rgt) c /= rl;
+                const float a = -pitch_head * kFpLevelShare, c = std::cos(a), sn = std::sin(a);
+                for (float* v : {fwd, up}) {
+                    const float d = rgt[0] * v[0] + rgt[1] * v[1] + rgt[2] * v[2];
+                    const float x[3] = {rgt[1] * v[2] - rgt[2] * v[1], rgt[2] * v[0] - rgt[0] * v[2], rgt[0] * v[1] - rgt[1] * v[0]};
+                    for (int i = 0; i < 3; ++i) v[i] = v[i] * c + x[i] * sn + rgt[i] * d * (1.0f - c);
+                }
+            }
+        }
         // (0.0.7 prueba 414, Zax: «sin romper la animación natural de la cabeza, que se pueda direccionar con el touch: una
         // cámara libre para ver a detalle») the game's camera turned by hand (the touch's drag, the right stick: its yaw and
         // pitch from frame to frame) turns the eyes from where the head looks, by as much; the head's own motion stays
@@ -6087,7 +6151,9 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
                     if (std::fabs(dyaw) + std::fabs(dpitch) > 0.002f) turned_at = frames;
                 }
                 const float moved = std::hypot(px - last_px, pz - last_pz);
-                if (moved > 0.5f && frames - turned_at > 45) { off_yaw *= 0.92f; off_pitch *= 0.92f; }
+                const float back = options.fp_return == 0 ? 1.0f : options.fp_return == 2 ? 0.80f : 0.92f;  // (prueba 419)
+                if (moved > 0.5f && frames - turned_at > 45) { off_yaw *= back; off_pitch *= back; }
+                if (!options.fp_free) off_yaw = off_pitch = 0;  // (prueba 419: «Mirada libre» off)
             } else {
                 off_yaw = off_pitch = 0;
             }
@@ -6118,8 +6184,9 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
         const float c = std::cos(tilt), sn = std::sin(tilt);
         float f2[3], u2[3];
         for (int i = 0; i < 3; ++i) { f2[i] = fwd[i] * c - up[i] * sn; u2[i] = up[i] * c + fwd[i] * sn; }
-        const float e[3] = {head[0] + fwd[0] * kFpFace + up[0] * kFpHeadUp, head[1] + fwd[1] * kFpFace + up[1] * kFpHeadUp,
-                            head[2] + fwd[2] * kFpFace + up[2] * kFpHeadUp};
+        const float lift = kFpHeadUp + (options.fp_eye - 50) * 0.3f;  // (prueba 419: «Altura de los ojos», 15 either way)
+        const float e[3] = {head[0] + fwd[0] * kFpFace + up[0] * lift, head[1] + fwd[1] * kFpFace + up[1] * lift,
+                            head[2] + fwd[2] * kFpFace + up[2] * lift};
         const float m[6] = {e[0], e[1], e[2], e[0] + f2[0] * kFpLook, e[1] + f2[1] * kFpLook, e[2] + f2[2] * kFpLook};
         for (int i = 0; i < 6; ++i) mine[i] = m[i];
         for (int i = 0; i < 3; ++i) fp_up[i] = u2[i];
@@ -6973,7 +7040,7 @@ bool SetOption(const std::string& key, const std::string& value) {
         "depth_of_field", "radial_blur", "haze", "trace_filters", "trace_state", "item_bar", "hud_probe",
         "supply_box_wait",
         "qol_hold_gather", "qol_flex_cancel", "qol_sharpen_cancel", "qol_rewards_no_limit", "rewards_send_all",
-        "horn_songs", "first_person",
+        "horn_songs", "first_person", "fp_fov", "fp_shake", "fp_free", "fp_return", "fp_eye", "fp_lock_third",
         "qol_drink_walk", "qol_drink_legs", "single_screen", "effects", "quick_items", "bow_aim",
         "motion_blur_strength", "monster_focus", "hud_hidden", "zax_vitals_bars", "zax_vitals_style",
         "zax_sharp_style", "zax_vitals_fx", "zax_bar_type"};
