@@ -1,10 +1,10 @@
 {
-  "code": 433,
+  "code": 435,
   "name": "0.0.7",
   "notes_es": "Primera persona y cámara libre en el pueblo (Añadidos); en los menús del juego un toque es un toque y las flechas verdes, también las de la encargada, pasan de página como la cruceta, y L/R cambian la información de la misión al tocarlas; Arena y Herrería al tacto; menú radial sin consumibles infinitos y con aviso de los objetos que salen del baúl; beber en marcha solo al correr; Salir y Reiniciar en el menú, que preguntan si guardaste, y aviso para reiniciar al restaurar partida o cambiar texturas; Donar (Ko-fi); nueva distribución de fábrica.",
   "notes_en": "First person and free camera in town (Add-ons); in the game's menus a tap is a tap and the green arrows, the Guildmarm's too, turn the page as the cross does, and L/R switch the quest info by touch; Arena and Smithy by touch; radial menu without infinite consumables and with a notice for the items taken from the item box; drinking on the move only on the run; Leave and Restart in the menu, which ask whether you saved, and a notice to restart after restoring a save or changing textures; Donate (Ko-fi); new factory layout.",
   "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.7/MH4U-Project-Zax-0.0.7.apk",
-  "sha256": "8e81eacbc9cfdfbb8c5162aa72dca2c700de3b191e47929ba9c6f8ac4e8fc631",
-  "size": 50268983,
+  "sha256": "83f2b66c306138d61195d71567fc26bfe70de2888ccc4a502af7a2e0e8483e84",
+  "size": 50268986,
   "engine": "0.1.0"
 }

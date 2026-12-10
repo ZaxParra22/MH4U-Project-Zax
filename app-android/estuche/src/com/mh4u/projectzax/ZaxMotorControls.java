@@ -1448,8 +1448,9 @@ public final class ZaxMotorControls extends FrameLayout {
                 // (0.4.60) only on the quest counter's board, and not under the game's yes / no
                 // (0.2.0-beta) in the editor, as in play, one set at a time: the board's key while it is the piece chosen
                 // (from the list), the menus' pad otherwise
-                if(editor==null)visible=boardKeys;
-                else if(!boardEdit)visible=false;
+                // (0.0.7, Zax, 10-12-2026: «sí funciona, quita ese icono ahora») the board's green arrows and L/R answer
+                // the touch now: the page key is gone, in play and in the editor
+                visible=false;
             }
             if(k==padUp||k==padDown||k==padLeft||k==padRight){
                 // (0.2.0-beta) while a menu of the game has the controls: not in the hunt, not walking in a town, not
