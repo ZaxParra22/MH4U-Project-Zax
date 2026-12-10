@@ -74,8 +74,8 @@ public final class ZaxPerf extends View {
         float x=view!=null?view.nx:settings.getFloat("x",ZaxHudDraft.DEFAULT_METER_X);
         float y=view!=null?view.ny:settings.getFloat("y",ZaxHudDraft.DEFAULT_METER_Y);
         ZaxHudDraft draft = new ZaxHudDraft(nativeHud,240f*w/h,x,y,
-                Math.round(dm.density*WIDTH_DP)/(float)w,
-                Math.round(dm.density*HEIGHT_DP)/(float)h);
+                Math.round(dm.density*TAMANO*WIDTH_DP)/(float)w,
+                Math.round(dm.density*TAMANO*HEIGHT_DP)/(float)h);
         ZaxDeviceSettings.capturePosition(game,draft,w,h);
         // (0.4.33) the monsters' bars where the engine keeps them. (0.4.38) Always offered: since 0.4.37 they are part of
         // the port, always on, and the old mod's switch (monster_health_bar) is no longer written, so asking it hid them
@@ -119,6 +119,8 @@ public final class ZaxPerf extends View {
         if(view!=null){view.nx=x;view.ny=y;view.place();}
     }
     private static final int WIDTH_DP = 171, HEIGHT_DP = 81;
+    // (0.0.7, Zax, 10-12-2026: «disminuye el contador de fps un poco, está muy grande») the whole meter at 75 %
+    private static final float TAMANO = .75f;
     static void attach(ZaxJuego game) {
         FrameLayout host = game.findViewById(android.R.id.content);
         if (host.findViewWithTag(TAG) == null) host.addView(new ZaxPerf(game, host));
@@ -129,7 +131,7 @@ public final class ZaxPerf extends View {
         setTag(TAG);
         setContentDescription("Contador de FPS. Arrastra para mover. Toca para dejar solo el número.");
         setClickable(true);
-        density = getResources().getDisplayMetrics().density;
+        density = getResources().getDisplayMetrics().density * TAMANO;
         slop = ViewConfiguration.get(game).getScaledTouchSlop();
         prefs = game.getSharedPreferences("zax-frame-meter", 0);
         nx = prefs.getFloat("x", ZaxHudDraft.DEFAULT_METER_X);
