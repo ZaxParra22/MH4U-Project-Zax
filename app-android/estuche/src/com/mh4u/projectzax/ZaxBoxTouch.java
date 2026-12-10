@@ -320,6 +320,14 @@ final class ZaxBoxTouch {
             },70);
         }else{forwarding=true;down.recycle();}
     }
+    /** (prueba 397, Zax: «un toque es un toque… aunque esté presionado mucho tiempo») a finger in a menu that is the game's
+     *  goes to it as one tap (down, up 70 ms later); the rest of the finger is kept from it */
+    private boolean tapToGame(MotionEvent e){
+        if(toGame==null)return false;
+        dropBlind();blindDown=MotionEvent.obtain(e);lifted=false;forwarding=false;touchId=e.getPointerId(0);
+        giveToGame(false);
+        return true;
+    }
     private void dropBlind(){if(blindDown!=null){blindDown.recycle();blindDown=null;}}
     private void refresh(){
         long now=SystemClock.uptimeMillis();
@@ -843,7 +851,7 @@ final class ZaxBoxTouch {
             if(!known){
                 // (a menu sliding in shows no board for its first looks: only after four empty looks, or two once the
                 // menu's first 4 s are over, is it taken for a menu with no board)
-                if(noBoardKey==menuKey(token) && (noBoardLooks>=4 || (noBoardLooks>=2 && SystemClock.uptimeMillis()-menuSince>=4000)) && !stackUnder()){sample();return false;}
+                if(noBoardKey==menuKey(token) && (noBoardLooks>=4 || (noBoardLooks>=2 && SystemClock.uptimeMillis()-menuSince>=4000)) && !stackUnder()){sample();return tapToGame(e);}
                 touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
                 touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
                 downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;
@@ -875,7 +883,7 @@ final class ZaxBoxTouch {
                 }
                 L("fuera de las filas: dedo en la imagen "+Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width())+","+Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height())+
                   " tablero x="+grid.x+" y="+grid.y+" alto="+grid.rowHeight()+" filas="+grid.rows+" paso="+grid.pitch+" (imagen "+bitmap.getWidth()+"x"+bitmap.getHeight()+") -> al juego");
-                return false;
+                return tapToGame(e);
             }
             touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
             touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
@@ -905,7 +913,9 @@ final class ZaxBoxTouch {
             int i=e.findPointerIndex(touchId);
             // (0.0.6) a finger that moves a little is still a tap: up to three times the system's slop
             if(i<0 || Math.hypot(e.getX(i)-downX,e.getY(i)-downY)>slop*3){
-                if(blindDown!=null){giveToGame(true);if(forwarding && toGame!=null)toGame.accept(e);return true;}
+                // (prueba 397, Zax: «todo sigue igual»: found on his phone, a finger that barely moved went to the game held,
+                // as a drag) the game gets a tap here too; the rest of the finger is kept from it
+                if(blindDown!=null){giveToGame(false);return true;}
                 fingerTicket=0;
             }
         }else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL){fingerTicket=0;dropBlind();}
