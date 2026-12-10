@@ -482,6 +482,12 @@ final class ZaxBoxTouch {
     // each, until it is on the row; then the confirm. A row the cursor skips (greyed out) is never confirmed
     private int walkTarget=-1,walkSteps,walkRoute;
     /** (0.0.6 prueba 358) the game's arrows one after another (55 ms each, 80 ms apart), then the confirm */
+    /** (0.0.7 prueba 386) a stack of plates (the Arena's options) under the finger in the last look: the finger is kept for it. */
+    private boolean stackUnder(){
+        if(pixels==null || bitmap==null || crop.width()<=0 || crop.height()<=0)return false;
+        int ix=Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width()),iy=Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height());
+        return ZaxBoxGrid.barTap(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy)!=null;
+    }
     private void stepTo(int[] keys,int i,int which){
         if(which!=walkRoute)return;
         if(pagePressed){pageHandler.postDelayed(()->stepTo(keys,i,which),40);return;}
@@ -570,6 +576,25 @@ final class ZaxBoxTouch {
                 for(int i=0;i<Math.abs(c[0]);i++)keys[k++]=c[0]>0?16:32;
                 for(int i=0;i<Math.abs(c[1]);i++)keys[k++]=c[1]>0?128:64;
                 stepTo(keys,0,++walkRoute);
+                owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                ZaxTouchBurst.emit(owner,downX,downY,Math.max(owner.getResources().getDisplayMetrics().density*22f,owner.getHeight()*.055f));
+                return;
+            }
+        }
+        // (0.0.7 prueba 386, Zax at the Arena: «tocar cada opción directo») a stack of wide plates no board finder takes (the
+        // Arena's three options): the plate under the finger, counted from the lit one; the lit one itself is confirmed
+        if(fingerTicket<0 && seen>=downAt && pixels!=null && bitmap!=null && locate(downX,downY) && !(held(fingerTicket) && cell(downX,downY)!=-1)){
+            int ix=Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width()),iy=Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height());
+            int[] b=ZaxBoxGrid.barTap(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy);
+            if(b!=null){
+                fingerTicket=0;released=false;dropBlind();
+                L("placa de una pila bajo el dedo ("+ix+","+iy+"): "+b[0]+" desde la encendida (paso "+b[1]+")");
+                if(b[0]==0)pulse(1);
+                else{
+                    final int[] keys=new int[Math.abs(b[0])];
+                    for(int i=0;i<keys.length;i++)keys[i]=b[0]>0?128:64;
+                    stepTo(keys,0,++walkRoute);
+                }
                 owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 ZaxTouchBurst.emit(owner,downX,downY,Math.max(owner.getResources().getDisplayMetrics().density*22f,owner.getHeight()*.055f));
                 return;
@@ -764,7 +789,7 @@ final class ZaxBoxTouch {
             if(!known){
                 // (a menu sliding in shows no board for its first looks: only after four empty looks, or two once the
                 // menu's first 4 s are over, is it taken for a menu with no board)
-                if(noBoardKey==menuKey(token) && (noBoardLooks>=4 || (noBoardLooks>=2 && SystemClock.uptimeMillis()-menuSince>=4000))){sample();return false;}
+                if(noBoardKey==menuKey(token) && (noBoardLooks>=4 || (noBoardLooks>=2 && SystemClock.uptimeMillis()-menuSince>=4000)) && !stackUnder()){sample();return false;}
                 touchViewport.set(nativeViewport);touchFrame.set(frame);touchTransform.set(inverse);
                 touchedSurface=surface;touchWidth=surface.getWidth();touchHeight=surface.getHeight();
                 downX=e.getX();downY=e.getY();touchId=e.getPointerId(0);fingerTicket=token;

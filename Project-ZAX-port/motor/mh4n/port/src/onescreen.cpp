@@ -1262,7 +1262,32 @@ int TouchButton(float x, float y, bool waiting) {
     }
     return waiting && bare_touch_screen.load(std::memory_order_relaxed) ? 0 : -1;
 }
-bool MapMenuTouch(float x, float y, float& sx, float& sy,std::uint32_t* route) {
+static bool MapMenuTouchInner(float x, float y, float& sx, float& sy, std::uint32_t* route);
+// (prueba 385, a measure: Zax at the Arena's counter, «tocar cada opción directo») where each touch of the game's menus
+// went: the finger, the piece that took it and where on the guest's screen, or none with the pieces there were; for the log
+std::mutex touch_said_mutex;
+std::string touch_said;
+bool MapMenuTouch(float x, float y, float& sx, float& sy, std::uint32_t* route) {
+    std::uint32_t r = 0;
+    const bool found = MapMenuTouchInner(x, y, sx, sy, &r);
+    if (route) *route = r;
+    static int said = 0;
+    if (said < 300) {
+        ++said;
+        std::string what = found ? fmt::format("one screen: touch {:.0f},{:.0f} went to {:08X} at {:.0f},{:.0f}", x, y, r, sx, sy)
+                                 : fmt::format("one screen: touch {:.0f},{:.0f} taken by no piece; there were", x, y);
+        if (!found) {
+            std::lock_guard lock(menu_input_mutex);
+            for (const RoutedGroup& g : menu_groups)
+                what += fmt::format(" {:08X}[{:.0f},{:.0f}-{:.0f},{:.0f}]{}", g.bounds->hash, g.bounds->left, g.bounds->top,
+                                    g.bounds->right, g.bounds->bottom, g.first ? "f" : g.last ? "l" : "");
+        }
+        std::lock_guard lock(touch_said_mutex);
+        touch_said += (touch_said.empty() ? "" : "; ") + what;
+    }
+    return found;
+}
+static bool MapMenuTouchInner(float x, float y, float& sx, float& sy, std::uint32_t* route) {
     std::lock_guard lock(menu_input_mutex);
     // Title, save slots and their modals have independent hit groups and an explicit transform.
     if (menu_input.visible) { if(route)*route=menu_input.route; return menu_input.Map(x, y, sx, sy); }
@@ -1645,6 +1670,10 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         was_creating = creating;
     }
     std::string line;
+    {   // (prueba 385, a measure) the touches since the last frame
+        std::lock_guard lock(touch_said_mutex);
+        if (!touch_said.empty()) line = std::move(touch_said), touch_said.clear();
+    }
     if (!was_on) {
         was_on = true;
         line = fmt::format("one screen: on ({} groups placed by {} rules)", Table::kBlockCount, std::size(Table::kScreens));
@@ -2696,7 +2725,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         panel_groups.swap(now);
     }
     if (!creating) PlaceParts(ctx, part_groups, users, editing, edit_blocks, input_groups);  // (153)
-    quest_board_bits.store(creating ? 0 : board, std::memory_order_relaxed);
+    // (0.0.7 prueba 386, Zax at the Arena: «quitar ese icono de voltear hoja») the Arena's counter, its choice and its quest
+    // list (the table's screens 9-11) are drawn with the quest counter's board, but have no page to turn: no board said
+    // there, so the app's «Pasar página» key stays away; the quest counter keeps it
+    const bool arena = chosen[0] >= 9 && chosen[0] <= 11;
+    quest_board_bits.store(creating || arena ? 0 : board, std::memory_order_relaxed);
     town_on_top.store(!creating && town, std::memory_order_relaxed);
     // The live prompt owner binds its Yes and No buttons over the underlying menu.
     // Never deliver a press to the title, inventory or quest board through that modal.

@@ -186,6 +186,63 @@ final class ZaxBoxGrid {
         return new int[]{mine-litOne,plates.get(mine)[0],plates.get(mine)[1],litOne};
     }
     /**
+     * (0.0.7 prueba 386, Zax at the Arena's counter: «tocar cada opción directo») a column of wide plates stacked one under
+     * another (the Arena's Arena Quests / Challenge Quests / Leaderboards) that no board finder takes: each row's light
+     * across a band around the finger, the plates as its bright stretches, the lit one the brightest. Tried at a few
+     * levels between the dark around and the plate under the finger; the longest stack wins. Returns {rows from the lit
+     * plate to the finger's, the plates' pitch}, or null with no such stack under the finger.
+     */
+    static int[] barTap(int[] p,int w,int h,int fx,int fy){
+        if(fx<0||fy<0||fx>=w||fy>=h)return null;
+        int half=Math.max(20,(int)(w*0.075f)),x0=Math.max(0,fx-half),x1=Math.min(w,fx+half);
+        float[] row=new float[h];
+        for(int y=0;y<h;y++){long s=0;for(int x=x0;x<x1;x++)s+=luma(p[y*w+x]);row[y]=s/(float)(x1-x0);}
+        int win=(int)(h*0.12f),a=Math.max(0,fy-win),b=Math.min(h,fy+win),na=Math.max(0,fy-(int)(h*0.04f)),nb=Math.min(h,fy+(int)(h*0.04f));
+        float lo=Float.MAX_VALUE,hi=0;
+        for(int y=a;y<b;y++)lo=Math.min(lo,row[y]);
+        for(int y=na;y<nb;y++)hi=Math.max(hi,row[y]);
+        int[] best=null;int bestLen=0;
+        for(float k=0.3f;k<0.62f;k+=0.05f){
+            int[] r=barStack(row,h,fy,lo+(hi-lo)*k);
+            if(r!=null && r[2]>bestLen){best=r;bestLen=r[2];}
+        }
+        return best==null?null:new int[]{best[0],best[1]};
+    }
+    /** barTap at one level: {rows from the lit plate to the finger's, pitch, plates in the stack}, or null. */
+    private static int[] barStack(float[] row,int h,int fy,float t){
+        java.util.ArrayList<int[]> runs=new java.util.ArrayList<>();java.util.ArrayList<Float> peaks=new java.util.ArrayList<>();
+        int gapMax=Math.max(2,(int)(h*0.006f));
+        for(int y=0;y<h;){
+            if(row[y]<t){y++;continue;}
+            int s=y;float peak=0;
+            while(y<h){
+                if(row[y]>=t){peak=Math.max(peak,row[y]);y++;continue;}
+                int g=y;while(g<h && row[g]<t && g-y<gapMax)g++;
+                if(g<h && row[g]>=t && g-y<gapMax){y=g;continue;}
+                break;
+            }
+            int len=y-s;
+            if(len>=h*0.035f && len<=h*0.16f){runs.add(new int[]{s,y});peaks.add(peak);}
+        }
+        int m=-1;for(int i=0;i<runs.size();i++)if(runs.get(i)[0]<=fy && fy<runs.get(i)[1]){m=i;break;}
+        if(m<0)return null;
+        int first=m,last=m;
+        while(first>0 && near(runs.get(first-1),runs.get(first),h))first--;
+        while(last<runs.size()-1 && near(runs.get(last),runs.get(last+1),h))last++;
+        if(last-first<1)return null;
+        int lit=first;for(int i=first;i<=last;i++)if(peaks.get(i)>peaks.get(lit))lit=i;
+        float[] others=new float[last-first];int o=0;
+        for(int i=first;i<=last;i++)if(i!=lit)others[o++]=peaks.get(i);
+        java.util.Arrays.sort(others);
+        if(peaks.get(lit)<1.12f*others[others.length/2])return null;  // (no plate lit apart from the others: not this)
+        int pitch=(runs.get(last)[0]-runs.get(first)[0])/(last-first);
+        return new int[]{m-lit,pitch,last-first+1};
+    }
+    private static boolean near(int[] up,int[] down,int h){
+        int lu=up[1]-up[0],ld=down[1]-down[0];
+        return down[0]-up[1]<=h*0.06f && Math.abs(lu-ld)<=0.4f*Math.max(lu,ld);
+    }
+    /**
      * (0.0.6 prueba 358, the Smithy's «Caja de equipo»: a dark board the other finders do not take) The lit cell nearest the
      * finger (its square rim in the lit colour) and the board's pitch read from the picture along its row and its column.
      * Returns {columns, rows from the lit cell to the finger's}, or {MIN_VALUE} for a finger on a seam between two cells,
