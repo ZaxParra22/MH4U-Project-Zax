@@ -1,10 +1,10 @@
 {
-  "code": 348,
-  "name": "0.0.6",
-  "notes_es": "Zax, la guía que te lleva en cada ajuste; todo en la pantalla principal con la distribución oficial; menús del juego al toque desde el primer toque y…",
-  "notes_en": "Zax, the guide that walks you through every setting; everything on the main screen with the official layout; game menus by touch from the first tap and in a…",
-  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.6/MH4U-Project-Zax-0.0.6.apk",
-  "sha256": "82f5147647cb19a99ca40cc1c3ef3dadcee1df2277d890737f7cf19285e01279",
-  "size": 50219742,
+  "code": 383,
+  "name": "0.0.7",
+  "notes_es": "Herrería: recursos de la pantalla inferior en la principal, botones X/Y junto a los avisos del juego, filas sin toque, sin fondo anaranjado, el arma 3D dentro de su recuadro; menú radial sin consumibles infinitos; beber en marcha corregido; chat más oscuro con su teclado delante; nueva distribución de fábrica.",
+  "notes_en": "Smithy: bottom-screen resources on the main screen, X/Y buttons by the game's hints, rows without touch, no orange backdrop, the 3D weapon inside its frame; radial menu without infinite consumables; drinking on the move fixed; darker chat with its keyboard in front; new factory layout.",
+  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.7/MH4U-Project-Zax-0.0.7.apk",
+  "sha256": "cbf239931c0097bdfef1ce14e1b4a134b29bf738b823ad91807919cf2bb4ed65",
+  "size": 50232037,
   "engine": "0.1.0"
 }
