@@ -111,6 +111,20 @@
   donar.append(icoDonar, document.createTextNode('Donar'));
   donar.onclick = () => kit?.donar?.();
   pieDonar.append(donar);
+  // (0.0.7 prueba 425, Zax: «partículas breves, sutiles») a few sparks rise from the button now and then
+  function chispasDonar() {
+    if (pieDonar.hidden || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let i = 0; i < 6; i++) {
+      const c = el('i', 'zg-donar-chispa');
+      c.style.left = (12 + Math.random() * 76) + '%';
+      c.style.setProperty('--dx', ((Math.random() - .5) * 18).toFixed(1) + 'px');
+      c.style.animationDelay = (i * 90 + Math.random() * 120 | 0) + 'ms';
+      c.addEventListener('animationend', () => c.remove(), { once: true });
+      donar.append(c);
+    }
+  }
+  setTimeout(chispasDonar, 1200);
+  setInterval(chispasDonar, 7000);
   // «Novedades» and «Buscar actualización» are the page's own buttons: moved to the corner and back, so they keep
   // working as they are (their sheet, the download, the install)
   let prestados = [];

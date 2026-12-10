@@ -55,6 +55,10 @@ body.zg-en-inicio .brand,body.zg-en-inicio .manager{visibility:hidden}
 .zg-pie.izq{left:22px}
 .zg-pie.der{right:22px}
 .zg-pie.der.donar{bottom:54px}
+.zg-pie.donar button{position:relative;overflow:visible}
+.zg-pie.donar img{border-radius:4px}
+.zg-donar-chispa{position:absolute;bottom:60%;width:3px;height:3px;background:var(--fg);transform:rotate(45deg);opacity:0;pointer-events:none;animation:zg-donar-sube .9s ease-out forwards}
+@keyframes zg-donar-sube{0%{opacity:0;transform:translate(0,0) rotate(45deg) scale(.6)}25%{opacity:.75}100%{opacity:0;transform:translate(var(--dx),-22px) rotate(45deg) scale(1)}}
 .zg-pie button{flex:0 0 auto;min-height:32px;font-size:.7em;border:1px solid var(--line);border-radius:30px;padding:3px 12px;display:flex;align-items:center;gap:6px;width:auto}
 .zg-pie img{width:16px;height:16px}
 .zg-pie .act-nota{font-size:.66em;color:var(--sub);max-width:28vw}
