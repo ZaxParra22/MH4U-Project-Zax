@@ -265,6 +265,9 @@ final class ZaxBoxTouch {
                             if(observed==null){if(noBoardKey!=key){noBoardKey=key;noBoardLooks=0;}noBoardLooks++;}
                             else if(noBoardKey==key){noBoardKey=0;noBoardLooks=0;}
                             if(observed==null && blindDown!=null && fingerTicket!=0 && !(fingerTicket>0 && cols==1) && (fingerTicket==ticket || menuKey(fingerTicket)==key)){
+                                // (0.0.7 prueba 387, found on his phone at the Arena: the kept tap went to the game before the
+                                // stack of plates was looked for) a stack of plates under the finger first (the Arena's options)
+                                if(fingerTicket<0 && released && locate(downX,downY) && stackUnder()){seen=SystemClock.uptimeMillis();finish();return;}
                                 giveToGame();return;  // (no board: the kept tap is the game's)
                             }
                             seen=SystemClock.uptimeMillis();
@@ -416,7 +419,7 @@ final class ZaxBoxTouch {
             int target=Math.max(0,Math.min(geometry[1]-1,geometry[2]+k));
 
             if(target==geometry[2]){pulse(1);return;}
-            walk(target);return;
+            direct(token,target);return;
         }
         seekY=y;seekToken=token;seekTries=0;seekStuck=0;lastLitTop=-999;lastLitRow=-1;seekLooks=0;seekDeadline=SystemClock.uptimeMillis()+3000;
         ++seekRoute;seekStep();
@@ -491,24 +494,37 @@ final class ZaxBoxTouch {
     private void stepTo(int[] keys,int i,int which){
         if(which!=walkRoute)return;
         if(pagePressed){pageHandler.postDelayed(()->stepTo(keys,i,which),40);return;}
-        if(i>=keys.length){L("en la casilla: confirma en 200 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},200);return;}
+        if(i>=keys.length){L("en la casilla: confirma en 110 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},110);return;}
         pagePressed=true;pad.accept(keys[i]);
-        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;pageHandler.postDelayed(()->stepTo(keys,i+1,which),80);},55);
+        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;pageHandler.postDelayed(()->stepTo(keys,i+1,which),45);},50);
     }
+    /** (0.0.7 prueba 388, Zax: «la idea es pulsación directa, donde se toque que responda, no que haga un camino») the row
+     *  under the finger set at once by the engine where it can (the game's own cursor, MenuCursorRequest), then chosen;
+     *  only where the engine cannot is the cursor walked there, and faster than before */
+    private void direct(int token,int target){
+        if(token>0 && input.choose(token,target)){
+            L("directo a "+target);
+            final int sent=token;
+            ui.postDelayed(()->{if(ticket()!=sent)return;if(geometry[2]==target)pulse(1);else walk(target);},90);
+            return;
+        }
+        walk(target);
+    }
+    private int fingerTicketOr(int ignored){return ticket();}
     private void walk(int target){L("camina a "+target+" desde "+geometry[2]);walkTarget=target;walkSteps=0;walkStep(++walkRoute);}
     private void walkStep(int which){
         if(which!=walkRoute || walkTarget<0)return;
         if(pagePressed){pageHandler.postDelayed(()->walkStep(which),40);return;}
         if(ticket()<=0){walkTarget=-1;return;}
         final int cols=Math.max(1,geometry[0]),now=geometry[2];
-        if(now==walkTarget){walkTarget=-1;L("en la fila: confirma en 200 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},200);return;}
+        if(now==walkTarget){walkTarget=-1;L("en la fila: confirma en 110 ms");pageHandler.postDelayed(()->{if(walkRoute==which)pulse(1);},110);return;}
         if(++walkSteps>geometry[1]*2+4){walkTarget=-1;return;}
         final int down=walkTarget/cols-now/cols,across=walkTarget%cols-now%cols;
         final int key=down>0?128:down<0?64:across>0?16:32;
         L("paso "+key+" (cursor "+now+" -> "+walkTarget+")");
 
         pagePressed=true;pad.accept(key);
-        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;pageHandler.postDelayed(()->walkStep(which),80);},55);
+        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;pageHandler.postDelayed(()->walkStep(which),45);},50);
     }
     /** One press of the game's button (`mask`: 1 confirm, 16 / 32 right / left), held 55 ms. */
     private boolean confirmOnLift;
@@ -556,7 +572,7 @@ final class ZaxBoxTouch {
                 if(pl[0]==Integer.MIN_VALUE){L("entre dos placas ("+ix+","+iy+"): ninguna fila");return;}
                 int to=Math.max(0,Math.min(geometry[1]-1,geometry[2]+pl[0]));
                 L("placa bajo el dedo ("+ix+","+iy+") "+pl[1]+"-"+pl[2]+", "+pl[0]+" desde la encendida: cursor "+geometry[2]+" -> "+to);
-                if(to==geometry[2])pulse(1);else walk(to);
+                if(to==geometry[2])pulse(1);else direct(fingerTicketOr(to),to);
                 owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 ZaxTouchBurst.emit(owner,downX,downY,Math.max(owner.getResources().getDisplayMetrics().density*22f,owner.getHeight()*.055f));
                 return;
@@ -567,6 +583,9 @@ final class ZaxBoxTouch {
            !(held(fingerTicket) && cell(downX,downY)!=-1)){
             int ix=Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width()),iy=Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height());
             int[] c=ZaxBoxGrid.litCellTap(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy);
+            // (0.0.7 prueba 388, found at the Arena: the cell finder took the finger on a plate of the stack for a seam and
+            // kept it) a seam there that is a plate of a stack: the stack's
+            if(c!=null && c[0]==Integer.MIN_VALUE && ZaxBoxGrid.barTap(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy)!=null)c=null;
             if(c!=null){
                 fingerTicket=0;released=false;dropBlind();
                 if(c[0]==Integer.MIN_VALUE){L("entre dos casillas ("+ix+","+iy+"): ninguna");return;}
@@ -637,7 +656,7 @@ final class ZaxBoxTouch {
                 // picture: the plate's own index is the row; else counted from the lit one
                 int to=grid.plated() && grid.rows==geometry[1]?target:Math.max(0,Math.min(geometry[1]-1,geometry[2]+target-grid.row));
                 L("lista: fila "+target+" (encendida en la imagen "+grid.row+", cursor "+geometry[2]+") -> "+to);
-                if(to==geometry[2])pulse(1);else walk(to);
+                if(to==geometry[2])pulse(1);else direct(fingerTicketOr(to),to);
             }else seek((point[1]-crop.top)*bitmap.getHeight()/crop.height(),token);
         }else if(token<0){
             targetSlot=target;expectedSlot=-1;targetBoard=grid;navigationDeadline=SystemClock.uptimeMillis()+4000;
