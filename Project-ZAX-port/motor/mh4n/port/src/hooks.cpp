@@ -5920,7 +5920,10 @@ u32 FpHunter(RCtx* ctx) {
 }
 constexpr float kFpFace = 7.0f, kFpHeadUp = 3.0f;  // (prueba 411: the eyes, from the head's joint)
 constexpr float kFpTilt = 0.30f;
-constexpr float kFpFreeYaw = 2.10f, kFpFreeDown = 1.20f, kFpFreeUp = 1.00f;  // (prueba 414: the free look's reach: 120, 69, 57 degrees)  // (prueba 412: the look 17 degrees under the head's own, his hands and feet in sight)
+constexpr float kFpUpGain = 3.0f;
+constexpr float kFpSteer = 0.12f;  // (prueba 416: the share of the way the game's camera yaw follows the view each frame)
+float fp_off_pitch = 0.0f;  // (prueba 415: the free look's pitch now)
+constexpr float kFpFreeYaw = 2.10f, kFpFreeDown = 1.20f, kFpFreeUp = 1.25f;  // (prueba 414: the free look's reach: 120, 69, 57 degrees)  // (prueba 412: the look 17 degrees under the head's own, his hands and feet in sight)
 /// (prueba 412) the head joint and which axes of its world matrix (rows at + 8, + 0x18, + 0x28) point ahead and up,
 /// learnt as he stands upright facing ahead; learnt again for another hunter or another model
 struct FpHeadAxes { u32 hunter = 0, count = 0; int joint = -1, ahead = -1, up = -1; float ahead_sign = 1, up_sign = 1; };
@@ -6078,7 +6081,10 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
                 const float dpitch = now_pitch - last_pitch;
                 if (std::fabs(dyaw) < 0.5f && std::fabs(dpitch) < 0.5f) {  // (a jump is the game placing its camera anew)
                     off_yaw = std::clamp(off_yaw + dyaw, -kFpFreeYaw, kFpFreeYaw);
-                    off_pitch = std::clamp(off_pitch + dpitch, -kFpFreeDown, kFpFreeUp);
+                    // (prueba 415, Zax: «no puedo mirar hacia arriba»: the game's own camera tilts up very little before
+                    // its limit) above the head's look the drag counts kFpUpGain times
+                    const float gain = off_pitch > 0.0f || (off_pitch == 0.0f && dpitch > 0.0f) ? kFpUpGain : 1.0f;
+                    off_pitch = std::clamp(off_pitch + dpitch * gain, -kFpFreeDown, kFpFreeUp);
                     if (std::fabs(dyaw) + std::fabs(dpitch) > 0.002f) turned_at = frames;
                 }
                 const float moved = std::hypot(px - last_px, pz - last_pz);
@@ -6087,6 +6093,7 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
                 off_yaw = off_pitch = 0;
             }
             last_yaw = now_yaw, last_pitch = now_pitch, last_frame = frames, last_px = px, last_pz = pz;
+            fp_off_pitch = off_pitch;
             // turned about the world's up by the yaw, then about the eyes' right by the pitch
             auto turn = [](float (&v)[3], const float (&k)[3], float a) {
                 const float c = std::cos(a), sn = std::sin(a), d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
@@ -6103,8 +6110,28 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
                 turn(fwd, right, off_pitch);
                 turn(up, right, off_pitch);
             }
+            // (0.0.7 prueba 416, Zax: «haz que el personaje siga el joystick izquierdo, solo va en línea recta») the
+            // circle pad goes by the game's camera's yaw: that yaw is brought toward where the eyes look (a part of the
+            // way each frame), so pushing the pad takes him where the view says; the turn written is the free look's
+            // own (last_yaw: what the game will show next frame, so only a hand's turn counts as one)
+            const float view_yaw = std::atan2(fwd[0], fwd[2]);
+            float step = view_yaw - now_yaw;
+            while (step > kPi) step -= 2.0f * kPi;
+            while (step < -kPi) step += 2.0f * kPi;
+            step *= kFpSteer;
+            const u32 sm = rd32(ctx, SCAMERA_INSTANCE);
+            const int units = static_cast<int>(std::lround(step * 65536.0f / (2.0f * kPi)));
+            if (HeapPointer(sm) && units != 0) {
+                const u32 input = sm + CAMERA_INPUT_MAIN, rig = sm + CAMERA_RIG;
+                wr32(ctx, input + INPUT_YAW, static_cast<u16>((rd32(ctx, input + INPUT_YAW) & 0xffff) + units));
+                for (const u32 field : {RIG_YAW, RIG_YAW_NOW})
+                    wr32(ctx, rig + field, static_cast<u16>((rd32(ctx, rig + field) & 0xffff) + units));
+                last_yaw = now_yaw + step;
+            }
         }
-        const float c = std::cos(kFpTilt), sn = std::sin(kFpTilt);
+        // (prueba 415) looking up, the look's tilt down goes away
+        const float tilt = kFpTilt * std::clamp(1.0f - fp_off_pitch / 0.35f, 0.0f, 1.0f);
+        const float c = std::cos(tilt), sn = std::sin(tilt);
         float f2[3], u2[3];
         for (int i = 0; i < 3; ++i) { f2[i] = fwd[i] * c - up[i] * sn; u2[i] = up[i] * c + fwd[i] * sn; }
         const float e[3] = {head[0] + fwd[0] * kFpFace + up[0] * kFpHeadUp, head[1] + fwd[1] * kFpFace + up[1] * kFpHeadUp,
