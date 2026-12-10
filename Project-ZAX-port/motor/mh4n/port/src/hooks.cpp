@@ -5739,6 +5739,8 @@ constexpr float kFpDown = 1.10f;  // 63 degrees down
 constexpr float kFpUp = 0.62f;    // 35 degrees up
 constexpr float kFpLevel = 0.17f;
 constexpr float kFpTownUp = 40.0f;  // (the town's: the eyes this far above where the camera looks) // the game's camera looks a little down on the hunter: this much is taken as level
+float fp_up[3] = {0.0f, 1.0f, 0.0f};  // (the view's up this frame)
+bool FpHead(RCtx* ctx, u32 hunter, float px, float pz, float* x, float* y, float* z);
 // (prueba 405, a measure: 404's view showed no change on Zax's phone) what the hook sees, every two seconds while on
 struct FpSeen { u32 lookats = 0, calls = 0, no_hunter = 0, no_state = 0, scene = 0, other_screen = 0, made = 0; u64 at = 0; u32 cam = 0, vt = 0; };
 FpSeen fp_seen;
@@ -5835,9 +5837,9 @@ void FirstPersonOnProjection(RCtx* ctx, u32 camera) {
     }
     float mine[6];
     if (!FirstPersonPlace(ctx, camera, mine)) return;
-    const float me[3] = {mine[0], mine[1], mine[2]}, mt[3] = {mine[3], mine[4], mine[5]}, world_up[3] = {0.0f, 1.0f, 0.0f};
+    const float me[3] = {mine[0], mine[1], mine[2]}, mt[3] = {mine[3], mine[4], mine[5]};
     float view[16];
-    FpLookAt(me, mt, world_up, view);
+    FpLookAt(me, mt, fp_up, view);
     for (const u32 w : fp_view_at) {
         const u32 at = (w & 0x80000000u) ? scamera + SCAMERA_VIEWPORTS + ((w >> 16) & 7) * VIEWPORT_SIZE + (w & 0xffff)
                                          : camera + w;
@@ -5917,6 +5919,75 @@ u32 FpHunter(RCtx* ctx) {
     return HeapPointer(hunter) ? hunter : 0;
 }
 constexpr float kFpFace = 7.0f, kFpHeadUp = 3.0f;  // (prueba 411: the eyes, from the head's joint)
+constexpr float kFpTilt = 0.30f;
+constexpr float kFpFreeYaw = 2.10f, kFpFreeDown = 1.20f, kFpFreeUp = 1.00f;  // (prueba 414: the free look's reach: 120, 69, 57 degrees)  // (prueba 412: the look 17 degrees under the head's own, his hands and feet in sight)
+/// (prueba 412) the head joint and which axes of its world matrix (rows at + 8, + 0x18, + 0x28) point ahead and up,
+/// learnt as he stands upright facing ahead; learnt again for another hunter or another model
+struct FpHeadAxes { u32 hunter = 0, count = 0; int joint = -1, ahead = -1, up = -1; float ahead_sign = 1, up_sign = 1; };
+FpHeadAxes fp_axes;
+bool FpHeadView(RCtx* ctx, u32 hunter, float px, float pz, float facing, float (&head)[3], float (&fwd)[3], float (&up)[3]) {
+    const u32 count = rd32(ctx, hunter + 0x220), list = rd32(ctx, hunter + 0x224);
+    if (count < 8 || count > 255 || !HeapPointer(list)) return false;
+    if (fp_axes.hunter != hunter || fp_axes.count != count) fp_axes = FpHeadAxes{hunter, count};
+    auto axis = [&](u32 j, int a, float (&v)[3]) {
+        for (int k = 0; k < 3; ++k) v[k] = ReadF32(ctx, j + 8 + 0x10 * a + 4 * k);
+        const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (!(l > 1.0e-4f) || !std::isfinite(l)) return false;
+        for (float& c : v) c /= l;
+        return true;
+    };
+    static u64 dumped = 0;  // (prueba 413, a measure: his middle's joints, every 10 s, seen against his facing)
+    if (frames - dumped > 1200) {
+        dumped = frames;
+        std::string line;
+        const float ax = std::sin(facing), az = std::cos(facing);
+        for (u32 i = 0; i < count; ++i) {
+            const u32 j = list + i * 0xa8;
+            const u8 mirror = rd8(ctx, j + 0x98);
+            const float jx = ReadF32(ctx, j + 0x38) - px, jy = ReadF32(ctx, j + 0x3c), jz = ReadF32(ctx, j + 0x40) - pz;
+            if (!std::isfinite(jx + jy + jz) || jx * jx + jz * jz > 80.0f * 80.0f) continue;
+            line += fmt::format(" {}{}p{}:a{:.0f},s{:.0f},y{:.0f}", i, mirror == i || mirror == 0xff ? "c" : "", rd8(ctx, j + 0x95),
+                                jx * ax + jz * az, jx * az - jz * ax, jy);
+            for (int a = 0; a < 3; ++a) {
+                float v[3];
+                for (int k = 0; k < 3; ++k) v[k] = ReadF32(ctx, j + 8 + 0x10 * a + 4 * k);
+                line += fmt::format("|{:.1f},{:.1f}", v[0] * ax + v[2] * az, v[1]);
+            }
+        }
+        LogInfo("first person: his joints (number, c middle, p parent: ahead, side, height | each axis ahead, up):{}", line);
+    }
+    if (fp_axes.joint < 0) {  // (learning: the highest joint down his middle, standing, its axes plain)
+        float hx, hy, hz;
+        if (!FpHead(ctx, hunter, px, pz, &hx, &hy, &hz)) return false;
+        int which = -1;
+        for (u32 i = 0; i < count && which < 0; ++i) {
+            const u32 j = list + i * 0xa8;
+            if (ReadF32(ctx, j + 0x3c) == hy && ReadF32(ctx, j + 0x38) == hx) which = static_cast<int>(i);
+        }
+        if (which < 0) return false;
+        const u32 j = list + static_cast<u32>(which) * 0xa8;
+        const float ahead[3] = {std::sin(facing), 0.0f, std::cos(facing)};
+        int fa = -1, ua = -1;
+        float fs = 1, us = 1, fbest = 0.85f, ubest = 0.85f;
+        for (int a = 0; a < 3; ++a) {
+            float v[3];
+            if (!axis(j, a, v)) return false;
+            const float df = v[0] * ahead[0] + v[2] * ahead[2], du = v[1];
+            if (std::fabs(df) > fbest) { fbest = std::fabs(df); fa = a; fs = df < 0 ? -1.0f : 1.0f; }
+            if (std::fabs(du) > ubest) { ubest = std::fabs(du); ua = a; us = du < 0 ? -1.0f : 1.0f; }
+        }
+        if (fa < 0 || ua < 0 || fa == ua) return false;  // (not standing upright this frame: learnt later)
+        fp_axes.joint = which, fp_axes.ahead = fa, fp_axes.up = ua, fp_axes.ahead_sign = fs, fp_axes.up_sign = us;
+        LogInfo("first person: the head is joint {} of {}, ahead its axis {}{}, up its axis {}{}", which, count,
+                fs < 0 ? "-" : "+", fa, us < 0 ? "-" : "+", ua);
+    }
+    const u32 j = list + static_cast<u32>(fp_axes.joint) * 0xa8;
+    head[0] = ReadF32(ctx, j + 0x38), head[1] = ReadF32(ctx, j + 0x3c), head[2] = ReadF32(ctx, j + 0x40);
+    if (!std::isfinite(head[0] + head[1] + head[2])) return false;
+    if (!axis(j, fp_axes.ahead, fwd) || !axis(j, fp_axes.up, up)) return false;
+    for (int k = 0; k < 3; ++k) fwd[k] *= fp_axes.ahead_sign, up[k] *= fp_axes.up_sign;
+    return true;
+}
 /// (prueba 411) his head's place in the world this frame: of the joints down his middle (each its own mirror, or none),
 /// near his feet's column, the highest (the joint's world matrix at + 8, its place at + 0x38: zax_drink_legs_game.inc)
 bool FpHead(RCtx* ctx, u32 hunter, float px, float pz, float* x, float* y, float* z) {
@@ -5985,6 +6056,65 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
     // pecho, que no se vea como cámara adelante») the eyes are his head's: the highest joint down his middle, where the
     // game puts it this frame (it bobs, shakes and leans with every motion), a hair before his face; without it, his
     // feet's place and an eye's height
+    fp_up[0] = 0.0f, fp_up[1] = 1.0f, fp_up[2] = 0.0f;
+    // (0.0.7 prueba 412, Zax: «sigue sin seguir a la cabeza… cuando ruedo tampoco la cámara le sigue; seamos la cabeza
+    // como tal») the head itself: its joint (learnt once as he stands: the highest down his middle, the axes of its world
+    // matrix that point where he faces and up) gives the eyes' place and their look, a little down (kFpTilt: his hands,
+    // his weapon and his feet in sight), and their up: he rolls, the view rolls; he bows, it bows
+    float head[3], fwd[3], up[3];
+    if (FpHeadView(ctx, hunter, px, pz, facing, head, fwd, up)) {
+        // (0.0.7 prueba 414, Zax: «sin romper la animación natural de la cabeza, que se pueda direccionar con el touch: una
+        // cámara libre para ver a detalle») the game's camera turned by hand (the touch's drag, the right stick: its yaw and
+        // pitch from frame to frame) turns the eyes from where the head looks, by as much; the head's own motion stays
+        // under it. Let be while he moves, the eyes come back to the head's look
+        {
+            static float last_yaw = 0, last_pitch = 0, off_yaw = 0, off_pitch = 0, last_px = 0, last_pz = 0;
+            static u64 last_frame = 0, turned_at = 0;
+            const float now_yaw = std::atan2(dx, dz), now_pitch = std::atan2(dy, flat);
+            if (frames - last_frame <= 3) {
+                float dyaw = now_yaw - last_yaw;
+                while (dyaw > kPi) dyaw -= 2.0f * kPi;
+                while (dyaw < -kPi) dyaw += 2.0f * kPi;
+                const float dpitch = now_pitch - last_pitch;
+                if (std::fabs(dyaw) < 0.5f && std::fabs(dpitch) < 0.5f) {  // (a jump is the game placing its camera anew)
+                    off_yaw = std::clamp(off_yaw + dyaw, -kFpFreeYaw, kFpFreeYaw);
+                    off_pitch = std::clamp(off_pitch + dpitch, -kFpFreeDown, kFpFreeUp);
+                    if (std::fabs(dyaw) + std::fabs(dpitch) > 0.002f) turned_at = frames;
+                }
+                const float moved = std::hypot(px - last_px, pz - last_pz);
+                if (moved > 0.5f && frames - turned_at > 45) { off_yaw *= 0.92f; off_pitch *= 0.92f; }
+            } else {
+                off_yaw = off_pitch = 0;
+            }
+            last_yaw = now_yaw, last_pitch = now_pitch, last_frame = frames, last_px = px, last_pz = pz;
+            // turned about the world's up by the yaw, then about the eyes' right by the pitch
+            auto turn = [](float (&v)[3], const float (&k)[3], float a) {
+                const float c = std::cos(a), sn = std::sin(a), d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+                const float x[3] = {k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]};
+                for (int i = 0; i < 3; ++i) v[i] = v[i] * c + x[i] * sn + k[i] * d * (1.0f - c);
+            };
+            const float world_up[3] = {0.0f, 1.0f, 0.0f};
+            turn(fwd, world_up, off_yaw);
+            turn(up, world_up, off_yaw);
+            float right[3] = {fwd[1] * up[2] - fwd[2] * up[1], fwd[2] * up[0] - fwd[0] * up[2], fwd[0] * up[1] - fwd[1] * up[0]};
+            const float rl = std::sqrt(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
+            if (rl > 1.0e-4f) {
+                for (float& c : right) c /= rl;
+                turn(fwd, right, off_pitch);
+                turn(up, right, off_pitch);
+            }
+        }
+        const float c = std::cos(kFpTilt), sn = std::sin(kFpTilt);
+        float f2[3], u2[3];
+        for (int i = 0; i < 3; ++i) { f2[i] = fwd[i] * c - up[i] * sn; u2[i] = up[i] * c + fwd[i] * sn; }
+        const float e[3] = {head[0] + fwd[0] * kFpFace + up[0] * kFpHeadUp, head[1] + fwd[1] * kFpFace + up[1] * kFpHeadUp,
+                            head[2] + fwd[2] * kFpFace + up[2] * kFpHeadUp};
+        const float m[6] = {e[0], e[1], e[2], e[0] + f2[0] * kFpLook, e[1] + f2[1] * kFpLook, e[2] + f2[2] * kFpLook};
+        for (int i = 0; i < 6; ++i) mine[i] = m[i];
+        for (int i = 0; i < 3; ++i) fp_up[i] = u2[i];
+        ++fp_seen.made;
+        return true;
+    }
     float hx = px, hy = py + kFpEye, hz = pz;
     FpHead(ctx, hunter, px, pz, &hx, &hy, &hz);
     const float ex = hx + std::sin(facing) * kFpFace, ey = hy + kFpHeadUp, ez = hz + std::cos(facing) * kFpFace;
