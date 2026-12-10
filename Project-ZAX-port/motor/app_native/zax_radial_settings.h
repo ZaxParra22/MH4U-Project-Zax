@@ -63,6 +63,8 @@ constexpr Setting settings[] = {
     {"fp_return", Kind::GameLevel, "fp_return", 1, 0, 2},
     {"fp_eye", Kind::GameLevel, "fp_eye", 50, 0, 100},
     {"fp_lock_third", Kind::GameSwitch, "fp_lock_third", 0, 0, 1},
+    // (0.0.7 prueba 422) the town's camera turned by the port's drag
+    {"town_camera", Kind::GameSwitch, "town_camera", 1, 0, 1},
     // (135, Zax: «el registro que tenga interruptor… para evitar sobrecargas») the detailed log: off unless turned on
     // (zax_registro.cpp: off, the engine's lines from Warning up, and the summaries)
     {"log_detail", Kind::LogDetail, "Detailed", 0, 0, 1},

@@ -254,6 +254,10 @@ struct Options {
     // the move (0 never, 1 soft, 2 quick), the eyes' height (0-100, 50 as is), the game's camera while locked on (off)
     int fp_fov = 1, fp_shake = 100, fp_return = 1, fp_eye = 50;
     bool fp_free = true, fp_lock_third = false;
+    // (0.0.7 prueba 422, Zax: «en el pueblo no se puede mover la cámara, ni en tercera persona: haz un mod para que sea
+    // posible en el pueblo u otros lugares que no abarque la misión») town_camera: where the game's own camera takes no
+    // turn (its turnByInput does not run), the port's drag orbits the view about where the game's camera looks (TownView)
+    bool town_camera = true;
     // qol_drink_walk (MH4U-project Zax, QolDrinkWalk below): the circle pad moves the hunter while he drinks, at the pace
     // he last walked or ran at; the drink keeps its own time. Off unless set
     bool qol_drink_walk = true;   // (0.4.37: part of the port, on always; the mod «Beber en marcha» is no more)
@@ -531,6 +535,8 @@ void Set(Options& o, const std::string& key, const std::string& value) {
             else if (key == "fp_return") o.fp_return = static_cast<int>(std::clamp(v, 0L, 2L));
             else o.fp_eye = static_cast<int>(std::clamp(v, 0L, 100L));
         }
+    } else if (key == "town_camera") {
+        o.town_camera = IsOn(value);
     } else if (key == "fp_free") {
         o.fp_free = IsOn(value);
     } else if (key == "fp_lock_third") {
@@ -1174,11 +1180,11 @@ s64 SteadyNs();
 /// the picture squeezed to that shape keeps its proportions.
 u32 WideRows();
 
-bool FirstPersonOnProjection(RCtx* ctx, u32 camera);
+int FirstPersonOnProjection(RCtx* ctx, u32 camera);
 void GetProjMatrix(RCtx* ctx, RFunc original) {
     const u32 out = ctx->r[0];
     const u32 camera = ctx->r[1];
-    const bool fp_now = FirstPersonOnProjection(ctx, camera);  // (prueba 407)
+    const bool fp_now = FirstPersonOnProjection(ctx, camera) == 1;  // (prueba 407; 422: 2 is the town's orbit)
     original(ctx);
     // with wide_render the game's own aspect is already W/240; what is left (a target wider
     // than the widest render target, or narrower than the 3DS's) is done here and the frontend
@@ -2894,6 +2900,8 @@ constexpr float UNITS_PER_DEGREE = 65536.0f / 360.0f;
 
 std::atomic<double> camera_turn_yaw{0.0}, camera_turn_pitch{0.0};  // degrees not taken yet
 std::atomic<s64> camera_hook_ran_at{0};    // steady-clock ns of its last run
+std::atomic<s64> town_camera_at{0};        // (prueba 422) steady-clock ns the town's camera last took the drag
+constexpr float kTownPitchSign = -1.0f;     // (prueba 422: a drag up lifts the view)
 float camera_rest_yaw = 0.0f, camera_rest_pitch = 0.0f;  // angle units' fractions left over
 
 s64 SteadyNs() {
@@ -5837,8 +5845,23 @@ bool FpMatches(RCtx* ctx, u32 at, const float (&v)[16]) {
     }
     return true;
 }
-bool FirstPersonOnProjection(RCtx* ctx, u32 camera) {
-    if (!options.first_person || !HeapPointer(camera) || !CameraOnDisplay(ctx, camera, 0)) return false;
+int FirstPersonOnProjection(RCtx* ctx, u32 camera) {
+    if (!HeapPointer(camera) || !CameraOnDisplay(ctx, camera, 0)) return 0;
+    // (prueba 422) the town's camera: where the game's own takes no turn, the port's drag is taken here, as an orbit
+    // about where the game's camera looks (yaw any way round, the height within a range), kept while it is so
+    static float town_yaw = 0, town_pitch = 0;
+    const bool town = options.town_camera && !CameraTurnActive() && frames - scene_camera_frame > 2;
+    if (town) {
+        town_camera_at.store(SteadyNs(), std::memory_order_relaxed);
+        const double y = camera_turn_yaw.exchange(0.0), p = camera_turn_pitch.exchange(0.0);
+        constexpr float kRad = 3.14159265f / 180.0f;
+        town_yaw += static_cast<float>(y) * kRad * YAW_SIGN;
+        town_pitch = std::clamp(town_pitch + static_cast<float>(p) * kRad * kTownPitchSign, -0.6f, 1.0f);
+    } else {
+        town_yaw = town_pitch = 0;
+    }
+    const bool town_turned = town && (town_yaw != 0 || town_pitch != 0);
+    if (!options.first_person && !town_turned) return 0;
     float game_view[16], e[3], t[3], up[3];
     for (int i = 0; i < 3; ++i) {
         e[i] = ReadF32(ctx, camera + 0x40 + 4 * i);
@@ -5862,19 +5885,46 @@ bool FirstPersonOnProjection(RCtx* ctx, u32 camera) {
             LogInfo("first person: the game's view matrix found at:{}{}", where.empty() ? " nowhere" : where,
                     fmt::format(" (eye {:.0f},{:.0f},{:.0f})", e[0], e[1], e[2]));
         }
-        if (fp_view_at.empty()) return false;
+        if (fp_view_at.empty()) return 0;
     }
-    float mine[6];
-    if (!FirstPersonPlace(ctx, camera, mine)) return false;
-    const float me[3] = {mine[0], mine[1], mine[2]}, mt[3] = {mine[3], mine[4], mine[5]};
+    // (prueba 422) the town's orbit: the eye taken round the place the game's camera looks at
+    float e2[3] = {e[0], e[1], e[2]};
+    if (town_turned) {
+        const float vx = e[0] - t[0], vy = e[1] - t[1], vz = e[2] - t[2];
+        const float flat = std::sqrt(vx * vx + vz * vz), len = std::sqrt(vx * vx + vy * vy + vz * vz);
+        if (len > 1.0f && std::isfinite(len)) {
+            const float yaw1 = std::atan2(vx, vz) + town_yaw;
+            const float el1 = std::clamp(std::atan2(vy, flat) + town_pitch, -0.35f, 1.35f);
+            e2[0] = t[0] + len * std::sin(yaw1) * std::cos(el1);
+            e2[1] = t[1] + len * std::sin(el1);
+            e2[2] = t[2] + len * std::cos(yaw1) * std::cos(el1);
+        }
+    }
     float view[16];
-    FpLookAt(me, mt, fp_up, view);
+    int made = 2;
+    float mine[6];
+    bool fp_ok = false;
+    if (options.first_person) {  // (the first person from the orbited eye: the camera's own values put back at once)
+        for (int i = 0; i < 3; ++i) WriteF32(ctx, camera + 0x40 + 4 * i, e2[i]);
+        fp_ok = FirstPersonPlace(ctx, camera, mine);
+        for (int i = 0; i < 3; ++i) WriteF32(ctx, camera + 0x40 + 4 * i, e[i]);
+    }
+    if (fp_ok) {
+        const float me[3] = {mine[0], mine[1], mine[2]}, mt[3] = {mine[3], mine[4], mine[5]};
+        FpLookAt(me, mt, fp_up, view);
+        made = 1;
+    } else if (town_turned) {
+        const float world_up[3] = {0.0f, 1.0f, 0.0f};
+        FpLookAt(e2, t, world_up, view);
+    } else {
+        return 0;
+    }
     for (const u32 w : fp_view_at) {
         const u32 at = (w & 0x80000000u) ? scamera + SCAMERA_VIEWPORTS + ((w >> 16) & 7) * VIEWPORT_SIZE + (w & 0xffff)
                                          : camera + w;
         for (int k = 0; k < 16; ++k) WriteF32(ctx, at + 4 * k, view[k]);
     }
-    return true;
+    return made;
 }
 void FirstPersonView(RCtx* ctx, RFunc original) {
     const u32 camera = ctx->r[1] - 0x40;
@@ -6629,6 +6679,11 @@ bool CameraTurnActive() {
     return at != 0 && SteadyNs() - at < 300'000'000;  // within 0.3 s
 }
 
+bool TownCameraActive() {
+    const s64 at = town_camera_at.load(std::memory_order_relaxed);
+    return options.town_camera && at != 0 && SteadyNs() - at < 300'000'000;
+}
+
 void ClearCameraTurn() {
     camera_turn_yaw = camera_turn_pitch = 0.0;
 }
@@ -7117,7 +7172,7 @@ bool SetOption(const std::string& key, const std::string& value) {
         "depth_of_field", "radial_blur", "haze", "trace_filters", "trace_state", "item_bar", "hud_probe",
         "supply_box_wait",
         "qol_hold_gather", "qol_flex_cancel", "qol_sharpen_cancel", "qol_rewards_no_limit", "rewards_send_all",
-        "horn_songs", "first_person", "fp_fov", "fp_shake", "fp_free", "fp_return", "fp_eye", "fp_lock_third",
+        "horn_songs", "first_person", "fp_fov", "fp_shake", "fp_free", "fp_return", "fp_eye", "fp_lock_third", "town_camera",
         "qol_drink_walk", "qol_drink_legs", "single_screen", "effects", "quick_items", "bow_aim",
         "motion_blur_strength", "monster_focus", "hud_hidden", "zax_vitals_bars", "zax_vitals_style",
         "zax_sharp_style", "zax_vitals_fx", "zax_bar_type"};

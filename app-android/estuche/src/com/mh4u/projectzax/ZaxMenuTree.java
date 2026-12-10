@@ -133,6 +133,8 @@ final class ZaxMenuTree {
         g.add("Patada","kick","kick","{patada} sale en la caza con el arma enfundada y da la patada del juego, la del panel táctil.");
         // (0.0.7 prueba 404, Zax: «un mod de primera persona con interruptor en Añadidos») the engine's first_person
         g.add("Primera persona","first_person","first_person","En la caza, la cámara se pone en los ojos del cazador: ves sus manos y sus pies y todo lo que tiene delante. Mira hacia donde mueves la cámara de siempre, con los límites de una cabeza: arriba, abajo y a los lados lo necesario. Apagado, la cámara vuelve a la del juego.");
+        // (0.0.7 prueba 422, Zax: «en el pueblo no se puede mover la cámara… haz un mod para que sea posible»)
+        g.add("Cámara libre en el pueblo","town_camera","camera","Donde la cámara del juego no se deja mover (el pueblo, la sala de reunión y otros lugares fuera de la misión), arrastra en la zona de cámara para girarla alrededor del cazador, en tercera persona o en primera persona. Apagado, la cámara queda como la del juego.");
         // (0.0.7 prueba 419, Zax approved the page) the first person's own settings, on its page
         g.add("Amplitud de la vista","fp_fov","first_person","Abre la vista en primera persona para que entren en pantalla las manos, el arma y los pies. Normal, Amplio o Muy amplio.");
         g.add("Movimiento de cabeza","fp_shake","first_person","Cuánto se sacude la vista con la cabeza del cazador al caminar, correr o golpear. Al 100 % se ve todo su movimiento; más bajo, la vista es más tranquila.");
@@ -264,7 +266,7 @@ final class ZaxMenuTree {
             {"Primera persona","first_person","Primera persona","Amplitud de la vista","Movimiento de cabeza","Mirada libre",
              "Volver la mirada al correr","Altura de los ojos","Tercera persona al fijar"},  // (0.0.7 prueba 404, 419)  // (171)  // (171, 6-12: its own setting: the port's lock or a pulse of L)
             {"Menú radial","wheel","Menú radial"},  // (171, 6-12: its colour, its size and the item box's switch are on its page)
-            {"Pueblo","fn_town"}}},  // (0.0.6: «Árbol de armas» removed; a group left empty is not shown)
+            {"Pueblo","fn_town","Cámara libre en el pueblo"}}},  // (0.0.6: «Árbol de armas» removed; a group left empty is not shown)
         {"Sistema","more","more",new String[][]{
             {"Capturas","captures","Captura de pantalla","Incluir controles"},
             {"Menú","appearance","Mostrar Rápidos","Animaciones reducidas","Vibración de navegación"},

@@ -661,7 +661,7 @@ public final class ZaxRadial extends FrameLayout {
         case "fp_return":{int v=nativeRead("fp_return");if(v<0)return "";value=FP_RETURN[Math.max(0,Math.min(2,v))];break;}
         case "fp_shake":{int v=nativeRead("fp_shake");if(v<0)return "";value=v+" %";break;}
         case "fp_eye":{int v=nativeRead("fp_eye");if(v<0)return "";value=v==50?"Normal":(v>50?"+":"")+(v-50);break;}
-        case "fp_free":case "fp_lock_third":{int v=nativeRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
+        case "fp_free":case "fp_lock_third":case "town_camera":{int v=nativeRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
         case "gather_hold":case "horn_songs":case "first_person":{int v=functionRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
         case "weapon_sharpness":{int st=nativeRead("sharp_style");if(st<0)return "";value=toggleLabel(st==2);break;}  // (135; 171: the port's own blade)
         case "quick_menu":value=toggleLabel(quickOn(game));break;

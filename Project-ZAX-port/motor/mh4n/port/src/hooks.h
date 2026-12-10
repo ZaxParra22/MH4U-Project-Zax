@@ -92,6 +92,8 @@ void FaceHunterCamera(bool front);
 /// Whether that hook ran in the last moment (the game is in a camera the mouse can turn): the
 /// app uses the C-stick's way otherwise.
 bool CameraTurnActive();
+/// (0.0.7 prueba 422) the town's camera takes the port's drag (where the game's own camera takes no turn)
+bool TownCameraActive();
 /// A turn not taken yet is dropped (the mouse stopped being the camera).
 void ClearCameraTurn();
 

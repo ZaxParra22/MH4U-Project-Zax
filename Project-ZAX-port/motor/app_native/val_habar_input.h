@@ -68,11 +68,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxMotorControls_
     const auto& s = val_habar::camera_surface;
     return s.allowed && x >= 0.5f && x <= 1 && y >= 0 && y <= 1 &&
            !(s.has_lower && x >= s.left && x < s.right && y >= s.top && y < s.bottom) &&
-           Port::Hooks::CameraTurnActive();
+           (Port::Hooks::CameraTurnActive() || Port::Hooks::TownCameraActive());  // (prueba 422: the town's camera too)
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxMotorControls_turnCamera(JNIEnv*, jclass, jfloat yaw, jfloat pitch) {
     std::lock_guard<std::mutex> lock(val_habar::guard);
-    if (val_habar::camera_surface.allowed && Port::Hooks::CameraTurnActive())
+    if (val_habar::camera_surface.allowed && (Port::Hooks::CameraTurnActive() || Port::Hooks::TownCameraActive()))
         Port::Hooks::AddCameraTurn(yaw, pitch);
 }
 inline void val_habar_mode(bool hunt) {
