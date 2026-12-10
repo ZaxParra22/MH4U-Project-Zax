@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: the minute's lines in log.txt (zax_pace.h), on a thread of their own (zax-watch, nice 10): read on the
 // presenting thread, /proc/self/maps (thousands of lines the kernel writes out under the process's memory map lock) took
 // it a while once a minute.

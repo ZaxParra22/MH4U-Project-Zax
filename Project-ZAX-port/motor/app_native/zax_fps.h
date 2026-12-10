@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: the FPS counter's numbers (zax_fps.cpp). The game's own frames are counted (never the menus' redraws): their rate, their time, the slowest 1 %, the last 64 for the trace. On Android the
 // plate is the app's own view above the game (ZaxPerf.java reads them by JNI); on a PC it is drawn in the overlay's
 // ImGui frame. Every 30 s of play a [Info] perf line goes to the log (TRAER-LOG reads it back).

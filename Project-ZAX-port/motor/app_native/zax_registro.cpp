@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73): the log's own helpers (zax_registro.h). The game's frame intervals go into a histogram of tenths of a millisecond up to 200 ms, a lock taken
 // once a frame; the minute's percentiles are read from it once a minute. The options' files come into the log as
 // «[settings] title: Key=value, ...» lines of about 220 characters.

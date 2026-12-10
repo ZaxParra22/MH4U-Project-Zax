@@ -4,7 +4,7 @@
 Copyright (C) 2026 ZaxParra22  
 Author's GitHub profile: https://github.com/ZaxParra22  
 Project repository: https://github.com/ZaxParra22/MH4U-Project-Zax  
-Text updated for version 0.4.55-alpha, Motor Zax 0.1 (25 November 2026)
+Text updated for version 0.0.7, Motor Zax 0.1 (9 December 2026)
 
 The original contributions created and added by ZaxParra22 specifically for the MH4U-Project Zax project are licensed under the GNU General Public License, version 3, or (at your option) any later version (LICENSE), subject to the additional terms below, as permitted by section 7 of that license.
 
@@ -12,6 +12,7 @@ The original contributions created and added by ZaxParra22 specifically for the 
 
 These terms apply only to those original contributions. As of the version above, they are:
 
+- app-android/: the Android app made by ZaxParra22: every class whose name begins with "Zax" (the guide, the menus by touch, the controls, the radial wheel, the chat, the button hints, the placing of the game's menus) and the factory base of settings (assets/base-zax.json); each of these files carries the author's notice at its top;
 - gestor/: the launcher and the port's own in-game menu (Category > Subgroup > Setting), with its panels, buttons and icons;
 - web/: the launcher's screens ("Game files", the built-in file explorer, shader preloading);
 - app/ and docs/: the project's identity, its icons and its documentation;
@@ -54,7 +55,7 @@ Failure to comply with the applicable license conditions results in termination 
 Copyright (C) 2026 ZaxParra22  
 Perfil de GitHub del autor: https://github.com/ZaxParra22  
 Repositorio del proyecto: https://github.com/ZaxParra22/MH4U-Project-Zax  
-Texto actualizado para la versión 0.4.55-alpha, Motor Zax 0.1 (25 de noviembre de 2026)
+Texto actualizado para la versión 0.0.7, Motor Zax 0.1 (9 de diciembre de 2026)
 
 *La siguiente versión en español se proporciona únicamente como traducción informativa. En caso de discrepancia de interpretación, prevalecerá la versión en inglés.*
 
@@ -64,6 +65,7 @@ Las contribuciones originales creadas y añadidas por ZaxParra22 específicament
 
 Estos términos se aplican únicamente a dichas contribuciones originales. A la versión indicada arriba son:
 
+- app-android/: la app de Android hecha por ZaxParra22: cada clase cuyo nombre empieza por «Zax» (la guía, los menús al toque, los controles, la rueda radial, el chat, los avisos de botones, la colocación de los menús del juego) y la base de fábrica de ajustes (assets/base-zax.json); cada uno de estos archivos lleva el aviso del autor al inicio;
 - gestor/: el lanzador y el menú propio del port dentro del juego (Categoría > Subgrupo > Ajuste), con sus paneles, botones e iconos;
 - web/: las pantallas del lanzador («Archivos del juego», el explorador de archivos integrado, la precarga de shaders);
 - app/ y docs/: la identidad del proyecto, sus iconos y su documentación;

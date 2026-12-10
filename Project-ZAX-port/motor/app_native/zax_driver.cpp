@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73): the Vulkan driver the game runs on (zax_driver.h), with the same files every earlier
 // version used (a choice made with any of them still holds). What changed in 0.4.73: the trial ends from the frame loop (zax_driver_cuadro) instead of a thread of its own that woke four times a
 // second until it could; and only what the engine uses is here: the phone's port installs and picks drivers elsewhere.

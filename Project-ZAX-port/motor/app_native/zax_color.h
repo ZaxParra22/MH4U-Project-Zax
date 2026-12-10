@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73): the picture's colour, as the player sets it ([Colour] in mh4u-app.ini: the menu's
 // Colour and the image calibration), folded into the draws that already put the game's two screens into the window
 // (zax_pantallas.cpp): a few operations in the shader they run anyway, never a pass of its own, and nothing at all while

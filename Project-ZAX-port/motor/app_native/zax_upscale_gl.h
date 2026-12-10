@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: the sharp scaling's GL ES 3.1 part (zax_upscale.h is the app's side; no SDL here, so the tests on a PC
 // run it too: tests/run_zax_upscale_test.sh). AMD FidelityFX Super Resolution 1.0's two steps (MIT: THIRD_PARTY_NOTICES),
 // written for the Motor Zax: EASU (the edge-adaptive scaling: 12 gathers, its weights and colours in half precision,

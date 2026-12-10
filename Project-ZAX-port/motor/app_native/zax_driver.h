@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73): the Vulkan driver the game runs on (zax_driver.cpp): the phone's own, or one the
 // player installed (Turnip for an Adreno, PanVK for a Mali...), at the player's own risk, opened through libadrenotools'
 // loader (third_party/libadrenotools). A chosen driver that doesn't work never leaves the game unable to start: before

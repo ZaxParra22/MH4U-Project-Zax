@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: the GL pieces of our own passes (zax_upscale_gl.cpp) and the code that runs them in between SDL's drawing
 // (zax_upscale.cpp). Main thread only: SDL's GL context is current there.
 //   Version()   the context's version, from the GL's own numbers (on the PC, the desktop GL under its ES 3.1 profile)

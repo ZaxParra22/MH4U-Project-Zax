@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73; Motor Zax 0.1): the app's native side, ours. SDL3 gives
 // the window, the events, the controllers and the sound; the game runs on the native runtime (mh4n, CompaLarios18's and
 // khorne-hub's) on a thread of its own with its native renderer, and its two screens come back here as pictures that

@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: the phone kept at a heat its clocks hold (zax_heat.c, Motor Zax 0.4.63). A phone that gets too hot lowers
 // its own clocks, hard and unevenly: the frame rate drops and swings, and the picture stutters. The engine looks ahead
 // (the system's forecast of its thermal headroom 10 s on, its thermal status, the battery's temperature) and keeps it

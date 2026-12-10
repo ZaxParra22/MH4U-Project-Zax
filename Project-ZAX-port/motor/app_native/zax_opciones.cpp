@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.69): the game's options while it runs (zax_opciones.h), our own. A change is written to
 // mh4u.ini at once (the line where it is, comments and order kept; else added at the end) and, when the game can take it
 // while it runs, handed to the game's own thread at its next frame (Port::Hooks::SetOption must run there). Below, the

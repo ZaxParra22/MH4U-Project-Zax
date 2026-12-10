@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73): the room (zax_sala.cpp): joining, hosting and leaving Azahar's multiplayer rooms
 // (mh4n/rooms.h) from the port's network menu (ZaxNetworkPanel.java), the room's events as lines for the chat column
 // and the notices, rooms on the same Wi-Fi (zax_lan.h), and the game's clock kept together with the room's (net sync,

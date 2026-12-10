@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax): the layer over the game on Android, the port's own (zax_capa.h). The settings are the port's
 // own menu (ZaxRadial, Java); what goes over the game while it is closed is done here: the notices (the GPU driver, the
 // screens' slower path, the room), the chat column's lines (zax_charla.cpp) and, outside a private test build, the

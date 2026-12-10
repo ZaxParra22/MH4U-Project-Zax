@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73): the hunt's aids over the top screen (zax_caza.cpp), drawn our way since 0.4.33: each
 // large monster's health as "the thread of life" (its name in spaced capitals and a thin glowing line that drops at a
 // hit, leaves the part lost lit for a moment and gives off embers), and each hit's damage in its own figures, weighed

@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.73): rooms on the same Wi-Fi without typing an address (zax_lan.cpp). A room this phone
 // hosts answers the searches on UDP port kZaxLanPuerto, and the network menu's search asks the whole network. The
 // packets are those of the MH4R search (version 1), which the other MH4U apps for Android and PC use too, so their

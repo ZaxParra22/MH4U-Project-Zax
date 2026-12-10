@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: each buffer's presentation time (zax_pace.h). When the FPS limit keeps a cadence (every game frame a whole
 // number of the display's vsyncs: 30 or 60 FPS on 120 Hz, 30 on 60 Hz, or the game on its VBlank held on the display's)
 // each buffer carries the vsync it is to be shown at (EGL_ANDROID_presentation_time), so every frame stays on the screen

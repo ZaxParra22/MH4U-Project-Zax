@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: the threads a frame rests on (zax_pace.h). Each says what it carries (zax_pace_thread): the game's thread
 // (the guest's code), the runtime's renderer, the app's presenting loop. Three things keep them going:
 //   priority  from the game's first picture on, a thread of its own (zax-place, nice 10; every 5 s and as soon as the app

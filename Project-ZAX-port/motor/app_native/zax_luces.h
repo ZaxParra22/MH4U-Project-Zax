@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax: the lights over the hunt's picture, the phone's and the PC's (zax_main.cpp, pc/motor/zax_pc_main.cpp):
 // the lock-on's light and the great sword's chain halo, drawn with the SDL renderer over the top screen's picture, under
 // the touch screen's panel and the controls. (0.0.1 for PC: moved here from zax_main.cpp as they were, for both.)

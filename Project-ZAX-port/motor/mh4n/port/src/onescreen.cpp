@@ -2531,34 +2531,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             // Smithy's own backdrop (of its pieces the table does not know, on the top screen, the one drawn first: the
             // lowest priority) is a piece too, hidden at first (taken out of sight); shown again from «Ocultos»
             if (smithy_now) {
-                // (prueba 364: what X «Ver pantalla» and Y «Habilidades» change, for the log: every group the game shows
-                // on its touch screen at the Smithy, said when the set changes)
-                {
-                    static std::vector<u32> said_touch;
-                    std::vector<u32> touch_now;
-                    for (u32 i = 0; i < count; ++i) {
-                        const u32 group = rd32(ctx, list + 4 * i);
-                        if (group == 0) continue;
-                        const u32 flags = rd32(ctx, group + GROUP_FLAGS);
-                        if (!(flags & GROUP_SHOWN)) continue;
-                        const auto it = notes.find(group);
-                        const u32 v = it != notes.end() && it->second.view ? it->second.game_view : (flags & VIEW_MASK) >> VIEW_SHIFT;
-                        if (v == VIEW_TOUCH) touch_now.push_back(rd32(ctx, group));
-                    }
-                    std::sort(touch_now.begin(), touch_now.end());
-                    if (touch_now != said_touch) {
-                        said_touch = touch_now;
-                        std::string names;
-                        for (u32 h : touch_now) names += fmt::format(" {:08X}{}", h, now.count(0) ? "" : "");
-                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's touch screen:{}", names);
-                    }
-                }
-                u32 back = 0, back_hash = 0, lowest = 0x100;
+                u32 lowest = 0x100;
                 // (0.0.6 prueba 379, Zax at the Smithy's lists: «quitemos esos bordes anaranjados con su silueta») the
                 // orange board with its zigzag edge is drawn at the same lowest priority as the backdrop hidden since 363:
                 // every piece of that lowest priority is hidden at first now, each shown again from «Ocultos»
                 std::vector<std::pair<u32, u32>> backs;  // (group, hash) at the lowest priority
-                static std::unordered_set<u32> said_top;
                 for (u32 i = 0; i < count; ++i) {
                     const u32 group = rd32(ctx, list + 4 * i);
                     if (group == 0 || now.count(group) != 0) continue;
@@ -2567,9 +2544,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     const u32 flags = rd32(ctx, group + GROUP_FLAGS);
                     if (!(flags & GROUP_SHOWN) || (flags & VIEW_MASK) >> VIEW_SHIFT != VIEW_TOP) continue;
                     const u32 pr = (rd32(ctx, group + GROUP_ORDER) & PRIORITY_MASK) >> PRIORITY_SHIFT;
-                    if (said_top.size() < 64 && said_top.insert(hash).second)
-                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's own {:08X} priority {}", hash, pr);
-                    if (pr < lowest) lowest = pr, back = group, back_hash = hash, backs.clear();
+                    if (pr < lowest) lowest = pr, backs.clear();
                     if (pr == lowest) backs.emplace_back(group, hash);
                 }
                 // (prueba 381, Zax: «quitar ese fondo anaranjado»; prueba 380's measure: the Smithy's top screen drawn
@@ -2580,35 +2555,6 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     if (group == 0 || rd32(ctx, group) != 0xF24BC1DAu) continue;
                     const u32 flags = rd32(ctx, group + GROUP_FLAGS);
                     if ((flags & GROUP_SHOWN) && (flags & VIEW_MASK) >> VIEW_SHIFT == VIEW_TOP) backs.emplace_back(group, 0xF24BC1DAu);
-                }
-                {
-                    static std::vector<std::pair<u32, u32>> said_backs;
-                    if (backs != said_backs) {
-                        said_backs = backs;
-                        std::string names;
-                        for (const auto& b : backs) names += fmt::format(" {:08X}", b.second);
-                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's backdrop (priority {}):{}", lowest, names);
-                    }
-                }
-                {   // (prueba 380, a measure: the orange edge is not among those) every group the Smithy shows on the top
-                    // screen, the table's too: hash, priority, moved or not, said when the set changes
-                    static std::vector<u32> said_all;
-                    std::vector<u32> all;
-                    std::string names;
-                    for (u32 i = 0; i < count; ++i) {
-                        const u32 group = rd32(ctx, list + 4 * i);
-                        if (group == 0) continue;
-                        const u32 flags = rd32(ctx, group + GROUP_FLAGS);
-                        if (!(flags & GROUP_SHOWN) || (flags & VIEW_MASK) >> VIEW_SHIFT != VIEW_TOP) continue;
-                        const u32 hash = rd32(ctx, group);
-                        all.push_back(hash);
-                        names += fmt::format(" {:08X}/{}{}", hash, (rd32(ctx, group + GROUP_ORDER) & PRIORITY_MASK) >> PRIORITY_SHIFT,
-                                             NameIndex(hash) >= 0 ? "k" : "");
-                    }
-                    if (all != said_all) {
-                        said_all = all;
-                        line += (line.empty() ? "" : "; ") + fmt::format("one screen: the Smithy's top screen:{}", names);
-                    }
                 }
                 for (const auto& [back, back_hash] : backs) {
                     bool hid = false;

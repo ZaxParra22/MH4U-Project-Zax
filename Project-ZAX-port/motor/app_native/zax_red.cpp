@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax 135: Red (zax_red.h). The servers come from a thread of their own (Explorar): every public lobby's
 // Monster Hunter rooms (mh4n/rooms.h FetchLobby), a server per machine (zax_red_core.h Agrupar), each pinged by ENet's
 // handshake (PingRooms); the port's hub servers' hubs of this game's region (mh4n/hubs.h List, with its round trip).

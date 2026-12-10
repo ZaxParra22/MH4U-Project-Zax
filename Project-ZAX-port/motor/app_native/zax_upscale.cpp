@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // Motor Zax: the top screen scaled up sharply, the app's side (zax_upscale.h; the GL work: zax_upscale_gl.cpp).
 //   1. the picture upright at its own size (the window's own pass for it: zax_pantalla_derecha)
 //   2. scaled to the size it is shown at (EASU, into a texture of that size)

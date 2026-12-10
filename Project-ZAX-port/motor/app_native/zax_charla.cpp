@@ -1,3 +1,7 @@
+// MH4U-Project Zax: Copyright (C) 2026 ZaxParra22 <https://github.com/ZaxParra22>, author of this file.
+// SPDX-License-Identifier: GPL-3.0-or-later, with the additional terms of section 7 in motor/ADDITIONAL-TERMS:
+// keep this notice and the in-app credits; a modified version must say it is modified and must not use the names
+// «MH4U-Project Zax», «Project Zax» or «ZaxParra22» as its own. Repository: https://github.com/ZaxParra22/MH4U-Project-Zax
 // MH4U-Project Zax (Zax, 0.4.68): the room's chat for the port's own chat column (ZaxChat.java, Zax's choice «chat B»:
 // a fourth column of the menu at the right, with its tabs, the lines as rows, quick replies and a bar to write). The
 // room's lines and its sending are the engine's (zax_sala.h); this hands them across threads: the SDL thread copies
