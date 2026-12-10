@@ -580,6 +580,10 @@ constexpr u32 kChatKey = 0x0FC2D1CBu ^ 0x5A4E0000u, kKeysKey = 0x91A50CC4u ^ 0x5
 constexpr int kPartSolo = 5, kPartChat = 6, kPartKeys = 7;  // (their numbers in kParts)
 bool bar_online = false;  // (Frame's, for PlaceParts: the town's bar is the local / online mode's «Teclado · Chat»)
 constexpr int kPartCount = static_cast<int>(std::size(kParts));
+/// (prueba 398) a group cut into pieces of its own (kParts)
+bool HasParts(u32 hash) {
+    return hash != 0 && std::any_of(std::begin(kParts), std::end(kParts), [&](const PartDef& p) { return p.group == hash; });
+}
 /// (153) what the town's name and its buttons frame on the placing screen without their pieces (onescreen_boxes.inc's
 /// boxes are the whole groups')
 bool RestBox(u32 hash, float& left, float& top, float& right, float& bottom) {
@@ -598,6 +602,7 @@ struct PlacedGroup {
     float ex = 0, ey = 0;  // the town's edge (TownDx, kTownMarginY)
     int own = 1;
     bool top = false, shown = false;
+    bool rest_hidden = false;  // (prueba 398) hidden by the player: only its pieces are drawn
 };
 /// A null a piece moved: the game's values and what was written (its scale at its data's + 0x10).
 constexpr u32 NULL_SCALE = 0x10;
@@ -608,6 +613,7 @@ struct PartNote {
 };
 std::unordered_map<u32, PartNote> part_notes;  // pane address -> note
 std::unordered_set<u32> part_moved;  // (the panes the pieces moved this frame)
+std::unordered_set<u32> rest_hidden_groups;  // (prueba 398: this frame's groups hidden but for their pieces)
 constexpr int kArenaWeapon1 = kPartCount - 5;  // (prueba 395: the Arena's five weapons, the last pieces)
 // (the routing bounds of the moved pieces, two lists: the published one is read while the next is filled)
 Bounds part_bounds[2][kPartCount];
@@ -681,6 +687,7 @@ void GivePaneBack(RCtx* ctx, u32 pane, const PartNote& n) {
     PaneValues(ctx, data, n.scale_at, now, n.pos_at);
     if (std::memcmp(now, n.wrote, sizeof now) == 0) SetPaneValues(ctx, n.group, pane, data, n.scale_at, n.game, n.pos_at);
 }
+void HideNamed(RCtx* ctx, u32 group, const u32* names, int count);
 /// (prueba 395) A pane of a piece moved in its group's layout, L' = k L - d, its own scale times k; a null's place is its
 /// data's + 0, a sprite's + 0x10 (its scale + 0x28: prueba 394's measure); the game's values are noted and given back.
 void MovePane(RCtx* ctx, u32 group, u32 pane, u32 name, float k, float dx, float dy, bool hide, bool moved) {
@@ -715,6 +722,39 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
     touched.clear();
     part_side ^= 1;
     WeaponMove weapon_move[5];
+    // (prueba 398) a group the player hid that has pieces: its root panes that hold none of its pieces are hidden
+    for (const PlacedGroup& g : groups) {
+        if (!g.rest_hidden || !g.top) continue;
+        u32 names[64];
+        int count = 0;
+        for (u32 root = rd32(ctx, g.group + GROUP_FIRST_PANE); root != 0 && count < 63; root = rd32(ctx, root + PANE_NEXT)) {
+            bool holds = rd32(ctx, root) == 0x8CB6F178u;  // (the Arena's lit weapon frame goes with its weapons)
+            for (const PartDef& p : kParts) {
+                if (p.group != g.hash || holds) continue;
+                for (int m = 0; m < 4 && !holds; ++m) {
+                    const u32 name = m == 0 ? p.pane : p.more[m - 1];
+                    if (name == 0) continue;
+                    if (rd32(ctx, root) == name) { holds = true; break; }
+                    u32 stack[8];
+                    int depth = 0;
+                    u32 pane = rd32(ctx, root + PANE_CHILD);
+                    for (int walked = 0; pane != 0 && walked < 512 && !holds; ++walked) {
+                        if (rd32(ctx, pane) == name) holds = true;
+                        if (const u32 child = rd32(ctx, pane + PANE_CHILD); child != 0 && depth < 8) {
+                            stack[depth++] = rd32(ctx, pane + PANE_NEXT);
+                            pane = child;
+                            continue;
+                        }
+                        pane = rd32(ctx, pane + PANE_NEXT);
+                        while (pane == 0 && depth > 0) pane = stack[--depth];
+                    }
+                }
+            }
+            if (!holds && rd32(ctx, root) != 0) names[count++] = rd32(ctx, root);
+        }
+        names[count] = 0;
+        HideNamed(ctx, g.group, names, count);
+    }
     for (int i = 0; i < kPartCount; ++i) {
         const PartDef& part = kParts[i];
         const PlacedGroup* g = nullptr;
@@ -1905,6 +1945,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
     // (153) the groups with pieces of their own, as placed (PlaceParts)
     static std::vector<PlacedGroup> part_groups;
     part_groups.clear();
+    rest_hidden_groups.clear();
     // (154) the groups the table put on the top screen this frame, and the quest list's place (PlacePanel)
     static std::unordered_set<u32> topped;
     topped.clear();
@@ -2130,8 +2171,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             }
             unhidden = place;
             if (u.mode == UserMode::Hidden && !(place.flags & F_HIDDEN)) {
-                place.flags = static_cast<u8>((place.flags & ~(F_TOP | F_BOTTOM)) | F_HIDDEN);
                 user_hid = true;
+                // (prueba 398, Zax: «al ocultar el cuadro de madera desaparecen los demás») a group cut into pieces stays
+                // drawn: only what is not a piece of it is hidden (PlaceParts)
+                if (!creating && HasParts(note.hash)) rest_hidden_groups.insert(group);
+                else place.flags = static_cast<u8>((place.flags & ~(F_TOP | F_BOTTOM)) | F_HIDDEN);
             }
         }
         // (0.0.5c, Zax: «el botón búsqueda de cazador siempre está presente, incomoda hasta en pantallas de carga… que esté
@@ -2331,7 +2375,10 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             moves[group] = Move{place.scale, place.tx[own], place.ty};
         }
         if (want == VIEW_TOP && town_piece) right_edge.insert(group);
-        else if (want == VIEW_TOP && wide && (!creating || note.game_view == VIEW_TOUCH)) cuts[group] = user_move;
+        // (prueba 398, Zax: «al mover ese cuadro de madera desaparecen los demás») a group cut into pieces is not cut to its
+        // own 400 pixels: its pieces stand anywhere
+        else if (want == VIEW_TOP && wide && (!creating || note.game_view == VIEW_TOUCH) && (creating || !HasParts(note.hash)))
+            cuts[group] = user_move;
         for (auto& [pane, h] : hidden) {
             if (h.group == group) h.seen = true;
         }
@@ -2349,6 +2396,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             pg.ex = town_piece ? TownDx(picture_rows.load(std::memory_order_relaxed)) : 0.0f;
             pg.ey = town_piece ? kTownMarginY : 0.0f;
             pg.top = want == VIEW_TOP, pg.shown = (flags & GROUP_SHOWN) != 0;
+            pg.rest_hidden = rest_hidden_groups.count(group) != 0;
             part_groups.push_back(pg);
         }
     }

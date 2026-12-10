@@ -425,6 +425,19 @@ final class ZaxBoxTouch {
     /** (prueba 396, Zax: «si quiero avanzar toco 2 veces, al igual con la selección») a tap on what is not chosen yet only
      *  chooses it; a tap on what is already chosen goes ahead (the game's confirm) */
     private static final boolean TWO_TAPS=true;
+    /** (prueba 398) the green arrows turn the page with the shoulders (found once on the phone) */
+    private boolean greenShoulders;
+    /** (prueba 398) a sum of the list's picture, to see whether a page turned */
+    private long listSum(ZaxBoxGrid g){
+        final int[] p=pixels;final Bitmap b=bitmap;
+        if(g==null || p==null || b==null)return 0;
+        int w=b.getWidth(),h=b.getHeight();
+        int x0=Math.max(0,Math.round(g.x)),x1=Math.min(w-1,Math.round(g.x+g.cols*g.cellW()));
+        int y0=Math.max(0,Math.round(g.y)),y1=Math.min(h-1,Math.round(g.y+g.rows*g.pitch));
+        long sum=0;
+        for(int y=y0;y<=y1;y+=2)for(int x=x0;x<=x1;x+=2)sum=sum*31+(p[y*w+x]&0xF0F0F0);
+        return sum;
+    }
     private float seekY=-1,lastLitTop=-999;
     private int lastLitRow=-1,seekLooks;
     private int seekToken,seekTries,seekStuck,seekRoute;
@@ -828,7 +841,21 @@ final class ZaxBoxTouch {
                 int key=beside?ZaxBoxGrid.sideArrow(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy):0;
                 if(key!=0){
                     L("flecha verde bajo el dedo ("+ix+","+iy+"): "+(key==32?"página anterior":"página siguiente"));
-                    tapKey(key);touchId=e.getPointerId(0);
+                    // (prueba 398, Zax: «las crucetas verdes no funcionan, ni derecha ni izquierda») the cross's left / right,
+                    // or the shoulders L / R where the list's picture showed the cross did not turn its page (learnt once)
+                    final int shoulder=key==32?512:256;
+                    if(greenShoulders){tapKey(shoulder);}
+                    else{
+                        final long before=listSum(g);
+                        tapKey(key);
+                        ui.postDelayed(()->{lastRefresh=0;seen=0;sample();},150);
+                        ui.postDelayed(()->{
+                            long after=listSum(grid);
+                            L("flecha verde: la lista "+(after==before?"no cambió: hombros L / R":"cambió con la cruceta"));
+                            if(after==before && after!=0 && !pagePressed){greenShoulders=true;tapKey(shoulder);}
+                        },420);
+                    }
+                    touchId=e.getPointerId(0);
                     owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     return true;
                 }
