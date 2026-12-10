@@ -750,10 +750,11 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
                     }
                 }
             }
-            if (!holds && rd32(ctx, root) != 0) names[count++] = rd32(ctx, root);
+            // (prueba 399, Zax: «se puede ocultar pero no desaparece»: a root null's shown bit hid nothing) far out of
+            // sight, as a hidden piece is, and given back when it is shown again
+            if (!holds && rd32(ctx, root) != 0) MovePane(ctx, g.group, root, rd32(ctx, root), 1.0f, 0.0f, 0.0f, true, true);
         }
-        names[count] = 0;
-        HideNamed(ctx, g.group, names, count);
+        (void)names; (void)count;
     }
     for (int i = 0; i < kPartCount; ++i) {
         const PartDef& part = kParts[i];

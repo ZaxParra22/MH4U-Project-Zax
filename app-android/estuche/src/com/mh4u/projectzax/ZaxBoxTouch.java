@@ -418,9 +418,11 @@ final class ZaxBoxTouch {
     private int arrowHeld;private long arrowSince;
     /** (prueba 396, Zax: «un toque es un toque») a page arrow: one press of 70 ms, however long the finger stays; the rest
      *  of the finger is kept (arrowHeld) so nothing else takes it */
-    private void tapKey(int key){
+    private void tapKey(int key){tapKey(key,70);}
+    private void tapKey(int key,long ms){
         arrowHeld=key;arrowSince=SystemClock.uptimeMillis();pagePressed=true;pad.accept(key);
-        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;},70);
+        L("pulsa "+key+" ("+ms+" ms)");
+        pageHandler.postDelayed(()->{pad.accept(0);pagePressed=false;},ms);
     }
     /** (prueba 396, Zax: «si quiero avanzar toco 2 veces, al igual con la selección») a tap on what is not chosen yet only
      *  chooses it; a tap on what is already chosen goes ahead (the game's confirm) */
@@ -841,20 +843,9 @@ final class ZaxBoxTouch {
                 int key=beside?ZaxBoxGrid.sideArrow(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy):0;
                 if(key!=0){
                     L("flecha verde bajo el dedo ("+ix+","+iy+"): "+(key==32?"página anterior":"página siguiente"));
-                    // (prueba 398, Zax: «las crucetas verdes no funcionan, ni derecha ni izquierda») the cross's left / right,
-                    // or the shoulders L / R where the list's picture showed the cross did not turn its page (learnt once)
-                    final int shoulder=key==32?512:256;
-                    if(greenShoulders){tapKey(shoulder);}
-                    else{
-                        final long before=listSum(g);
-                        tapKey(key);
-                        ui.postDelayed(()->{lastRefresh=0;seen=0;sample();},150);
-                        ui.postDelayed(()->{
-                            long after=listSum(grid);
-                            L("flecha verde: la lista "+(after==before?"no cambió: hombros L / R":"cambió con la cruceta"));
-                            if(after==before && after!=0 && !pagePressed){greenShoulders=true;tapKey(shoulder);}
-                        },420);
-                    }
+                    // (prueba 399, Zax: «las crucetas verdes no son R o L, son pad derecha o pad izquierda») the cross's left /
+                    // right, held 150 ms as a finger's press is (398 learnt the shoulders from a look taken too soon)
+                    tapKey(key,150);
                     touchId=e.getPointerId(0);
                     owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     return true;
