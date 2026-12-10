@@ -5916,6 +5916,26 @@ u32 FpHunter(RCtx* ctx) {
     const u32 hunter = rd32(ctx, players + SPLAYER_UNITS + 4 * static_cast<u32>(number));
     return HeapPointer(hunter) ? hunter : 0;
 }
+constexpr float kFpFace = 7.0f, kFpHeadUp = 3.0f;  // (prueba 411: the eyes, from the head's joint)
+/// (prueba 411) his head's place in the world this frame: of the joints down his middle (each its own mirror, or none),
+/// near his feet's column, the highest (the joint's world matrix at + 8, its place at + 0x38: zax_drink_legs_game.inc)
+bool FpHead(RCtx* ctx, u32 hunter, float px, float pz, float* x, float* y, float* z) {
+    const u32 count = rd32(ctx, hunter + 0x220), list = rd32(ctx, hunter + 0x224);
+    if (count < 8 || count > 255 || !HeapPointer(list)) return false;
+    float best = -1.0e9f;
+    bool found = false;
+    for (u32 i = 0; i < count; ++i) {
+        const u32 j = list + i * 0xa8;
+        const u8 mirror = rd8(ctx, j + 0x98);
+        if (mirror != i && mirror != 0xff) continue;
+        const float jx = ReadF32(ctx, j + 0x38), jy = ReadF32(ctx, j + 0x3c), jz = ReadF32(ctx, j + 0x40);
+        if (!std::isfinite(jx + jy + jz)) continue;
+        const float ox = jx - px, oz = jz - pz;
+        if (ox * ox + oz * oz > 60.0f * 60.0f) continue;  // (a joint left where the model was made)
+        if (jy > best) { best = jy; *x = jx; *y = jy; *z = jz; found = true; }
+    }
+    return found;
+}
 bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
     ++fp_seen.calls; fp_seen.cam = camera; fp_seen.vt = rd32(ctx, camera);
     const u32 hunter = FpHunter(ctx);
@@ -5961,7 +5981,13 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
     while (off < -kPi) off += 2.0f * kPi;
     yaw = facing + std::clamp(off, -kFpYaw, kFpYaw);
     pitch = std::clamp(pitch, -kFpDown, kFpUp);
-    const float ex = px + std::sin(facing) * kFpAhead, ey = py + kFpEye, ez = pz + std::cos(facing) * kFpAhead;
+    // (0.0.7 prueba 411, Zax: «que siga toda la animación de la cabeza, agitamiento… que se vean las manos, el hombro, el
+    // pecho, que no se vea como cámara adelante») the eyes are his head's: the highest joint down his middle, where the
+    // game puts it this frame (it bobs, shakes and leans with every motion), a hair before his face; without it, his
+    // feet's place and an eye's height
+    float hx = px, hy = py + kFpEye, hz = pz;
+    FpHead(ctx, hunter, px, pz, &hx, &hy, &hz);
+    const float ex = hx + std::sin(facing) * kFpFace, ey = hy + kFpHeadUp, ez = hz + std::cos(facing) * kFpFace;
     const float fx = std::sin(yaw) * std::cos(pitch), fy = std::sin(pitch), fz = std::cos(yaw) * std::cos(pitch);
     const float m[6] = {ex, ey, ez, ex + fx * kFpLook, ey + fy * kFpLook, ez + fz * kFpLook};
     for (int i = 0; i < 6; ++i) mine[i] = m[i];
