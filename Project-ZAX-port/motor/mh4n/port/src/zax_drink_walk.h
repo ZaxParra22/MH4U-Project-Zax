@@ -84,6 +84,7 @@ public:
                 const int i = pace > walk * kRunAbove ? 1 : 0;
                 pace_[i] = known_[i] ? pace_[i] + (pace - pace_[i]) * kLearn : pace;
                 known_[i] = true;
+                running_ = i == 1;  // (0.0.7 prueba 400: running, not walking, as the drink may start)
                 if (steady_ > kSteadyFrames) {  // (he has had time to turn to it: he goes where it points)
                     const int went = Angle(dx, dz);
                     same_.Add(went - f.heading);
@@ -92,6 +93,7 @@ public:
             }
         } else {
             steady_ = 0;
+            if (!f.drinking && !f.pad) running_ = false;  // (standing: no run to carry into a drink)
         }
         last_x_ = f.x, last_z_ = f.z;
         last_heading_ = f.heading;
@@ -108,19 +110,23 @@ public:
         }
         if (!drinking_) {
             drinking_ = true;
+            drink_runs_ = running_;  // (prueba 400) a drink begun while running; one begun walking or standing stays put
             drink_ = {};
             first_y_ = f.y;
             undone_run_ = 0;
         }
         ++drink_.frames;
         drink_.rise = f.y - first_y_;
-        if (!f.pad || drink_.gave_up) {
+        // (0.0.7 prueba 400, Zax: «cuando se avanza y se bebe la animación es rara, como si estuviera patinando… solo que se
+        // active cuando se corre; el de caminar se quita») steps only in a drink begun running, while the run is held
+        // (R, or the touch controls' run lock, which holds it): walking, the drink is the game's, in place
+        if (!f.pad || !f.run || !drink_runs_ || drink_.gave_up) {
             return out;
         }
         // (0.0.4, players: «no funciona, solo hay la acción de consumir») a full install, or a drink before the hunter
         // has walked in this session, has no pace learned yet: the hunter's usual walk and run (seen in Zax's own log:
         // 5.5 and 14.6) until his own are seen
-        const int i = f.run ? 1 : 0;
+        const int i = 1;  // (prueba 400: only the run's pace)
         const float pace = known_[i] ? pace_[i] : known_[1 - i] && i == 0 ? pace_[1] / (kSeedRun / kSeedWalk)
                                                 : known_[1 - i] ? pace_[0] * (kSeedRun / kSeedWalk) : (i ? kSeedRun : kSeedWalk);
         const float step = pace * f.delta;
@@ -141,7 +147,7 @@ public:
 
     /// No hunter to follow now (a town, the option off): the next frame starts afresh. What was learned stays.
     void Pause() {
-        seen_ = wrote_ = drinking_ = false;
+        seen_ = wrote_ = drinking_ = running_ = drink_runs_ = false;
         undone_run_ = steady_ = 0;
     }
 
@@ -211,6 +217,7 @@ private:
     }
 
     bool seen_ = false, wrote_ = false, drinking_ = false;
+    bool running_ = false, drink_runs_ = false;  // (prueba 400) running now; the drink began running
     bool known_[2] = {false, false};
     static constexpr float kRunAbove = 1.3f;
     static constexpr float kSeedWalk = 5.5f, kSeedRun = 14.6f;  // (0.0.4) the usual walk and run, until his own are seen  // (0.0.4) how much faster than the walk a frame must be to be the run
