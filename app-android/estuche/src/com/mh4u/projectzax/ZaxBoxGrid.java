@@ -690,6 +690,69 @@ final class ZaxBoxGrid {
         if(left==right)return 0;
         return left<right?32:16;
     }
+    /**
+     * (0.0.7, Zax: «el R y L que están para ver más información de los monstruos») The game's «L 1/3 R» marks over a page
+     * (the quest counter's details, its monsters' pages): a white square with a dark letter under the finger, and another
+     * one level with it. The one with its partner to the right is L (512), the one with its partner to the left is R
+     * (256); 0 where there is no such mark.
+     */
+    static int shoulderBox(int[] p,int w,int h,int fx,int fy){
+        int[] box=whiteBox(p,w,h,fx,fy);
+        if(box==null)return 0;
+        int bw=box[2]-box[0]+1,bh=box[3]-box[1]+1,cy=(box[1]+box[3])/2;
+        // a partner: a white run as wide as this box, on the same row, within six boxes either side
+        for(int dir=1;dir>=-1;dir-=2){
+            int x=dir>0?box[2]+2:box[0]-2,limit=8*bw;
+            for(int d=0;d<limit && x>=0 && x<w;d++,x+=dir){
+                if(!markWhite(p[cy*w+x]))continue;
+                int[] other=whiteBox(p,w,h,x,cy);
+                if(other==null){
+                    // (skip the rest of this white run)
+                    while(x>=0 && x<w && markWhite(p[cy*w+x])){x+=dir;d++;}
+                    continue;
+                }
+                int ow=other[2]-other[0]+1,oh=other[3]-other[1]+1;
+                if(Math.abs(ow-bw)<=Math.max(2,bw/4) && Math.abs(oh-bh)<=Math.max(2,bh/4) && Math.abs((other[1]+other[3])/2-cy)<=bh/3)
+                    return dir>0?512:256;
+                break;
+            }
+        }
+        return 0;
+    }
+    private static boolean markWhite(int c){int r=c>>16&255,g=c>>8&255,b=c&255;return r>180 && g>180 && b>180;}
+    private static boolean markDark(int c){int r=c>>16&255,g=c>>8&255,b=c&255;return r<150 && g<150 && b<150;}
+    /** The white square (its left, top, right, bottom) the point is on or beside: a square of a mark's size (3-13 % of the
+     *  picture's height) with a dark letter inside, or null. */
+    private static int[] whiteBox(int[] p,int w,int h,int fx,int fy){
+        int sx=-1,sy=-1,reach=Math.max(3,(int)(h*0.02f));
+        for(int r=0;r<=reach && sx<0;r++)
+            for(int y=fy-r;y<=fy+r && sx<0;y++)for(int x=fx-r;x<=fx+r;x++){
+                if(x<0||y<0||x>=w||y>=h)continue;
+                if(markWhite(p[y*w+x])){sx=x;sy=y;break;}
+            }
+        if(sx<0)return null;
+        int max=(int)(h*0.13f)+2,x0=sx,y0=sy,x1=sx,y1=sy,n=0;
+        int[] stack=new int[4096];int top=0;stack[top++]=sy*w+sx;
+        java.util.BitSet seen=new java.util.BitSet(w*h);seen.set(sy*w+sx);
+        while(top>0){
+            int i=stack[--top],x=i%w,y=i/w;n++;
+            x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+            if(x1-x0>max||y1-y0>max)return null;
+            // (a step of up to two pixels: on the game's 240-high copy the letter's strokes split the white)
+            for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
+                if(dx==0&&dy==0)continue;
+                int nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;
+                int j=ny*w+nx;if(seen.get(j)||!markWhite(p[j]))continue;
+                seen.set(j);if(top<stack.length)stack[top++]=j;
+            }
+        }
+        int bw=x1-x0+1,bh=y1-y0+1;
+        if(bh<h*0.025f||bw<h*0.025f||bw>bh*1.6f||bh>bw*1.6f||n<bw*bh*0.3f)return null;
+        int letter=0;
+        for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)if(markDark(p[y*w+x]))letter++;
+        if(letter<bw*bh*0.03f||letter>bw*bh*0.6f)return null;
+        return new int[]{x0,y0,x1,y1};
+    }
     private static int span(int[] p,int w,int x,int y0,int y1){
         int a=-1,b=-1;
         for(int y=y0;y<=y1;y++)if(green(p[y*w+x])){if(a<0)a=y;b=y;}

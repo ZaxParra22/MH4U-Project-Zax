@@ -1805,7 +1805,8 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
         // with the rule the layouts follow (touch pixels = (160, 120) − the layout's x and y), each board can be cut)
         {
             static std::unordered_set<u32> dumped;
-            if (dumped.size() < 512 && dumped.count(name) == 0 && rd32(ctx, group + GROUP_FIRST_PANE) != 0) {
+            constexpr bool kPaneDump = false;  // (0.0.7, the public build: prueba 395's measure off)
+            if (kPaneDump && dumped.size() < 512 && dumped.count(name) == 0 && rd32(ctx, group + GROUP_FIRST_PANE) != 0) {
                 dumped.insert(name);
                 std::string tree;
                 u32 stack[8], depths[8];

@@ -5,22 +5,19 @@
 // Los iconos son propios, de trazo blanco sobre el negro del tema.
 (() => {
   const NOVEDADES = {
-    version: '0.0.6', actualizacion: '0.0.6', fecha: '8-12-2026',  // (the public version: no beta, no build number)
-    // (0.0.6) what it changes since 0.0.5b (0.0.5's sheet is in git history)
+    version: '0.0.7', actualizacion: '0.0.7', fecha: '10-12-2026',  // (the public version: no beta, no build number)
+    // (0.0.7) what it changes since 0.0.6 (0.0.6's sheet is in git history)
     items: [
-      ["pantalla", "Todo en la pantalla principal", "La pantalla inferior pasa a la principal: el mapa, los objetos, Ayuda y Solo/multijugador van por separado y cada uno se coloca donde quieras."],
-      ["ajustes", "Menú nuevo a toda la pantalla", "Categorías, ajustes por subgrupos y una descripción grande. Un toque dice qué hace y el segundo lo abre; los valores se cambian en la misma fila, con Aplicar, Descartar y un aviso si sales sin aplicar."],
-      ["gema", "Asistente de ajustes y Reporte", "Zax te guía paso a paso con un globo, en tiempo real. En Reporte describes un problema, sacas una captura o pones una imagen, y dibujas sobre ella."],
-      ["boton", "Menús del juego al tacto", "El baúl, las tiendas, la forja y los demás menús responden al toque en toda la casilla, con flechas de página y botones en pantalla. El primer toque responde, puedes tocar seguido y al salir y volver a entrar; el Sí / No de guardar también va al toque."],
-      ["boton", "Mandos", "Probar mando a pantalla completa, ajuste automático, símbolos de PlayStation, Xbox o Nintendo, el menú se maneja con el mando y Select + Start abre el menú del port."],
-      ["pantalla", "Zax Control y Control básico", "Dos tipos de controles, cada uno con su distribución. «Ajustar botones» reúne tamaño, opacidad y posición en un solo panel que nunca tapa el botón, con guías para alinear."],
-      ["rayo", "Calidad para cada teléfono", "Ocho niveles, de ×0.75 a ×3, repartidos en la escala de tu teléfono y según su gráfica (Adreno, Mali, Immortalis, PowerVR, Xclipse o Maleoon), con FPS según tu pantalla (30, 60, 90 o 120) y un aviso sobre FPS, calor y calidad."],
-      ["vida", "Beber en marcha", "Usar un objeto corriendo o con la carrera bloqueada ya no te frena: si caminas, camina; si corres, corre, sin pausas, y las piernas se quedan quietas si no te mueves."],
-      ["rayo", "Arco y ballestas", "Apuntar arriba y abajo ya no está invertido. Mientras apuntas o disparas puedes deslizar el dedo a otro botón y combinarlos."],
-      ["pantalla", "Distribución oficial", "Las piezas del juego en la pantalla principal y los bloques de sus menús vienen colocados igual para todos, con los botones, accesos rápidos y campo de visión (100 %) de fábrica."],
-      ["disco", "Launcher guiado", "Eliges cómo jugar (sin recompilar o recompilando) y los pasos te marcan con partículas qué tocar. Juego solo .cci y update solo .cia; la tarjeta SD y las memorias USB aparecen en Ubicaciones."],
-      ["escudo", "Inicio directo", "Con todo instalado, el launcher abre con el logo y «Jugar»; abajo, Novedades, Actualizar, Copiar registro y Enviar reporte."],
-      ["escudo", "Más estable", "Revisión completa: sin fugas de memoria ni procesos que quedaban activos, sin seguimiento de recursos en segundo plano, bordes rectos en blanco y negro y todo en español e inglés."],
+      ["pantalla", "Primera persona", "En Añadidos › Primera persona ves la caza desde los ojos del cazador: la vista sigue su cabeza al correr, rodar y golpear, y se ven sus manos, brazos y armadura. Seis ajustes, cada uno con su Restablecer."],
+      ["sala", "Cámara libre en el pueblo", "En Añadidos › Pueblo, donde el juego no deja girar la cámara, ahora la giras con el dedo, en tercera o en primera persona."],
+      ["boton", "Un toque es un toque", "En los menús del juego cada toque es una pulsación, aunque el dedo se quede: el primero elige y el segundo avanza. Las flechas verdes, también las de la encargada, pasan de página como la cruceta izquierda y derecha."],
+      ["escudo", "Arena y Herrería al tacto", "En la Arena eliges el equipo tocando cada botón y cada arma. En la Herrería, sus piezas de la pantalla inferior pasan a la principal, con X e Y junto a los avisos del juego, sin fondo naranja y el arma dentro de su recuadro."],
+      ["gema", "Menú radial", "Sin consumibles infinitos. Con «Usar objetos del baúl», en el pueblo, el menú avisa cuando un objeto sale del baúl y cuántos quedan."],
+      ["vida", "Beber en marcha", "El cazador avanza mientras bebe solo si empezó a beber corriendo; caminando, bebe en su sitio."],
+      ["ajustes", "Salir y Reiniciar", "En el menú, encima de Reporte, «Salir» y «Reiniciar» preguntan antes si guardaste tu partida. Al restaurar una partida o cambiar las texturas, un aviso te ofrece reiniciar para cargarlas."],
+      ["pantalla", "Distribución de fábrica nueva", "Los 147 bloques de los menús del juego y el botón de fijar vienen colocados como en la distribución oficial. El chat y el micrófono se mueven en cuanto los arrastras; el chat es más oscuro y su teclado va delante."],
+      ["disco", "Apoya el proyecto", "«Donar» en el inicio, sobre «Enviar reporte», y Ko-fi en Extra › Comunidad, para apoyar a ProjectZax."],
+      ["escudo", "Más estable", "Fuera los registros de medición de las pruebas: el registro solo guarda avisos, errores y resúmenes."],
     ],
   };
   const ICONOS = {

@@ -627,6 +627,9 @@ public final class ZaxMotorControls extends FrameLayout {
     private int[] wheelIds=new int[ZaxMod.WHEEL_SLOTS];
     private String[] wheelNames=new String[ZaxMod.WHEEL_SLOTS];
     private final java.util.Map<Integer,Integer> wheelCounts=new java.util.HashMap<>();
+    // (0.0.7, Zax: «un aviso de que se está ocupando ítems del baúl en el menú radial») the slots whose item is not in
+    // the pouch and would come out of the item box
+    private final boolean[] wheelFromBox=new boolean[8];
     // (0.4.44) the Hunting Horn's songs, as the engine read them last (ZaxMod.hornRows), drawn at the right
     private java.util.List<ZaxMod.HornRow> hornRows=new java.util.ArrayList<>();
     private String hornKey="";
@@ -2145,6 +2148,7 @@ public final class ZaxMotorControls extends FrameLayout {
             int own=item>0?wheelCounts.getOrDefault(item,0):0,boxed=item>0?inBox.getOrDefault(item,0):0;
             boolean has=own>0 || boxed>0;
             wheelIds[i]=has?item:0;wheelNames[i]=has?chosen[i].name:"";
+            if(i<wheelFromBox.length)wheelFromBox[i]=has && own==0;
             if(has && own==0)wheelCounts.put(item,boxed);
         }
         // (0.0.4, Zax: «el menú radial también muestra ítems: que esté vacío, que el jugador lo asigne») no stand-ins: a
@@ -2226,6 +2230,9 @@ public final class ZaxMotorControls extends FrameLayout {
     private void usePortWheel(int item,String name){
         int ticket=++wheelTicket;
         ZaxMod.wheelSelect(getContext(),item);  // (171: with the box's switch on, it may come out of the item box)
+        boolean fromBox=false;
+        for(int i=0;i<wheelIds.length && i<wheelFromBox.length;i++)if(wheelIds[i]==item && wheelFromBox[i])fromBox=true;
+        final boolean boxed=fromBox;
         long start=android.os.SystemClock.uptimeMillis();
         post(new Runnable(){
             boolean sheathing;
@@ -2241,6 +2248,10 @@ public final class ZaxMotorControls extends FrameLayout {
                     return;
                 }
                 if(result!=1)return;
+                if(boxed && !sheathing){  // (0.0.7) the notice: this one comes out of the item box
+                    String n=name==null||name.isEmpty()?(ZaxLang.english()?"the item":"el objeto"):name;
+                    android.widget.Toast.makeText(getContext(),ZaxLang.english()?"Taken from the item box: "+n:"Sacado del baúl: "+n,android.widget.Toast.LENGTH_SHORT).show();
+                }
                 boolean drawn=lastDrawn==1 && (worldFlags&ZaxWorldActions.SHEATHED)==0;
                 if(drawn && lastWeapon!=1){
                     if(!sheathing){sheathing=true;sheathedAt=now;pulsePosture(ZaxMotorControls.Y);}
@@ -2705,7 +2716,10 @@ public final class ZaxMotorControls extends FrameLayout {
                 CharSequence shown=android.text.TextUtils.ellipsize(name,wheelText,R*1.5f,android.text.TextUtils.TruncateAt.END);
                 wheelWrite(c,shown,cx,cy+44*u*scale,wheelAlpha(W_IVORY,fade));
                 wheelText.setTextSize(14*u*scale);
-                wheelWrite(c,count>0?"Quedan "+count:"No llevas",cx,cy+64*u*scale,wheelAlpha(count>0?W_AMBER:0xffff5046,fade));
+                boolean boxed=sector<wheelFromBox.length && wheelFromBox[sector];
+                boolean en=ZaxLang.english();
+                wheelWrite(c,count>0?(boxed?(en?"From the item box · "+count+" left":"Del baúl · quedan "+count):(en?count+" left":"Quedan "+count)):(en?"You don't carry it":"No llevas"),
+                    cx,cy+64*u*scale,wheelAlpha(count>0?W_AMBER:0xffff5046,fade));
             }
         }
         // the flash where it was used

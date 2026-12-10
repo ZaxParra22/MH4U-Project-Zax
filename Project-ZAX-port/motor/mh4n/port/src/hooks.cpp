@@ -1045,9 +1045,10 @@ u32 WideRows();                     // (wide_render's width of the top screen, o
 std::atomic<int> test_stall_ms{0};  // (tests: test_stall, the runner's --set; 1.0.2)
 
 void FirstPersonLog();
+constexpr bool kFpMeasures = false;  // (0.0.7) the first person's measures (pruebas 405-413), kept for a test build
 void FirstPersonRestore(RCtx* ctx);
 void Frame(RCtx* ctx, RFunc original) {
-    FirstPersonLog();  // (prueba 405: a measure)
+    // (0.0.7, the public build: prueba 405's measure, FirstPersonLog, is left out)
     FirstPersonRestore(ctx);  // (prueba 407: the game's camera values back before its update)
     PACE_MARK(kFrameStart, static_cast<u32>(frames));
     PACE_GAME_FRAME(static_cast<u32>(frames));
@@ -5781,7 +5782,7 @@ bool FpHead(RCtx* ctx, u32 hunter, float px, float pz, float* x, float* y, float
 // (prueba 405, a measure: 404's view showed no change on Zax's phone) what the hook sees, every two seconds while on
 struct FpSeen { u32 lookats = 0, calls = 0, no_hunter = 0, no_state = 0, scene = 0, other_screen = 0, made = 0; u64 at = 0; u32 cam = 0, vt = 0; };
 FpSeen fp_seen;
-void FirstPersonLog() {
+[[maybe_unused]] void FirstPersonLog() {  // (a measure: not called in the public build)
     if (!options.first_person || frames - fp_seen.at < 120) return;
     LogInfo("first person: {} other views, {} calls in 2 s: {} made, no hunter {}, no state {}, a scene {}, not the top screen {}; camera {:08x} "
             "(class {:08x})", fp_seen.lookats, fp_seen.calls, fp_seen.made, fp_seen.no_hunter, fp_seen.no_state, fp_seen.scene,
@@ -5878,7 +5879,7 @@ int FirstPersonOnProjection(RCtx* ctx, u32 camera) {
             for (u32 o = 0; o + 64 <= VIEWPORT_SIZE; o += 4)
                 if (FpMatches(ctx, vp + o, game_view)) fp_view_at.push_back(0x80000000u | n << 16 | o);
         }
-        if (frames - fp_search_told > 300) {
+        if (kFpMeasures && frames - fp_search_told > 300) {  // (a measure: off in the public build)
             fp_search_told = frames;
             std::string where;
             for (const u32 w : fp_view_at) where += fmt::format(" {:08x}", w);
@@ -6021,7 +6022,7 @@ bool FpHeadView(RCtx* ctx, u32 hunter, float px, float pz, float facing, float (
         return true;
     };
     static u64 dumped = 0;  // (prueba 413, a measure: his middle's joints, every 10 s, seen against his facing)
-    if (frames - dumped > 1200) {
+    if (kFpMeasures && frames - dumped > 1200) {  // (off in the public build)
         dumped = frames;
         std::string line;
         const float ax = std::sin(facing), az = std::cos(facing);

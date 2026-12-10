@@ -833,6 +833,18 @@ final class ZaxBoxTouch {
                     return true;
                 }
             }
+            // (0.0.7, Zax: «el R y L que están para ver más inf de los monstruos») the game's «L n/m R» marks: L or R
+            if(token!=0 && viewport() && locate(e.getX(),e.getY()) && bitmap!=null && pixels!=null && !pagePressed){
+                int ix=Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width()),iy=Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height());
+                int key=ZaxBoxGrid.shoulderBox(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy);
+                if(key!=0){
+                    L("marca de hombro bajo el dedo ("+ix+","+iy+"): "+(key==512?"L":"R"));
+                    tapKey(key,150);
+                    touchId=e.getPointerId(0);
+                    owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    return true;
+                }
+            }
             // (0.0.7 prueba 393) a green page arrow alone under the finger (the Arena's list): its page, held while the finger stays
             if(token!=0 && viewport() && locate(e.getX(),e.getY()) && bitmap!=null && pixels!=null && !pagePressed){
                 int ix=Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width()),iy=Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height());
@@ -840,6 +852,17 @@ final class ZaxBoxTouch {
                 final ZaxBoxGrid g=grid;
                 boolean beside=g!=null && g.rows>1 && iy>=g.y-g.rowHeight() && iy<=g.y+g.rows*g.pitch+g.rowHeight() &&
                                (ix<g.x || ix>g.x+g.cols*g.cellW());
+                // (0.0.7, Zax: «las crucetas izquierda y derecha de la encargada, las de color verde, son pad derecha y pad
+                // izquierdo») the arrows of a list's heading too (the Guildmarm's «◄ ★ ►» over her quests): above the list,
+                // within its width and a row's either side
+                boolean heading=g!=null && g.rows>1 && iy<g.y && iy>=g.y-3*g.rowHeight() &&
+                                ix>=g.x-g.cellW() && ix<=g.x+(g.cols+1)*g.cellW();
+                // (0.0.7, Zax: «las flechas derechas no funcionan») the Quest Counter's right arrow lies over the list's
+                // right edge: an arrow on either edge of the list (within 8 % of the picture's height) counts too
+                float band=bitmap.getHeight()*0.08f;
+                boolean edge=g!=null && g.rows>1 && iy>=g.y-g.rowHeight() && iy<=g.y+g.rows*g.pitch+g.rowHeight() &&
+                             (ix<g.x+band || ix>g.x+g.cols*g.cellW()-band);
+                beside=beside||heading||edge;
                 int key=beside?ZaxBoxGrid.sideArrow(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy):0;
                 if(key!=0){
                     L("flecha verde bajo el dedo ("+ix+","+iy+"): "+(key==32?"página anterior":"página siguiente"));

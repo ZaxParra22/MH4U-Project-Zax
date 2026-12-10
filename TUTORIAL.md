@@ -1,6 +1,6 @@
 <p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.6" width="100%"></p>
 
-# How to use MH4U-Project Zax · 0.0.6
+# How to use MH4U-Project Zax · 0.0.7
 
 [English](#english) · [Español](#espanol)
 
@@ -45,12 +45,13 @@
 | Report a problem | Tell us what happened, with a marked screenshot if you want. |
 | Change the language | Spanish or English for the whole app. |
 
-## // The menu in four touches
+## // The menu in five touches
 
 1. **Open it:** tap the **gear**. It is always on screen, also when the other buttons are hidden, and in cutscenes it stays with **Skip**.
 2. **Move:** the columns are **Category › Subgroup › Setting**. The first tap on a setting tells you what it does in the large description; the second opens it.
 3. **Change:** the values change on the same row or on its page. **Apply** keeps them, **Discard** drops them and **Undo** goes back. If you leave without applying, the menu asks.
 4. **Pin:** hold any setting and it goes to **Quick**, at the top of the menu, with its star. Up to 8. Hold it again to take it out.
+5. **Leave or restart:** in the menu's corner, over **Report** and the **Settings assistant**, **Leave** closes the app and **Restart** closes the game and opens it again. Both ask first whether you saved your game.
 
 The factory layout (buttons, the game's pieces on the main screen, its menus, the quick settings and a 100 % field of view)
 is the same for everyone. Graphics start at a level chosen for your phone (its memory, cores and GPU).
@@ -262,7 +263,26 @@ is the same for everyone. Graphics start at a level chosen for your phone (its m
 
 | Setting | What it does and how to use it |
 |---|---|
-| Radial menu | Hold {rueda} in the hunt: your eight items come out around your finger; slide to one and let go to use it (with your weapon out, it sheathes it first). Only the items you have come out: a slot whose item you do not carry stays empty. With a controller, holding the left shoulder (L1 / LB) opens it and the right stick picks. On its page: the wheel type (Built-in or XX style, with its pieces already included), four named presets and their eight items from your pouch or your item box. |
+| Radial menu | Hold {rueda} in the hunt: your eight items come out around your finger; slide to one and let go to use it (with your weapon out, it sheathes it first). Only the items you have come out: a slot whose item you do not carry stays empty. With a controller, holding the left shoulder (L1 / LB) opens it and the right stick picks. On its page: the wheel type (Built-in or XX style, with its pieces already included), four named presets and their eight items from your pouch or your item box. With «Use items from the item box» on, in town, an item you do not carry comes out of the box: the wheel says «From the item box» with how many are left, and a notice tells you when one is taken. |
+
+**First person**
+
+| Setting | What it does and how to use it |
+|---|---|
+| First person | In the hunt, the camera goes to the hunter's eyes: you see his hands and feet and everything in front of him. It looks where you move the usual camera, within a head's limits: up, down and to the sides as far as needed. Off, the camera goes back to the game's. |
+| View width | Opens the first-person view so the hands, the weapon and the feet come on screen. Normal, Wide or Very wide. |
+| Head motion | How much the view shakes with the hunter's head as he walks, runs or strikes. At 100 % you see all of its motion; lower, the view is calmer. |
+| Free look | Drag the camera to look around from the hunter's eyes, without cutting his head's motion. |
+| Look back on the run | As you move without touching the camera, the look comes back to the front: Never, Soft or Quick. |
+| Eye height | Raises or lowers the hunter's eyes, for tall or low helmets. |
+| Third person when locked on | While you lock on to a monster, the game's camera comes back; let go of the lock and first person returns. |
+
+**Town**
+
+| Setting | What it does and how to use it |
+|---|---|
+| Free camera in town | Where the game's camera does not let itself be moved (the town, the gathering hall and other places outside the quest), drag in the camera area to turn it round the hunter, in third person or first person. Off, the camera stays as the game's. |
+
 
 ### System
 
@@ -342,6 +362,7 @@ is the same for everyone. Graphics start at a level chosen for your phone (its m
 | Facebook · ProjectZax | Opens ProjectZax's page on Facebook: news, videos and new versions. |
 | WhatsApp channel | Opens ProjectZax's WhatsApp channel to get the notices. |
 | GitHub · MH4U-Project Zax | Opens the port's code (GPL) and its versions on GitHub. |
+| Ko-fi · ProjectZax | Opens ProjectZax's page on Ko-fi to support the project. |
 
 <a id="espanol"></a>
 
@@ -384,12 +405,13 @@ is the same for everyone. Graphics start at a level chosen for your phone (its m
 | Reportar un problema | Cuéntanos qué pasó, con una captura marcada si quieres. |
 | Cambiar el idioma | Español o inglés para toda la app. |
 
-## // El menú en cuatro toques
+## // El menú en cinco toques
 
 1. **Ábrelo:** toca el **engranaje**. Siempre está en pantalla, también con los demás botones ocultos, y en las escenas se queda junto a **Saltar**.
 2. **Muévete:** las columnas son **Categoría › Subgrupo › Ajuste**. El primer toque en un ajuste te dice qué hace en la descripción grande; el segundo lo abre.
 3. **Cambia:** los valores se cambian en la misma fila o en su página. **Aplicar** los guarda, **Descartar** los quita y **Deshacer** vuelve atrás. Si sales sin aplicar, el menú te pregunta.
 4. **Fija:** mantén pulsado cualquier ajuste y pasa a **Rápidos**, al inicio del menú, con su estrella. Caben 8. Mantenlo otra vez para quitarlo.
+5. **Sal o reinicia:** en la esquina del menú, encima de **Reporte** y del **Asistente de ajustes**, **Salir** cierra la app y **Reiniciar** cierra el juego y lo vuelve a abrir. Los dos preguntan antes si guardaste tu partida.
 
 La distribución de fábrica (botones, las piezas del juego en la pantalla principal, sus menús, los accesos rápidos y el
 campo de visión al 100 %) es la misma para todos. Los gráficos empiezan en un nivel elegido para tu teléfono (su memoria,
@@ -602,7 +624,26 @@ sus núcleos y su gráfica).
 
 | Ajuste | Qué hace y cómo se usa |
 |---|---|
-| Menú radial | Mantén {rueda} en la caza: salen tus ocho objetos alrededor del dedo; desliza hasta uno y suelta para usarlo (si llevas el arma fuera, primero la envaina). Solo salen los objetos que tienes: una casilla cuyo objeto no llevas queda vacía. Con mando, mantener el hombro izquierdo (L1 / LB) la abre y la palanca derecha elige. En su página: el tipo de rueda (Integrado o Estilo XX, con sus piezas ya incluidas), cuatro presets con nombre y sus ocho objetos de tu bolsa o tu baúl. |
+| Menú radial | Mantén {rueda} en la caza: salen tus ocho objetos alrededor del dedo; desliza hasta uno y suelta para usarlo (si llevas el arma fuera, primero la envaina). Solo salen los objetos que tienes: una casilla cuyo objeto no llevas queda vacía. Con mando, mantener el hombro izquierdo (L1 / LB) la abre y la palanca derecha elige. En su página: el tipo de rueda (Integrado o Estilo XX, con sus piezas ya incluidas), cuatro presets con nombre y sus ocho objetos de tu bolsa o tu baúl. Con «Usar objetos del baúl» encendido, en el pueblo, un objeto que no llevas sale del baúl: la rueda dice «Del baúl» con cuántos quedan, y un aviso te dice cuando se saca uno. |
+
+**Primera persona**
+
+| Ajuste | Qué hace y cómo se usa |
+|---|---|
+| Primera persona | En la caza, la cámara se pone en los ojos del cazador: ves sus manos y sus pies y todo lo que tiene delante. Mira hacia donde mueves la cámara de siempre, con los límites de una cabeza: arriba, abajo y a los lados lo necesario. Apagado, la cámara vuelve a la del juego. |
+| Amplitud de la vista | Abre la vista en primera persona para que entren en pantalla las manos, el arma y los pies. Normal, Amplio o Muy amplio. |
+| Movimiento de cabeza | Cuánto se sacude la vista con la cabeza del cazador al caminar, correr o golpear. Al 100 % se ve todo su movimiento; más bajo, la vista es más tranquila. |
+| Mirada libre | Arrastra la cámara para mirar alrededor desde los ojos del cazador, sin cortar el movimiento de su cabeza. |
+| Volver la mirada al correr | Al moverte sin tocar la cámara, la mirada regresa al frente: Nunca, Suave o Rápido. |
+| Altura de los ojos | Sube o baja los ojos del cazador, para cascos altos o bajos. |
+| Tercera persona al fijar | Mientras fijas a un monstruo, vuelve la cámara del juego; al soltar el fijado, regresa la primera persona. |
+
+**Pueblo**
+
+| Ajuste | Qué hace y cómo se usa |
+|---|---|
+| Cámara libre en el pueblo | Donde la cámara del juego no se deja mover (el pueblo, la sala de reunión y otros lugares fuera de la misión), arrastra en la zona de cámara para girarla alrededor del cazador, en tercera persona o en primera persona. Apagado, la cámara queda como la del juego. |
+
 
 ### Sistema
 
@@ -682,3 +723,4 @@ sus núcleos y su gráfica).
 | Facebook · ProjectZax | Abre la página de ProjectZax en Facebook: novedades, videos y versiones nuevas. |
 | Canal de WhatsApp | Abre el canal de WhatsApp de ProjectZax para recibir los avisos. |
 | GitHub · MH4U-Project Zax | Abre el código del port (GPL) y sus versiones en GitHub. |
+| Ko-fi · ProjectZax | Abre la página de ProjectZax en Ko-fi para apoyar el proyecto. |
