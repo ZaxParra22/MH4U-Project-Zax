@@ -560,11 +560,20 @@ constexpr PartDef kParts[] = {
     // (0.0.7 prueba 392, Zax at the Arena's choice of equipment: «desfragmenta ese cuadro con iconos… yo lo ajusto»; prueba
     // 391's measure of lyt ui497) its four big buttons (the nulls of a 2 × 2 grid, 62 apart) and its row of weapons, each
     // with its own place over the board's; the game answers a touch on them where it put them
-    {"arena.items", 0xADFBD5A1u, 0xF743D6A0u, nullptr, 0xF743D6A0u, true, 197, 37, 255, 97},
-    {"arena.equipment", 0xADFBD5A1u, 0x6E4A871Au, nullptr, 0x6E4A871Au, true, 259, 37, 318, 97},
-    {"arena.status", 0xADFBD5A1u, 0x1E207395u, nullptr, 0x1E207395u, true, 197, 98, 255, 156},
-    {"arena.skills", 0xADFBD5A1u, 0x8044E636u, nullptr, 0x8044E636u, true, 259, 98, 318, 156},
-    {"arena.weapons", 0xADFBD5A1u, 0x6EF1D3B6u, nullptr, 0x6EF1D3B6u, true, 7, 158, 195, 188},
+    // (prueba 395, from prueba 394's measure, Zax: «no se mueven libremente… esos iconos que sean independientes»: 392
+    // read the layout's x as the screen's and swapped the columns; the layout's x runs against the screen's) its four
+    // big buttons by their words (Items 5 letters, Equipment 9, Status 6, Skill Info 10): each frame 60 × 60
+    {"arena.items", 0xADFBD5A1u, 0x6E4A871Au, nullptr, 0x6E4A871Au, true, 197, 32, 257, 92},
+    {"arena.equipment", 0xADFBD5A1u, 0xF743D6A0u, nullptr, 0xF743D6A0u, true, 259, 32, 319, 92},
+    {"arena.status", 0xADFBD5A1u, 0x8044E636u, nullptr, 0x8044E636u, true, 197, 94, 257, 154},
+    {"arena.skills", 0xADFBD5A1u, 0x1E207395u, nullptr, 0x1E207395u, true, 259, 94, 319, 154},
+    // its five weapons one by one: the slot's frame (a null of ui497's slot row, 38 apart) with its icon (a sprite of
+    // the icons' row); the lit frame (8CB6F178) goes with the weapon it lights (PlaceParts)
+    {"arena.weapon1", 0xADFBD5A1u, 0x5DF20656u, nullptr, 0x5DF20656u, true, 9, 157, 45, 187, {0x91BBEF31u}},
+    {"arena.weapon2", 0xADFBD5A1u, 0xC4FB57ECu, nullptr, 0xC4FB57ECu, true, 47, 157, 83, 187, {0x08B2BE8Bu}},
+    {"arena.weapon3", 0xADFBD5A1u, 0xB3FC677Au, nullptr, 0xB3FC677Au, true, 85, 157, 121, 187, {0x7FB58E1Du}},
+    {"arena.weapon4", 0xADFBD5A1u, 0x2D98F2D9u, nullptr, 0x2D98F2D9u, true, 123, 157, 159, 187, {0xE1D11BBEu}},
+    {"arena.weapon5", 0xADFBD5A1u, 0x5A9FC24Fu, nullptr, 0x5A9FC24Fu, true, 161, 157, 197, 187, {0x96D62B28u}},
 };
 constexpr u32 kSoloKey = 0x0FC2D1CBu ^ 0x5A4D0000u;
 constexpr u32 kChatKey = 0x0FC2D1CBu ^ 0x5A4E0000u, kKeysKey = 0x91A50CC4u ^ 0x5A4E0000u;
@@ -594,10 +603,12 @@ struct PlacedGroup {
 constexpr u32 NULL_SCALE = 0x10;
 std::string touch_log;  // (158: the diagnosis's lines, taken by TakeTouchLog)
 struct PartNote {
-    u32 group = 0, hash = 0, scale_at = NULL_SCALE;
+    u32 group = 0, hash = 0, scale_at = NULL_SCALE, pos_at = 0;  // (395: a sprite's place at + 0x10, its scale + 0x28)
     float game[4]{}, wrote[4]{};  // x, y, scale x, scale y
 };
 std::unordered_map<u32, PartNote> part_notes;  // pane address -> note
+std::unordered_set<u32> part_moved;  // (the panes the pieces moved this frame)
+constexpr int kArenaWeapon1 = kPartCount - 5;  // (prueba 395: the Arena's five weapons, the last pieces)
 // (the routing bounds of the moved pieces, two lists: the published one is read while the next is filled)
 Bounds part_bounds[2][kPartCount];
 std::vector<Bounds> creation_bounds[2];  // (161: the creation's pieces, each by its frame, double: one is published)
@@ -652,12 +663,12 @@ float ReadFloat(RCtx* ctx, u32 at) {
 // (0.2.0-beta 158, from the phone's log: a null's data: x at +0, y at +4, its turns at +8 and +0xC, its scale at +0x10
 // and +0x14, its colour at +0x18, its flags at +0x28 (bit 7 shown). 153–157 wrote y and a turn as x and y, and the
 // pieces never left their groups)
-void PaneValues(RCtx* ctx, u32 data, u32 scale_at, float (&v)[4]) {
-    v[0] = ReadFloat(ctx, data + 0), v[1] = ReadFloat(ctx, data + 4);
+void PaneValues(RCtx* ctx, u32 data, u32 scale_at, float (&v)[4], u32 pos_at = 0) {
+    v[0] = ReadFloat(ctx, data + pos_at), v[1] = ReadFloat(ctx, data + pos_at + 4);
     v[2] = ReadFloat(ctx, data + scale_at), v[3] = ReadFloat(ctx, data + scale_at + 4);
 }
-void SetPaneValues(RCtx* ctx, u32 group, u32 pane, u32 data, u32 scale_at, const float (&v)[4]) {
-    WriteFloat(ctx, data + 0, v[0]), WriteFloat(ctx, data + 4, v[1]);
+void SetPaneValues(RCtx* ctx, u32 group, u32 pane, u32 data, u32 scale_at, const float (&v)[4], u32 pos_at = 0) {
+    WriteFloat(ctx, data + pos_at, v[0]), WriteFloat(ctx, data + pos_at + 4, v[1]);
     WriteFloat(ctx, data + scale_at, v[2]), WriteFloat(ctx, data + scale_at + 4, v[3]);
     RedrawTree(ctx, group, pane);
 }
@@ -667,15 +678,43 @@ void GivePaneBack(RCtx* ctx, u32 pane, const PartNote& n) {
     const u32 data = rd32(ctx, pane + PANE_DATA);
     if (data == 0) return;
     float now[4];
-    PaneValues(ctx, data, n.scale_at, now);
-    if (std::memcmp(now, n.wrote, sizeof now) == 0) SetPaneValues(ctx, n.group, pane, data, n.scale_at, n.game);
+    PaneValues(ctx, data, n.scale_at, now, n.pos_at);
+    if (std::memcmp(now, n.wrote, sizeof now) == 0) SetPaneValues(ctx, n.group, pane, data, n.scale_at, n.game, n.pos_at);
 }
+/// (prueba 395) A pane of a piece moved in its group's layout, L' = k L - d, its own scale times k; a null's place is its
+/// data's + 0, a sprite's + 0x10 (its scale + 0x28: prueba 394's measure); the game's values are noted and given back.
+void MovePane(RCtx* ctx, u32 group, u32 pane, u32 name, float k, float dx, float dy, bool hide, bool moved) {
+    const u32 data = pane ? rd32(ctx, pane + PANE_DATA) : 0;
+    if (data == 0 || !moved) return;
+    const u32 kind = rd8(ctx, pane + PANE_KIND);
+    if (kind > 1) return;  // (a null or a sprite only)
+    const u32 pos_at = kind == 0 ? 0x10u : 0u, scale_at = kind == 0 ? 0x28u : NULL_SCALE;
+    float now[4];
+    PaneValues(ctx, data, scale_at, now, pos_at);
+    const auto it = part_notes.find(pane);
+    PartNote& n = part_notes[pane];
+    if (it == part_notes.end() || n.hash != name || std::memcmp(now, n.wrote, sizeof now) != 0) {
+        n = PartNote{group, name, scale_at, pos_at};
+        std::memcpy(n.game, now, sizeof now);  // (the game's, new or set again)
+    }
+    float want[4] = {k * n.game[0] - dx, k * n.game[1] - dy, k * n.game[2], k * n.game[3]};
+    if (hide) want[0] += 20000.0f;  // (hidden by the player: far out of sight)
+    if (std::memcmp(now, want, sizeof now) != 0) SetPaneValues(ctx, group, pane, data, scale_at, want, pos_at);
+    std::memcpy(n.wrote, want, sizeof want);
+    part_moved.insert(pane);
+}
+struct WeaponMove {
+    u32 group = 0;
+    float k = 1, dx = 0, dy = 0;
+    bool hide = false, moved = false;
+};
 /// (153) The pieces of the groups placed this frame: where each is, for the placing screen and the touch.
 void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::unordered_map<u32, UserPlace>& users,
                 bool editing, std::unordered_map<u32, UserBlock>& edit_blocks, std::vector<RoutedGroup>& input_groups) {
-    static std::unordered_set<u32> touched;
+    std::unordered_set<u32>& touched = part_moved;
     touched.clear();
     part_side ^= 1;
+    WeaponMove weapon_move[5];
     for (int i = 0; i < kPartCount; ++i) {
         const PartDef& part = kParts[i];
         const PlacedGroup* g = nullptr;
@@ -726,22 +765,12 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
             const u32 name = m == 0 ? part.pane : part.more[m - 1];
             if (name == 0) continue;
             const u32 pane = FindPane(ctx, g->group, name);
-            const u32 data = pane ? rd32(ctx, pane + PANE_DATA) : 0;
-            if (data != 0 && moved) {
-                float now[4];
-                PaneValues(ctx, data, NULL_SCALE, now);
-                const auto it = part_notes.find(pane);
-                PartNote& n = part_notes[pane];
-                if (it == part_notes.end() || n.hash != name || std::memcmp(now, n.wrote, sizeof now) != 0) {
-                    n = PartNote{g->group, name, NULL_SCALE};
-                    std::memcpy(n.game, now, sizeof now);  // (the game's, new or set again)
-                }
-                float want[4] = {k * n.game[0] - dx, k * n.game[1] - dy, k * n.game[2], k * n.game[3]};
-                if (hide) want[0] += 20000.0f;  // (hidden by the player: far out of sight)
-                if (std::memcmp(now, want, sizeof now) != 0) SetPaneValues(ctx, g->group, pane, data, NULL_SCALE, want);
-                std::memcpy(n.wrote, want, sizeof want);
-                touched.insert(pane);
-            }
+            MovePane(ctx, g->group, pane, name, k, dx, dy, hide, moved);
+        }
+        // (prueba 395) the Arena's lit weapon frame goes with the weapon it lights
+        if (part.group == 0xADFBD5A1u && part.more[0] != 0) {
+            const int slot = i - kArenaWeapon1;
+            if (slot >= 0 && slot < 5) weapon_move[slot] = WeaponMove{g->group, k, dx, dy, hide, moved};
         }
         // touch: a touch on the piece where it is drawn goes to the game's touch screen where the game put it (its
         // boundary is not moved), before any group under it
@@ -768,6 +797,20 @@ void PlaceParts(RCtx* ctx, const std::vector<PlacedGroup>& groups, const std::un
             e = UserBlock{own_key, hide ? 4 : 1, (part.left - 160) * S2 + 200 + tx2, (part.top - 120) * S2 + 120 + ty2,
                           (part.right - 160) * S2 + 200 + tx2, (part.bottom - 120) * S2 + 120 + ty2,
                           static_cast<int>(Table::kBlockCount) + (keys ? kPartKeys : i)};
+        }
+    }
+    // (prueba 395) the lit frame of the Arena's weapons (8CB6F178, moved by the game 38 apart, slot by slot): with the
+    // weapon it stands on
+    if (weapon_move[0].group != 0) {
+        const u32 group = weapon_move[0].group;
+        const u32 lit = FindPane(ctx, group, 0x8CB6F178u);
+        const u32 data = lit ? rd32(ctx, lit + PANE_DATA) : 0;
+        if (data != 0) {
+            float x = ReadFloat(ctx, data);
+            if (const auto it = part_notes.find(lit); it != part_notes.end() && it->second.wrote[0] == x) x = it->second.game[0];
+            const int slot = std::clamp(static_cast<int>(std::lround(-x / 38.0f)), 0, 4);
+            const WeaponMove& w = weapon_move[slot];
+            if (w.group != 0) MovePane(ctx, group, lit, 0x8CB6F178u, w.k, w.dx, w.dy, w.hide, w.moved);
         }
     }
     // the panes no piece moves this frame: back as the game had them
@@ -1716,20 +1759,29 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             continue;
         }
         const u32 name = rd32(ctx, group);
-        // (0.0.7 prueba 390, a measure: Zax at the Arena's choice of equipment, «desfragmenta ese cuadro con iconos»)
-        // the panes of its touch screen's board, once: name, kind, depth, place and scale, to cut it into pieces
-        if (name == 0xADFBD5A1u) {  // (ui497_ui497: the board itself, «Menú ui497 · choice» on the placing screen)
-            static bool dumped = false;
-            if (!dumped && rd32(ctx, group + GROUP_FIRST_PANE) != 0) {
-                dumped = true;
+        // (0.0.7 prueba 395, a measure for a general split, Zax: «que sea general»: every group the game draws, once a
+        // session: its panes by name, kind and depth, a null's place, a sprite's place and size, a text's place; read
+        // with the rule the layouts follow (touch pixels = (160, 120) − the layout's x and y), each board can be cut)
+        {
+            static std::unordered_set<u32> dumped;
+            if (dumped.size() < 512 && dumped.count(name) == 0 && rd32(ctx, group + GROUP_FIRST_PANE) != 0) {
+                dumped.insert(name);
                 std::string tree;
                 u32 stack[8], depths[8];
                 int depth = 0, level = 0;
                 u32 pane = rd32(ctx, group + GROUP_FIRST_PANE);
                 for (int walked = 0; pane != 0 && walked < 400; ++walked) {
                     const u32 data = rd32(ctx, pane + PANE_DATA);
-                    tree += fmt::format(" {}{:08X}/k{:X}", std::string(level, '.'), rd32(ctx, pane), rd32(ctx, pane + PANE_KIND) & 0xFF);
-                    if (data) tree += fmt::format("@{:.0f},{:.0f}x{:.2f}", ReadFloat(ctx, data), ReadFloat(ctx, data + 4), ReadFloat(ctx, data + 0x10));
+                    const u32 kind = rd32(ctx, pane + PANE_KIND) & 0xFF;
+                    tree += fmt::format(" {}{:08X}/k{:X}", std::string(level, '.'), rd32(ctx, pane), kind);
+                    if (data && kind == 0) {
+                        tree += fmt::format("@{:g},{:g}s{:g}x{:g}", ReadFloat(ctx, data + 0x10), ReadFloat(ctx, data + 0x14),
+                                            ReadFloat(ctx, data + 0x20), ReadFloat(ctx, data + 0x24));
+                    } else if (data && kind == 1) {
+                        tree += fmt::format("@{:g},{:g}", ReadFloat(ctx, data), ReadFloat(ctx, data + 4));
+                    } else if (data && kind == 2) {
+                        tree += fmt::format("@{:g},{:g}", ReadFloat(ctx, data + 0x18), ReadFloat(ctx, data + 0x1C));
+                    }
                     if (const u32 child = rd32(ctx, pane + PANE_CHILD); child != 0 && depth < 8) {
                         depths[depth] = level; stack[depth++] = rd32(ctx, pane + PANE_NEXT);
                         pane = child; ++level;
@@ -1738,7 +1790,7 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
                     pane = rd32(ctx, pane + PANE_NEXT);
                     while (pane == 0 && depth > 0) { pane = stack[--depth]; level = depths[depth]; }
                 }
-                line += (line.empty() ? "" : "; ") + ("one screen: the panes of ADFBD5A1:" + tree);
+                line += (line.empty() ? "" : "; ") + fmt::format("one screen: the panes of {:08X}:{}", name, tree);
             }
         }
         const int n = NameIndex(name);

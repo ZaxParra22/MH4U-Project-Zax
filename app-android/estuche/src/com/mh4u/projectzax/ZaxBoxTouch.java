@@ -790,6 +790,21 @@ final class ZaxBoxTouch {
                     return true;
                 }
             }
+            // (0.0.7 prueba 393) a green page arrow alone under the finger (the Arena's list): its page, held while the finger stays
+            if(token!=0 && viewport() && locate(e.getX(),e.getY()) && bitmap!=null && pixels!=null && !pagePressed){
+                int ix=Math.round((point[0]-crop.left)*bitmap.getWidth()/crop.width()),iy=Math.round((point[1]-crop.top)*bitmap.getHeight()/crop.height());
+                // (only beside a list seen in this menu, level with it: a feather or a leaf of the scene is no arrow)
+                final ZaxBoxGrid g=grid;
+                boolean beside=g!=null && g.rows>1 && iy>=g.y-g.rowHeight() && iy<=g.y+g.rows*g.pitch+g.rowHeight() &&
+                               (ix<g.x || ix>g.x+g.cols*g.cellW());
+                int key=beside?ZaxBoxGrid.sideArrow(pixels,bitmap.getWidth(),bitmap.getHeight(),ix,iy):0;
+                if(key!=0){
+                    L("flecha verde bajo el dedo ("+ix+","+iy+"): "+(key==32?"página anterior":"página siguiente"));
+                    arrowHeld=key;arrowSince=SystemClock.uptimeMillis();pagePressed=true;pad.accept(key);touchId=e.getPointerId(0);
+                    owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    return true;
+                }
+            }
             if(atSmithy()){L("herrería: las filas no toman el dedo (ficha="+token+")");return false;}
             if(token==0 || !viewport() || !locate(e.getX(),e.getY())){L("dedo fuera del menú (ficha="+token+")");return false;}
             boolean ready=cached(token),known=held(token);

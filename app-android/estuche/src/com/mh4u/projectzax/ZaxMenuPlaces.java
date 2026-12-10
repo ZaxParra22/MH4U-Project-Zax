@@ -192,7 +192,11 @@ final class ZaxMenuPlaces {
             case "arena.equipment": return ZaxLang.t("Arena: Equipo");
             case "arena.status": return ZaxLang.t("Arena: Estado");
             case "arena.skills": return ZaxLang.t("Arena: Habilidades");
-            case "arena.weapons": return ZaxLang.t("Arena: armas");
+            case "arena.weapon1": return ZaxLang.t("Arena: arma 1");
+            case "arena.weapon2": return ZaxLang.t("Arena: arma 2");
+            case "arena.weapon3": return ZaxLang.t("Arena: arma 3");
+            case "arena.weapon4": return ZaxLang.t("Arena: arma 4");
+            case "arena.weapon5": return ZaxLang.t("Arena: arma 5");
             case "town.help": return ZaxLang.t("Ayuda (botón morado)");  // (0.0.5c)
             case "town.menu": return ZaxLang.t("Menú (botón verde)");
             case "town.tabs": return ZaxLang.t("Pestañas (Tarjeta · Gestos · Amigos)");

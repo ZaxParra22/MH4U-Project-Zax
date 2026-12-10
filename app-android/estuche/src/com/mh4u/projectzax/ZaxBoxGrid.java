@@ -26,6 +26,7 @@ final class ZaxBoxGrid {
     /** (0.0.5c) Row r's top and a row's height, in the picture's pixels. */
     float rowTop(int r){return y+r*cellHeight;}
     float rowHeight(){return cellHeight;}
+    float cellW(){return cellWidth;}  // (0.0.7 prueba 393)
     /** (0.0.6 prueba 356) found by its own plates, all of them on the picture: a plate's index is the game's row */
     boolean plated(){return plateHeight>0;}
     /** (0.4.38) The same board with another cell lit: what the last look at it showed, with the cell the game says now. */
@@ -669,6 +670,30 @@ final class ZaxBoxGrid {
         ZaxBoxGrid l=findList(p,w,h);
         if(l!=null && l.cols==1 && l.rows>=3 && l.row>=0 && l.row<l.rows)return l;
         return litList(p,w,h);
+    }
+    /**
+     * (0.0.7 prueba 393, Zax at the Arena's quest list: «no respetas esos botones verdes, lo toco y el tablero se pone
+     * loco») a green page arrow alone under the finger (the list's «« »» at its sides, with no page number between them,
+     * which pageArrows does not take): the pad's left (32) for one pointing left, right (16) for one pointing right, by
+     * which end of it is the narrow tip; 0 with no such arrow there.
+     */
+    static int sideArrow(int[] p,int w,int h,int fx,int fy){
+        int r=Math.max(8,(int)(h*0.03f));
+        int x0=w,y0=h,x1=-1,y1=-1,n=0;
+        for(int y=Math.max(0,fy-r);y<=Math.min(h-1,fy+r);y++)
+            for(int x=Math.max(0,fx-r);x<=Math.min(w-1,fx+r);x++)
+                if(green(p[y*w+x])){n++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+        if(n<12 || x1-x0<4 || x1-x0>h*0.09f || y1-y0>h*0.11f || y1-y0<5)return 0;
+        int q=Math.max(1,(x1-x0+1)/4),left=0,right=0;
+        for(int x=x0;x<x0+q;x++)left=Math.max(left,span(p,w,x,y0,y1));
+        for(int x=x1-q+1;x<=x1;x++)right=Math.max(right,span(p,w,x,y0,y1));
+        if(left==right)return 0;
+        return left<right?32:16;
+    }
+    private static int span(int[] p,int w,int x,int y0,int y1){
+        int a=-1,b=-1;
+        for(int y=y0;y<=y1;y++)if(green(p[y*w+x])){if(a<0)a=y;b=y;}
+        return a<0?0:b-a+1;
     }
     private static boolean green(int c){
         int r=c>>16&255,g=c>>8&255,b=c&255;
