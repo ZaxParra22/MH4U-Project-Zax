@@ -1020,7 +1020,11 @@ u32 WideRows();                     // (wide_render's width of the top screen, o
 
 std::atomic<int> test_stall_ms{0};  // (tests: test_stall, the runner's --set; 1.0.2)
 
+void FirstPersonLog();
+void FirstPersonRestore(RCtx* ctx);
 void Frame(RCtx* ctx, RFunc original) {
+    FirstPersonLog();  // (prueba 405: a measure)
+    FirstPersonRestore(ctx);  // (prueba 407: the game's camera values back before its update)
     PACE_MARK(kFrameStart, static_cast<u32>(frames));
     PACE_GAME_FRAME(static_cast<u32>(frames));
     if (relayout_for_overlay) {
@@ -1152,9 +1156,11 @@ s64 SteadyNs();
 /// the picture squeezed to that shape keeps its proportions.
 u32 WideRows();
 
+void FirstPersonOnProjection(RCtx* ctx, u32 camera);
 void GetProjMatrix(RCtx* ctx, RFunc original) {
     const u32 out = ctx->r[0];
     const u32 camera = ctx->r[1];
+    FirstPersonOnProjection(ctx, camera);  // (prueba 407)
     original(ctx);
     // with wide_render the game's own aspect is already W/240; what is left (a target wider
     // than the widest render target, or narrower than the 3DS's) is done here and the frontend
@@ -5731,13 +5737,136 @@ constexpr float kFpEye = 150.0f, kFpAhead = 22.0f, kFpLook = 600.0f;
 constexpr float kFpYaw = 1.40f;   // 80 degrees either side of the facing
 constexpr float kFpDown = 1.10f;  // 63 degrees down
 constexpr float kFpUp = 0.62f;    // 35 degrees up
-constexpr float kFpLevel = 0.17f; // the game's camera looks a little down on the hunter: this much is taken as level
+constexpr float kFpLevel = 0.17f;
+constexpr float kFpTownUp = 40.0f;  // (the town's: the eyes this far above where the camera looks) // the game's camera looks a little down on the hunter: this much is taken as level
+// (prueba 405, a measure: 404's view showed no change on Zax's phone) what the hook sees, every two seconds while on
+struct FpSeen { u32 lookats = 0, calls = 0, no_hunter = 0, no_state = 0, scene = 0, other_screen = 0, made = 0; u64 at = 0; u32 cam = 0, vt = 0; };
+FpSeen fp_seen;
+void FirstPersonLog() {
+    if (!options.first_person || frames - fp_seen.at < 120) return;
+    LogInfo("first person: {} other views, {} calls in 2 s: {} made, no hunter {}, no state {}, a scene {}, not the top screen {}; camera {:08x} "
+            "(class {:08x})", fp_seen.lookats, fp_seen.calls, fp_seen.made, fp_seen.no_hunter, fp_seen.no_state, fp_seen.scene,
+            fp_seen.other_screen, fp_seen.cam, fp_seen.vt);
+    const u64 at = frames;
+    fp_seen = {};
+    fp_seen.at = at;
+}
+// (prueba 406: 405's measure: getViewMatrix is never called as a function, the view is made by MtMatrix::lookAt
+// (0x00b70ff0: out r0, eye r1, target r2, up r3) straight from the camera's fields) the hook is on lookAt: a call whose
+// eye and target are a camera's own (+ 0x40, + 0x60) is that camera's view
+bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]);
+// (prueba 407: 406's measure: no lookAt either while the game drew) the view laid on the camera's own fields as its
+// projection is asked for (GetProjMatrix, as the top screen is drawn), and the game's values put back as the next frame
+// starts (FirstPersonRestore, from Frame), so the game's camera goes on from its own
+struct FpHeld { u32 camera = 0; float eye[3]{}, target[3]{}; float mine[6]{}; };
+FpHeld fp_held;
+void FirstPersonRestore(RCtx* ctx) {
+    if (fp_held.camera == 0) return;
+    const u32 c = fp_held.camera;
+    fp_held.camera = 0;
+    // (only if nobody wrote there since: the game's own camera, a new one, keeps its values)
+    bool ours = true;
+    for (int i = 0; i < 3 && ours; ++i)
+        ours = ReadF32(ctx, c + 0x40 + 4 * i) == fp_held.mine[i] && ReadF32(ctx, c + 0x60 + 4 * i) == fp_held.mine[3 + i];
+    if (!ours) return;
+    for (int i = 0; i < 3; ++i) {
+        WriteF32(ctx, c + 0x40 + 4 * i, fp_held.eye[i]);
+        WriteF32(ctx, c + 0x60 + 4 * i, fp_held.target[i]);
+    }
+}
+// (prueba 409: 408's measure: the camera's eye and target written as its projection is asked for changed nothing, the
+// view is made before) the view matrix the game keeps (where its lookAt left it: found once by its numbers, in the
+// camera or its viewport) is the one the picture is drawn with: ours is written there, every frame, as the projection
+// is asked for; the camera's own eye and target are never touched
+void FpLookAt(const float e[3], const float t[3], const float up[3], float view[16]) {
+    float f[3] = {t[0] - e[0], t[1] - e[1], t[2] - e[2]};
+    const float fl = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    if (fl > 1e-6f) for (float& c : f) c /= fl;
+    float s[3] = {up[1] * f[2] - up[2] * f[1], up[2] * f[0] - up[0] * f[2], up[0] * f[1] - up[1] * f[0]};
+    const float sl = std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+    if (sl > 1e-6f) for (float& c : s) c /= sl;
+    const float u[3] = {f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]};
+    for (int r = 0; r < 3; ++r) {
+        view[r * 4 + 0] = -s[r];
+        view[r * 4 + 1] = u[r];
+        view[r * 4 + 2] = -f[r];
+        view[r * 4 + 3] = 0.0f;
+    }
+    view[12] = s[0] * e[0] + s[1] * e[1] + s[2] * e[2];
+    view[13] = -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]);
+    view[14] = f[0] * e[0] + f[1] * e[1] + f[2] * e[2];
+    view[15] = 1.0f;
+}
+std::vector<u32> fp_view_at;  // (camera-relative places the game's view matrix was found at; 0x80000000 | n: viewport n's)
+u64 fp_search_told = 0;
+bool FpMatches(RCtx* ctx, u32 at, const float (&v)[16]) {
+    for (int k = 0; k < 16; ++k) {
+        const float g = ReadF32(ctx, at + 4 * k);
+        if (!(std::fabs(g - v[k]) <= 0.02f + 0.001f * std::fabs(v[k]))) return false;
+    }
+    return true;
+}
+void FirstPersonOnProjection(RCtx* ctx, u32 camera) {
+    if (!options.first_person || !HeapPointer(camera) || !CameraOnDisplay(ctx, camera, 0)) return;
+    float game_view[16], e[3], t[3], up[3];
+    for (int i = 0; i < 3; ++i) {
+        e[i] = ReadF32(ctx, camera + 0x40 + 4 * i);
+        t[i] = ReadF32(ctx, camera + 0x60 + 4 * i);
+        up[i] = ReadF32(ctx, camera + 0x50 + 4 * i);
+    }
+    FpLookAt(e, t, up, game_view);
+    const u32 scamera = rd32(ctx, SCAMERA_INSTANCE);
+    if (fp_view_at.empty()) {  // (once: where the game keeps this view)
+        for (u32 o = 0; o + 64 <= 0x600; o += 4)
+            if (FpMatches(ctx, camera + o, game_view)) fp_view_at.push_back(o);
+        for (u32 n = 0; n < 8 && HeapPointer(scamera); ++n) {
+            const u32 vp = scamera + SCAMERA_VIEWPORTS + n * VIEWPORT_SIZE;
+            for (u32 o = 0; o + 64 <= VIEWPORT_SIZE; o += 4)
+                if (FpMatches(ctx, vp + o, game_view)) fp_view_at.push_back(0x80000000u | n << 16 | o);
+        }
+        if (frames - fp_search_told > 300) {
+            fp_search_told = frames;
+            std::string where;
+            for (const u32 w : fp_view_at) where += fmt::format(" {:08x}", w);
+            LogInfo("first person: the game's view matrix found at:{}{}", where.empty() ? " nowhere" : where,
+                    fmt::format(" (eye {:.0f},{:.0f},{:.0f})", e[0], e[1], e[2]));
+        }
+        if (fp_view_at.empty()) return;
+    }
+    float mine[6];
+    if (!FirstPersonPlace(ctx, camera, mine)) return;
+    const float me[3] = {mine[0], mine[1], mine[2]}, mt[3] = {mine[3], mine[4], mine[5]}, world_up[3] = {0.0f, 1.0f, 0.0f};
+    float view[16];
+    FpLookAt(me, mt, world_up, view);
+    for (const u32 w : fp_view_at) {
+        const u32 at = (w & 0x80000000u) ? scamera + SCAMERA_VIEWPORTS + ((w >> 16) & 7) * VIEWPORT_SIZE + (w & 0xffff)
+                                         : camera + w;
+        for (int k = 0; k < 16; ++k) WriteF32(ctx, at + 4 * k, view[k]);
+    }
+}
 void FirstPersonView(RCtx* ctx, RFunc original) {
-    const u32 camera = ctx->r[1];
+    const u32 camera = ctx->r[1] - 0x40;
+    if (!options.first_person || !HeapPointer(camera) || ctx->r[2] != camera + 0x20 || !CameraOnDisplay(ctx, camera, 0)) {
+        if (options.first_person) ++fp_seen.lookats;
+        original(ctx);
+        return;
+    }
     int weapon = -1;
+    ++fp_seen.calls; fp_seen.cam = camera; fp_seen.vt = rd32(ctx, camera);
     const u32 hunter = options.first_person && HeapPointer(camera) ? LocalHunter(ctx, &weapon) : 0;
     const u32 state = hunter ? rd32(ctx, hunter + HUNTER_STATE) : 0;
     if (!hunter || !HeapPointer(state) || frames - scene_camera_frame <= 2 || !CameraOnDisplay(ctx, camera, 0)) {
+        if (options.first_person) {
+            if (!hunter) ++fp_seen.no_hunter;
+            else if (!HeapPointer(state)) ++fp_seen.no_state;
+            else if (frames - scene_camera_frame <= 2) ++fp_seen.scene;
+            else ++fp_seen.other_screen;
+        }
+        original(ctx);
+        return;
+    }
+    ++fp_seen.made;
+    if (fp_held.camera == camera) {  // (already laid on the camera's fields: the view is ours)
         original(ctx);
         return;
     }
@@ -5775,11 +5904,76 @@ void FirstPersonView(RCtx* ctx, RFunc original) {
     }
 }
 
+/// (prueba 408: 407's measure: in the town LocalHunter has none, its unit is not one of the quest's weapon classes)
+/// this console's player's unit, whatever its class, as sPlayer keeps it
+u32 FpHunter(RCtx* ctx) {
+    int weapon = -1;
+    if (const u32 h = LocalHunter(ctx, &weapon)) return h;
+    const u32 control = rd32(ctx, GAME_CONTROL), players = rd32(ctx, SPLAYER);
+    if (!HeapPointer(control) || !HeapPointer(players)) return 0;
+    const s8 number = static_cast<s8>(rd8(ctx, control + GAME_CONTROL_PLAYER));
+    if (number < 0 || number > 3) return 0;
+    const u32 hunter = rd32(ctx, players + SPLAYER_UNITS + 4 * static_cast<u32>(number));
+    return HeapPointer(hunter) ? hunter : 0;
+}
+bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
+    ++fp_seen.calls; fp_seen.cam = camera; fp_seen.vt = rd32(ctx, camera);
+    const u32 hunter = FpHunter(ctx);
+    const u32 state = hunter ? rd32(ctx, hunter + HUNTER_STATE) : 0;
+    if (!hunter) {
+        // (prueba 410: in the town sPlayer gives no unit) the eyes where the game's camera looks (it follows the hunter,
+        // about his chest), a little up, and the look the camera's own
+        ++fp_seen.no_hunter;
+        if (frames - scene_camera_frame <= 2) return false;
+        float e[3], t[3];
+        for (int i = 0; i < 3; ++i) { e[i] = ReadF32(ctx, camera + 0x40 + 4 * i); t[i] = ReadF32(ctx, camera + 0x60 + 4 * i); }
+        const float dx = t[0] - e[0], dy = t[1] - e[1], dz = t[2] - e[2], flat = std::sqrt(dx * dx + dz * dz);
+        if (!std::isfinite(dx + dy + dz + t[0] + t[1] + t[2]) || flat < 1.0e-3f) return false;
+        const float yaw = std::atan2(dx, dz), pitch = std::clamp(std::atan2(dy, flat) + kFpLevel, -kFpDown, kFpUp);
+        const float fx = std::sin(yaw) * std::cos(pitch), fy = std::sin(pitch), fz = std::cos(yaw) * std::cos(pitch);
+        const float ex = t[0] + std::sin(yaw) * kFpAhead, ey = t[1] + kFpTownUp, ez = t[2] + std::cos(yaw) * kFpAhead;
+        const float m[6] = {ex, ey, ez, ex + fx * kFpLook, ey + fy * kFpLook, ez + fz * kFpLook};
+        for (int i = 0; i < 6; ++i) mine[i] = m[i];
+        ++fp_seen.made;
+        return true;
+    }
+    if (!HeapPointer(state)) { ++fp_seen.no_state; return false; }
+    if (frames - scene_camera_frame <= 2) { ++fp_seen.scene; return false; }
+    float eye[3], target[3];
+    for (int i = 0; i < 3; ++i) {
+        eye[i] = ReadF32(ctx, camera + 0x40 + 4 * i);
+        target[i] = ReadF32(ctx, camera + 0x60 + 4 * i);
+    }
+    const float px = ReadF32(ctx, state + 0x10), py = ReadF32(ctx, state + 0x14), pz = ReadF32(ctx, state + 0x18);
+    const float dx = target[0] - eye[0], dy = target[1] - eye[1], dz = target[2] - eye[2];
+    const float flat = std::sqrt(dx * dx + dz * dz);
+    if (!std::isfinite(px + py + pz + dx + dy + dz) || flat + std::fabs(dy) < 1.0e-3f) return false;
+    // (his place is where the game's camera looks, give or take: else it is not his place, and nothing is done)
+    {
+        const float tx = target[0] - px, tz = target[2] - pz;
+        if (tx * tx + tz * tz > 600.0f * 600.0f) { ++fp_seen.other_screen; return false; }
+    }
+    constexpr float kPi = 3.14159265f;
+    const float facing = static_cast<float>(rd16(ctx, hunter + 0xa350)) * (2.0f * kPi / 65536.0f);
+    float yaw = std::atan2(dx, dz), pitch = std::atan2(dy, flat) + kFpLevel;
+    float off = yaw - facing;
+    while (off > kPi) off -= 2.0f * kPi;
+    while (off < -kPi) off += 2.0f * kPi;
+    yaw = facing + std::clamp(off, -kFpYaw, kFpYaw);
+    pitch = std::clamp(pitch, -kFpDown, kFpUp);
+    const float ex = px + std::sin(facing) * kFpAhead, ey = py + kFpEye, ez = pz + std::cos(facing) * kFpAhead;
+    const float fx = std::sin(yaw) * std::cos(pitch), fy = std::sin(pitch), fz = std::cos(yaw) * std::cos(pitch);
+    const float m[6] = {ex, ey, ez, ex + fx * kFpLook, ey + fy * kFpLook, ez + fz * kFpLook};
+    for (int i = 0; i < 6; ++i) mine[i] = m[i];
+    ++fp_seen.made;
+    return true;
+}
+
 constexpr Hook HOOKS[] = {
     {0x006442f8, "sMain::updateFrameTiming", UpdateFrameTiming},
     {0x00af5250, "sMhMain::frame", Frame},
     {0x00c46380, "uMhCamera::getProjMatrix", GetProjMatrix},
-    {0x00b70fe0, "uMhCamera::getViewMatrix", FirstPersonView},  // (prueba 404: first person)
+    {0x00b70ff0, "MtMatrix::lookAt", FirstPersonView},  // (prueba 404/406: first person, the camera's view)
     {0x002535f8, "uFreeCamera::getProjMatrix", GetProjMatrix},
     {0x0032e338, "uMotionCamera::getProjMatrix", SceneProjection},
     {0x00633188, "nDraw::Scene::Scene", SceneCtor},
