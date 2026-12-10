@@ -848,6 +848,13 @@ public final class MainActivity extends Activity {
             }catch(SecurityException expired){error("La carpeta no concedió acceso de lectura.");}
         }
         if(code==23 && result==RESULT_FIRST_USER)engineStopped();
+        if(code==23) {  // (0.0.7 prueba 427) the game asked to close the app or to open again
+            String way=ZaxPregunta.leerMarca(this);
+            if(way.equals("salir")){finishAndRemoveTask();return;}
+            if(way.equals("reiniciar"))new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+                if(!destroyed && !importing && !buildBusy()) openEngine(false);
+            },900);
+        }
         if(code==24) {  // (0.4.53) «Precargar shaders» is back: how it went, in the page's notice
             try {event(message("shaders").put("mensaje",ZaxShaderMark.outcome(this)));}
             catch(JSONException impossible) {throw new AssertionError(impossible);}

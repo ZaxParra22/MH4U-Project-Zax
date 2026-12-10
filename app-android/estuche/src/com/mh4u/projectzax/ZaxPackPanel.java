@@ -308,6 +308,9 @@ public final class ZaxPackPanel extends Fragment {
                 r.put("enabled",op.equals("on"));
             }
             if(type.equals("romfs")||type.equals("textura"))ZaxLivePacks.update(a,old,next,type.equals("textura"));
+            // (0.0.7 prueba 427, Zax: «un aviso para que cargue… también con las texturas»)
+            if(type.equals("textura")&&!op.equals("remove"))ZaxPregunta.avisarReinicio(a,ZaxLang.english()?"Textures ready":"Texturas listas",
+                    ZaxLang.english()?"Restart the game so the texture pack loads completely.":"Reinicia el juego para que el paquete de texturas cargue por completo.");
             else ZaxPackStore.update(a,old,next,type.equals("hud"));
             if(op.equals("remove"))ZaxPackStore.markForRemoval(a,id);
             if(said!=null)return said;

@@ -53,6 +53,8 @@ final class ZaxBotonVivo extends FrameLayout {
         label.setText(b); label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); label.setTypeface(Typeface.DEFAULT);
         label.setPadding(Math.round(14 * d), 0, Math.round(10 * d), 0); label.setLineSpacing(2 * d, 1f);
     }
+    /** (427) a smaller label, for the half-width buttons «Salir» and «Reiniciar». */
+    void tamano(float sp) { label.setTextSize(sp); }
     void setActive(boolean on) { plate.setColor(on ? (filled ? 0xffe8e8e8 : 0xff202020) : (filled ? 0xffffffff : 0xe6000000)); invalidate(); }
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {

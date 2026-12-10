@@ -123,7 +123,8 @@ public final class ZaxJuego extends SDLActivity {
         if (ZaxPackPanel.back(this) || ZaxHudLayoutPanel.close(this) || ZaxMenuPlaces.close(this)
                 || ZaxMotorControls.volverTeclado(this) || ZaxMotorControls.cerrarEditor(this)
                 || ZaxControlScreen.cerrar(this)) return;
-        if (ZaxReporte.cerrar(this) || ZaxProbador.cerrar(this)) return;  // (0.0.5c: the report over the menu; the tester)
+        if (ZaxReporte.cerrar(this) || ZaxProbador.cerrar(this)) return;
+        if (ZaxPregunta.cerrar(this)) return;  // (427: the question «¿Salir? / ¿Reiniciar?»)  // (0.0.5c: the report over the menu; the tester)
         if (radial != null && radial.showing()) {
             radial.leave();  // (0.0.5c: an open question, page or help first; changes not applied: the question)
             return;

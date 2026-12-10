@@ -378,6 +378,16 @@ public final class ZaxRadial extends FrameLayout {
         helpButton=new ZaxBotonVivo(game,L("Asistente de ajustes","Settings assistant"),null,true,this::toggleHelp);
         helpButton.setTag("zax:help");
         LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(MATCH,dp(56));cb.topMargin=dp(4);
+        // (0.0.7 prueba 427, Zax: «en el menú encima de reporte y asistente de ajustes salir, reiniciar») one small row
+        LinearLayout ways=new LinearLayout(game);
+        ZaxBotonVivo leaveButton=new ZaxBotonVivo(game,L("Salir","Leave"),ZaxMenuArt.of(game,null,"exit",IVORY,dp(16)),false,()->ZaxPregunta.preguntarSalir(game));
+        ZaxBotonVivo restartButton=new ZaxBotonVivo(game,L("Reiniciar","Restart"),ZaxMenuArt.of(game,null,"restart",IVORY,dp(16)),false,()->ZaxPregunta.preguntarReiniciar(game));
+        leaveButton.tamano(14);restartButton.tamano(14);
+        leaveButton.setTag("zax:exit");restartButton.setTag("zax:restart");
+        ways.addView(leaveButton,new LinearLayout.LayoutParams(0,MATCH,1));
+        LinearLayout.LayoutParams wr=new LinearLayout.LayoutParams(0,MATCH,1);wr.leftMargin=dp(4);
+        ways.addView(restartButton,wr);
+        corner.addView(ways,new LinearLayout.LayoutParams(MATCH,dp(44)));
         corner.addView(reportButton,cb);corner.addView(helpButton,new LinearLayout.LayoutParams(MATCH,dp(60)));
         descriptionPane.addView(corner,new LinearLayout.LayoutParams(MATCH,WRAP));
         LinearLayout.LayoutParams paneCell=new LinearLayout.LayoutParams(0,MATCH,.34f);paneCell.leftMargin=dp(8);
@@ -1283,6 +1293,7 @@ public final class ZaxRadial extends FrameLayout {
         // nothing reaches the menu under it, which cannot be seen
         if(ZaxAvisoCalidad.abierto(game)){if(b==4)ZaxAvisoCalidad.entender(game);else if(b==5)ZaxAvisoCalidad.cerrar(game);return;}
         if(ZaxReporte.abierto(game)){if(b==5)ZaxReporte.cerrar(game);return;}
+        if(ZaxPregunta.abierta(game)){if(b==4)ZaxPregunta.confirmar(game);else if(b==5)ZaxPregunta.cerrar(game);return;}  // (427)
         padActive=true;
         if(dialog!=null){padDialog(b);invalidate();return;}
         if(b==5){leave();invalidate();return;}

@@ -281,6 +281,10 @@ public final class ZaxSavePanel extends Fragment {
             if (restoring(e)) actions.addView(button("No restaurar", v -> perform("Aplicando…", a -> { ZaxSaves.setPending(a, null, null); return "No se restaurará."; })));
             else actions.addView(button("Restaurar", v -> perform("Aplicando…", a -> {
                 ZaxSaves.setPending(a, "restaurar", e.id);
+                // (0.0.7 prueba 427, Zax: «reiniciar cuando se restaura la partida, un aviso para que cargue»)
+                ZaxPregunta.avisarReinicio(a, ZaxLang.english() ? "Game ready to restore" : "Partida lista para restaurar",
+                        ZaxLang.english() ? "«" + e.name + "» loads when the game restarts. The current one is kept first as a copy."
+                                : "«" + e.name + "» se cargará al reiniciar el juego. La de ahora se guarda antes como copia.");
                 return "«" + e.name + "» se pondrá en uso al volver a abrir el juego. La partida de ahora se guardará antes como copia.";
             })));
             actions.addView(button("Duplicar", v -> perform("Duplicando…", a -> {
