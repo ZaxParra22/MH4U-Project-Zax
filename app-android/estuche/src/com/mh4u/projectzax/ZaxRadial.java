@@ -1488,11 +1488,18 @@ public final class ZaxRadial extends FrameLayout {
         case "fp_fov":case "fp_return":{  // (0.0.7 prueba 419)
             final String k=e.key;final int v=nativeRead(k);
             if(v<0){unavailable();return;}
-            choices(k.equals("fp_fov")?FP_FOV:FP_RETURN,Math.max(0,Math.min(2,v)),n->nativeWrite(k,n));return;}
+            choices(k.equals("fp_fov")?FP_FOV:FP_RETURN,Math.max(0,Math.min(2,v)),n->nativeWrite(k,n));
+            fpReset(k);return;}
         case "fp_shake":case "fp_eye":{
             final String k=e.key;final int v=nativeRead(k);
             if(v<0){unavailable();return;}
-            range(e.name,v,0,100,0,n->nativeWrite(k,n),(a,b)->record(()->nativeWrite(k,a)));return;}
+            range(e.name,v,0,100,0,n->nativeWrite(k,n),(a,b)->record(()->nativeWrite(k,a)));
+            fpReset(k);return;}
+        case "fp_free":case "fp_lock_third":{
+            final String k=e.key;
+            if(nativeRead(k)<0){unavailable();return;}
+            toggle(e.name,()->nativeRead(k),n->nativeWrite(k,n));
+            fpReset(k);return;}
         case "lock_mode":  // (171, Zax: «fijar objetivo… un ajuste propio en adicionales»)
             choices(new String[]{"Del port","Clásico: pulso de L"},ZaxMod.lockClassic(game)?1:0,n->{ZaxMod.lockClassic(game,n==1);return true;});return;
         case "voice_chat":{
@@ -2107,6 +2114,13 @@ public final class ZaxRadial extends FrameLayout {
     private void unavailable(){editContents.addView(text("El motor todavía no ofrece este ajuste en la escena actual.",14,DIM));}
     private void setEdge(int value){
         edge=value;game.getSharedPreferences("radial",0).edit().putInt("edge",edge).apply();position(getWidth(),getHeight());
+    }
+    /** (0.0.7 prueba 421, Zax: «que en los ajustes cada cambio tenga su restablecer») a setting of the first person's page
+     *  back to how it comes */
+    private void fpReset(String k){
+        final int def=k.equals("fp_fov")||k.equals("fp_return")||k.equals("fp_free")?1:k.equals("fp_shake")?100:k.equals("fp_eye")?50:0;
+        tool("Restablecer","undo",()->{int before=nativeRead(k);if(before>=0&&before!=def){nativeWrite(k,def);record(()->nativeWrite(k,before));}
+            renderEditor();refreshValue();});
     }
     /** (0.0.7 prueba 419) the first person page's choices */
     private static final String[] FP_FOV={"Normal","Amplio","Muy amplio"},FP_RETURN={"Nunca","Suave","Rápido"};

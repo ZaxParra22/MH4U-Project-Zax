@@ -6112,6 +6112,83 @@ bool FirstPersonPlace(RCtx* ctx, u32 camera, float (&mine)[6]) {
             const float fl = std::sqrt(sf[0] * sf[0] + sf[1] * sf[1] + sf[2] * sf[2]), ul = std::sqrt(su[0] * su[0] + su[1] * su[1] + su[2] * su[2]);
             if (fl > 1.0e-4f && ul > 1.0e-4f) for (int i = 0; i < 3; ++i) fwd[i] = sf[i] / fl, up[i] = su[i] / ul;
         }
+        // (0.0.7 prueba 421, Zax: «el personaje no responde al giro del joystick ni con la cámara, solo va en línea recta;
+        // como estaba antes») with the free look on, the eyes look where the game's own camera looks (the drag and the
+        // right stick turn it, and the pad goes by it, as ever), from the head's place; the head's own motion (its bob,
+        // its nods, its roll, its shakes: how it moves against its eased self) is laid over that look, as much as
+        // «Movimiento de cabeza» says. Off, the eyes are the head's alone (below)
+        if (options.fp_free) {
+            static float slow_yaw = 0, slow_pitch = 0, slow_roll = 0;
+            static u64 slow_at = 0;
+            auto wrap = [&](float a) { while (a > kPi) a -= 2.0f * kPi; while (a < -kPi) a += 2.0f * kPi; return a; };
+            const float hz = std::sqrt(fwd[0] * fwd[0] + fwd[2] * fwd[2]);
+            const float head_yaw = std::atan2(fwd[0], fwd[2]), head_pitch = std::atan2(fwd[1], hz);
+            // the roll: the head's up against the up a level look would have
+            float lvl_up[3] = {-fwd[0] * fwd[1], hz * hz, -fwd[2] * fwd[1]};
+            const float ll = std::sqrt(lvl_up[0] * lvl_up[0] + lvl_up[1] * lvl_up[1] + lvl_up[2] * lvl_up[2]);
+            float head_roll = 0;
+            if (ll > 1.0e-4f) {
+                for (float& c : lvl_up) c /= ll;
+                const float cr[3] = {lvl_up[1] * up[2] - lvl_up[2] * up[1], lvl_up[2] * up[0] - lvl_up[0] * up[2], lvl_up[0] * up[1] - lvl_up[1] * up[0]};
+                head_roll = std::atan2(cr[0] * fwd[0] + cr[1] * fwd[1] + cr[2] * fwd[2],
+                                       lvl_up[0] * up[0] + lvl_up[1] * up[1] + lvl_up[2] * up[2]);
+            }
+            if (frames - slow_at > 3) slow_yaw = head_yaw, slow_pitch = head_pitch, slow_roll = head_roll;
+            slow_at = frames;
+            slow_yaw += wrap(head_yaw - slow_yaw) * 0.08f, slow_pitch += (head_pitch - slow_pitch) * 0.08f;
+            slow_roll += (head_roll - slow_roll) * 0.08f;
+            const float share = options.fp_shake / 100.0f;
+            const float d_yaw = std::clamp(wrap(head_yaw - slow_yaw), -0.5f, 0.5f) * share;
+            const float d_pitch = std::clamp(head_pitch - slow_pitch, -0.5f, 0.5f) * share;
+            const float d_roll = std::clamp(wrap(head_roll - slow_roll), -0.6f, 0.6f) * share;
+            // the game's camera's look: its yaw as it is, its pitch from its own level, up reaching further
+            const float cam_yaw = std::atan2(dx, dz);
+            float cam_pitch = std::atan2(dy, flat) + kFpLevel;
+            if (cam_pitch > 0) cam_pitch *= kFpUpGain;
+            const float yaw2 = cam_yaw + d_yaw, pitch2 = std::clamp(cam_pitch + d_pitch - kFpTilt, -kFpFreeDown, kFpFreeUp);
+            const float f2[3] = {std::sin(yaw2) * std::cos(pitch2), std::sin(pitch2), std::cos(yaw2) * std::cos(pitch2)};
+            float u2[3] = {-f2[0] * f2[1], std::cos(pitch2) * std::cos(pitch2), -f2[2] * f2[1]};
+            const float ul = std::sqrt(u2[0] * u2[0] + u2[1] * u2[1] + u2[2] * u2[2]);
+            if (ul > 1.0e-4f) for (float& c : u2) c /= ul;
+            {  // rolled about the look
+                const float c = std::cos(d_roll), sn = std::sin(d_roll), d = f2[0] * u2[0] + f2[1] * u2[1] + f2[2] * u2[2];
+                const float x[3] = {f2[1] * u2[2] - f2[2] * u2[1], f2[2] * u2[0] - f2[0] * u2[2], f2[0] * u2[1] - f2[1] * u2[0]};
+                for (int i = 0; i < 3; ++i) u2[i] = u2[i] * c + x[i] * sn + f2[i] * d * (1.0f - c);
+            }
+            // «Volver la mirada al correr»: on the move, with the camera let be, the game's camera comes round behind him
+            {
+                static float expect = 1.0e9f;
+                static u64 turned = 0;
+                if (expect < 1.0e8f && std::fabs(wrap(cam_yaw - expect)) > 0.003f) turned = frames;
+                expect = 1.0e9f;
+                static float lpx = 0, lpz = 0;
+                const bool moving = std::hypot(px - lpx, pz - lpz) > 0.5f;
+                lpx = px, lpz = pz;
+                const float k = options.fp_return == 0 ? 0.0f : options.fp_return == 2 ? 0.08f : 0.03f;
+                const u32 sm = rd32(ctx, SCAMERA_INSTANCE);
+                if (k > 0 && moving && frames - turned > 50 && HeapPointer(sm)) {
+                    const float step = wrap(facing - cam_yaw) * k;
+                    const int units = static_cast<int>(std::lround(step * 65536.0f / (2.0f * kPi)));
+                    if (units != 0) {
+                        const u32 input = sm + CAMERA_INPUT_MAIN, rig = sm + CAMERA_RIG;
+                        wr32(ctx, input + INPUT_YAW, static_cast<u16>((rd32(ctx, input + INPUT_YAW) & 0xffff) + units));
+                        for (const u32 field : {RIG_YAW, RIG_YAW_NOW})
+                            wr32(ctx, rig + field, static_cast<u16>((rd32(ctx, rig + field) & 0xffff) + units));
+                        expect = cam_yaw + units * (2.0f * kPi / 65536.0f);
+                    }
+                } else {
+                    expect = cam_yaw;
+                }
+            }
+            const float lift = kFpHeadUp + (options.fp_eye - 50) * 0.3f;
+            float fh[3] = {std::sin(head_yaw), 0.0f, std::cos(head_yaw)};
+            const float e[3] = {head[0] + fh[0] * kFpFace, head[1] + lift, head[2] + fh[2] * kFpFace};
+            const float m[6] = {e[0], e[1], e[2], e[0] + f2[0] * kFpLook, e[1] + f2[1] * kFpLook, e[2] + f2[2] * kFpLook};
+            for (int i = 0; i < 6; ++i) mine[i] = m[i];
+            for (int i = 0; i < 3; ++i) fp_up[i] = u2[i];
+            ++fp_seen.made;
+            return true;
+        }
         // (0.0.7 prueba 420, Zax's video: the run's lean and the head's nods kept the eyes on the ground) half of the
         // head's own pitch is taken back toward the level: the head still bobs, rolls and turns, the eyes see ahead
         {
