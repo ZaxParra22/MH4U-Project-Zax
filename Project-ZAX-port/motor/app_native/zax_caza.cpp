@@ -307,6 +307,17 @@ void HiloDeVida(ImDrawList* dl, ImFont* f, const SDL_FRect& sitio, float a, cons
 
 void zax_caza_cifras(ImFont* fuente) { g_cifras = fuente; }
 
+bool zax_caza_caja_barras(const SDL_FRect& arriba, SDL_FRect* caja) {
+    float px = -1, py = -1, k = 1;
+    if (!zax_bars_place(&px, &py, &k)) px = py = -1;
+    const std::vector<SDL_FRect> sitios = Lugares(arriba, 1, Port::Hooks::CurrentGameState(), k, px, py);
+    if (sitios.empty()) return false;
+    *caja = sitios[0];
+    const float sobre = std::ceil(caja->h * .3f) + 1.f;  // (its name and numbers stand a little over the plate)
+    caja->y -= sobre, caja->h += sobre;
+    return true;
+}
+
 void zax_caza_numeros(const SDL_FRect& arriba) {
     if (!aids::DamageNumbersOn() || g_cifras == nullptr || arriba.w <= 0 || arriba.h <= 0) return;
     const std::int64_t ahora = Ahora();

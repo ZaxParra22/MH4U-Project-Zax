@@ -2,7 +2,9 @@
 // memory (ZaxJuego.onTrimMemory).
 #include "zax_en_vivo.h"
 
+#ifdef __ANDROID__
 #include <jni.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -75,6 +77,7 @@ void zax_reverb(bool on) { Opcion("the game's reverb", on, [](bool si) { mh4n::d
 
 void zax_sombras(bool on) { Opcion("shadows", on, [](bool si) { mh4n::gpu::native::SetShadows(si); }); }
 
+#ifdef __ANDROID__
 // Memory short while the game runs, or the app in the background from MODERATE on (ZaxJuego.onTrimMemory): the
 // renderer halves its texture budgets at its next picture and lets go of what it doesn't use
 extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxJuego_nativoMemoriaBaja(JNIEnv*, jclass, jint nivel) {
@@ -82,3 +85,4 @@ extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxJuego_nativoMemori
     std::fprintf(stderr, "[Info] Zax: Android wants memory back (trim level %d): smaller texture budgets from the next "
                          "picture\n", static_cast<int>(nivel));
 }
+#endif  // __ANDROID__

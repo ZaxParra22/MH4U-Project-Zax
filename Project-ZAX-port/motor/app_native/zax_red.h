@@ -19,3 +19,5 @@ bool zax_red_pedido(int que, int numero, const std::string& texto, const std::st
 std::string zax_red_json();
 // The room's chat lines go to the button's bubble, not to the notices (Network/ChatButton)
 bool zax_red_boton_charla();
+// The indicator over the game: «on|in a room|members|slots|ping» (ZaxDeviceSettings on the phone, the time's block on PC)
+std::string zax_red_indicador();

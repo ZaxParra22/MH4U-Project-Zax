@@ -15,6 +15,8 @@ void zax_caza_cifras(ImFont* fuente);
 // Over a top screen drawn at `arriba` (window pixels)
 void zax_caza_numeros(const SDL_FRect& arriba);
 void zax_caza_barras(const SDL_FRect& arriba);
+// (PC, the layout editor) The monster's bar's block as it would be drawn now for one monster, in window pixels
+bool zax_caza_caja_barras(const SDL_FRect& arriba, SDL_FRect* caja);
 
 // (zax_hunt_overlay.h) Where the layout editor (ZaxHudLayoutPanel) put the bars: their block's top right corner, fractions
 // of the top screen's picture (left as they are while the bars keep their own place), and their size (1 as they come);
@@ -22,3 +24,6 @@ void zax_caza_barras(const SDL_FRect& arriba);
 extern "C" bool zax_bars_place(float* x, float* y, float* k);
 extern "C" bool zax_bars_editing();
 extern "C" bool zax_bars_hidden();
+// (and as kept: thousandths of the picture, -1 their own place)
+extern "C" int zax_hunt_bars_x();
+extern "C" int zax_hunt_bars_y();

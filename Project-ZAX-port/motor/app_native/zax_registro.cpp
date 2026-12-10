@@ -149,14 +149,22 @@ void zax_registro_minuto(char* out, size_t size) {
 void zax_registro_tope(void) {
     constexpr long kMost = 32L << 20, kKept = 4L << 20;
     static int cuts = 0;
+#ifdef _WIN32
+    _lock_file(stderr);  // (the PC's: the C library's own lock)
+#else
     flockfile(stderr);
+#endif
     if (std::ftell(stderr) > kMost) {
         std::fflush(stderr);
         if (ftruncate(fileno(stderr), kKept) == 0 && std::fseek(stderr, kKept, SEEK_SET) == 0)
             std::fprintf(stderr, "\n[log] (cut %d) what came after the first 4 MB up to here was left out: log.txt stays "
                                  "under 32 MB\n", ++cuts);
     }
+#ifdef _WIN32
+    _unlock_file(stderr);
+#else
     funlockfile(stderr);
+#endif
 }
 
 void zax_registro_entorno(void) {

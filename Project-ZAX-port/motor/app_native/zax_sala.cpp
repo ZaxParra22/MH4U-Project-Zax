@@ -2,12 +2,12 @@
 // state as JSON, the net sync): joining by address, hosting, the LAN search, the chat.
 #include "zax_sala.h"
 
+#include "zax_red_plataforma.h"  // (the addresses: POSIX on the phone, Windows' on the PC)
+
 #include <SDL3/SDL.h>
-#include <arpa/inet.h>
-#include <ifaddrs.h>
+#ifdef __ANDROID__
 #include <jni.h>
-#include <net/if.h>
-#include <netinet/in.h>
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -112,9 +112,16 @@ std::vector<std::string> MisDirecciones() {
     if (cuando != 0 && ahora - cuando < 3000) return guardadas;
     cuando = ahora;
     guardadas.clear();
+    std::vector<std::pair<int, std::string>> halladas;
+#ifdef _WIN32
+    for (const ZaxInterfaz& i : zax_interfaces()) {  // (the PC: in Windows' own order, its default network first)
+        char texto[INET_ADDRSTRLEN] = {};
+        inet_ntop(AF_INET, &i.direccion, texto, sizeof texto);
+        halladas.emplace_back(0, texto);
+    }
+#else
     ifaddrs* todas = nullptr;
     if (getifaddrs(&todas) != 0) return guardadas;
-    std::vector<std::pair<int, std::string>> halladas;
     for (ifaddrs* i = todas; i != nullptr; i = i->ifa_next) {
         if (i->ifa_addr == nullptr || i->ifa_addr->sa_family != AF_INET) continue;
         if ((i->ifa_flags & IFF_LOOPBACK) || !(i->ifa_flags & IFF_UP)) continue;
@@ -125,6 +132,7 @@ std::vector<std::string> MisDirecciones() {
         halladas.emplace_back(orden, texto);
     }
     freeifaddrs(todas);
+#endif
     std::stable_sort(halladas.begin(), halladas.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (auto& h : halladas) guardadas.push_back(std::move(h.second));
     return guardadas;
@@ -349,6 +357,7 @@ std::string Estado() {
     return j + "]" + zax_red_json() + "}";
 }
 
+#ifdef __ANDROID__
 std::string Bytes(JNIEnv* env, jbyteArray a) {
     if (a == nullptr) return {};
     const jsize n = env->GetArrayLength(a);
@@ -356,6 +365,7 @@ std::string Bytes(JNIEnv* env, jbyteArray a) {
     if (n > 0) env->GetByteArrayRegion(a, 0, n, reinterpret_cast<jbyte*>(t.data()));
     return t;
 }
+#endif
 
 }  // namespace
 
@@ -413,30 +423,46 @@ void zax_sala_cuadro() {
     }
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxNetworkPanel_observe(JNIEnv*, jclass, jboolean abierto) {
+// The network page (ZaxNetworkPanel on the phone, zax_pc_red on the PC): open or closed, what it shows, what it asks
+void zax_sala_observar(bool abierto) {
     std::lock_guard<std::mutex> l(g_menu.cerrojo);
     g_menu.abierto = abierto;
     if (abierto) g_menu.estado.clear();
     zax_red_observar(abierto);  // (135: the servers are asked while the page shows)
 }
 
-extern "C" JNIEXPORT jbyteArray JNICALL Java_com_mh4u_projectzax_ZaxNetworkPanel_snapshot(JNIEnv* env, jclass) {
+std::string zax_sala_estado() {
     std::lock_guard<std::mutex> l(g_menu.cerrojo);
-    if (g_menu.ocupado || g_menu.estado.empty()) return nullptr;
-    jbyteArray salida = env->NewByteArray(static_cast<jsize>(g_menu.estado.size()));
-    if (salida != nullptr)
-        env->SetByteArrayRegion(salida, 0, static_cast<jsize>(g_menu.estado.size()),
-                                reinterpret_cast<const jbyte*>(g_menu.estado.data()));
+    if (g_menu.ocupado) return {};
+    return g_menu.estado;
+}
+
+bool zax_sala_pedir(int que, int plazas, const std::string& direccion, const std::string& nick, const std::string& clave,
+                    const std::string& puerto) {
+    Pedido p{que, plazas, direccion, nick, clave, puerto};
+    std::lock_guard<std::mutex> l(g_menu.cerrojo);
+    if (g_menu.ocupado || !g_menu.abierto) return false;
+    g_menu.pendiente = std::move(p);
+    g_menu.ocupado = true;
+    return true;
+}
+
+#ifdef __ANDROID__
+extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxNetworkPanel_observe(JNIEnv*, jclass, jboolean abierto) {
+    zax_sala_observar(abierto);
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_mh4u_projectzax_ZaxNetworkPanel_snapshot(JNIEnv* env, jclass) {
+    const std::string estado = zax_sala_estado();
+    if (estado.empty()) return nullptr;
+    jbyteArray salida = env->NewByteArray(static_cast<jsize>(estado.size()));
+    if (salida != nullptr) env->SetByteArrayRegion(salida, 0, static_cast<jsize>(estado.size()), reinterpret_cast<const jbyte*>(estado.data()));
     return salida;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxNetworkPanel_submit(JNIEnv* env, jclass, jint que, jint plazas,
                                                                               jbyteArray direccion, jbyteArray nick,
                                                                               jbyteArray clave, jbyteArray puerto) {
-    Pedido p{que, plazas, Bytes(env, direccion), Bytes(env, nick), Bytes(env, clave), Bytes(env, puerto)};
-    std::lock_guard<std::mutex> l(g_menu.cerrojo);
-    if (g_menu.ocupado || !g_menu.abierto) return JNI_FALSE;
-    g_menu.pendiente = std::move(p);
-    g_menu.ocupado = true;
-    return JNI_TRUE;
+    return zax_sala_pedir(que, plazas, Bytes(env, direccion), Bytes(env, nick), Bytes(env, clave), Bytes(env, puerto)) ? JNI_TRUE : JNI_FALSE;
 }
+#endif

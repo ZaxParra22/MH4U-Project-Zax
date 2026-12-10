@@ -127,84 +127,156 @@ JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxPerf_nativeRead(JNIEnv* env, 
 }
 #endif
 
+// (PC) The figures' and the words' fonts of the plate (zax_pc_main.cpp loads them; null: the frame's own)
+static ImFont* g_figures = nullptr;
+static ImFont* g_words = nullptr;
+static float g_ms_now = 0;  // (the frame time of the last quarter second's reading)
+// (PC) Where the plate goes: its left and top as fractions of the room the window leaves it (ZaxHudDraft's .46, .02 as
+// it comes); the PC's layout editor moves it ([PC] FpsX / FpsY in mh4u-app.ini, thousandths)
+static std::atomic<float> g_lugar_x{.46f}, g_lugar_y{.02f};
+void zax_fps_lugar(float x, float y) { g_lugar_x = std::clamp(x, 0.f, 1.f), g_lugar_y = std::clamp(y, 0.f, 1.f); }
+void zax_fps_lugar_leer(float* x, float* y) { *x = g_lugar_x.load(), *y = g_lugar_y.load(); }
+void zax_fps_fonts(ImFont* figures, ImFont* words) { g_figures = figures, g_words = words; }
+
 void zax_fps_draw(float w, float h) {
 #ifdef __ANDROID__
     (void)w, (void)h;  // (Android: ZaxPerf.java's view)
 #else
+    // (PC, 0.0.1 for PC: «que tenga el contador de FPS de Zax Android») ZaxPerf.java's «Placa fina», drawn the same: the
+    // figure in white with its unit in green, the frame time at the right, and under them the last sixteen seconds as FPS
+    // (one point a quarter second, between its own lowest and highest), a fine grid cut by the trace over a faint plasma
+    // tint fading to the sides and down, a dot on the newest. No plate and no frame. Where ZaxHudDraft puts it (.46, .02).
     if (!g_visible.load()) return;
-    ZaxFrameWindow copy;
-    {
-        std::lock_guard<std::mutex> hold(g_lock);
-        copy = g_window;
+    static float trace[64];
+    static int trace_count = 0, trace_head = 0, shown_fps = 0;
+    static uint64_t sampled_at = 0;
+    const uint64_t now = SDL_GetTicksNS() / 1000000;
+    if (now - sampled_at >= 250) {
+        ZaxFrameWindow copy;
+        uint64_t at;
+        {
+            std::lock_guard<std::mutex> hold(g_lock);
+            copy = g_window;
+            at = g_last_frame_at;
+        }
+        float v[ZaxFrameWindow::Graph + 4] = {};
+        if (copy.epoch == g_generation.load() && SDL_GetTicksNS() - at < 1500000000ull) copy.read(v);
+        if (sampled_at == 0 || now - sampled_at > 1500) trace_count = trace_head = shown_fps = 0;
+        sampled_at = now;
+        shown_fps = static_cast<int>(std::lround(v[0]));
+        g_ms_now = v[1];
+        if (v[1] > 0) {
+            trace[trace_head] = v[1];
+            trace_head = (trace_head + 1) % 64;
+            trace_count = std::min(trace_count + 1, 64);
+        }
     }
-    if (copy.epoch != g_generation.load() || copy.count < 2) return;
-    float v[ZaxFrameWindow::Graph + 4];
-    copy.read(v);
-    const float fps = v[0], ms = v[1], cap = std::max(1.0f, g_cap.load());
-    const int traced = static_cast<int>(v[3]);
-    float worst = 0;
-    for (int i = 0; i < traced; ++i) worst = std::max(worst, v[4 + i]);
-    const bool es = g_spanish.load();
-    const ImU32 kPanel = IM_COL32(22, 23, 23, 233), kEdge = IM_COL32(135, 125, 111, 180),
-                kGold = IM_COL32(255, 160, 88, 255), kDim = IM_COL32(204, 199, 187, 180),
-                kInk = IM_COL32(248, 243, 230, 255), kGood = IM_COL32(166, 220, 164, 255),
-                kBad = IM_COL32(255, 129, 99, 255);
-    const auto one_place = [es](char* out, size_t n, float x) {
-        std::snprintf(out, n, "%.1f", x);
-        for (char* p = out; es && *p; ++p)
-            if (*p == '.') *p = ',';
-    };
-    char f[16], m[16], mx[16];
-    std::snprintf(f, sizeof f, "%.0f", fps);
-    one_place(m, sizeof m, ms);
-    one_place(mx, sizeof mx, worst);
-    struct Piece {
-        const char* text;
-        ImU32 colour;
-    } line[12];
-    int n = 0;
-    line[n++] = {f, fps >= cap * .95f ? kGood : fps >= cap * .75f ? kGold : kBad};
-    line[n++] = {" FPS", kGold};
-    line[n++] = {" \xC2\xB7 ", kDim}, line[n++] = {ms > 0 ? m : "--", kInk}, line[n++] = {" ms", kGold};
-    line[n++] = {" \xC2\xB7 ", kDim}, line[n++] = {es ? "m\xC3\xA1x " : "max ", kGold}, line[n++] = {mx, kInk};
-    // the plate: text 2.6 % of the screen's height (down to 80 % of that where the gap is narrower)
-    ImFont* font = ImGui::GetFont();
-    float size = .026f * h, padx = .5f * size, pady = .22f * size, text_w = 0;
-    for (int i = 0; i < n; ++i) text_w += font->CalcTextSizeA(size, FLT_MAX, 0, line[i].text).x;
-    const float lo = .49f * w, hi = .76f * w;
-    if (text_w + 2 * padx > hi - lo) {
-        const float k = std::max((hi - lo) / (text_w + 2 * padx), .8f);
-        size *= k, padx *= k, pady *= k, text_w *= k;
-    }
-    const float trace_h = size * .48f, pw = text_w + 2 * padx, ph = size + 3 * pady + trace_h;
-    float x0 = pw <= hi - lo ? std::clamp(.62f * w - pw * .5f, lo, hi - pw) : (lo + hi - pw) * .5f, y0 = .01f * h;
-    touch_fps_place(w, h, pw, ph, &x0, &y0);
-    const ImVec2 p0(x0, y0), p1(x0 + pw, y0 + ph);
-    g_rect[0] = p0.x, g_rect[1] = p0.y, g_rect[2] = p1.x, g_rect[3] = p1.y, g_rect_at = SDL_GetTicksNS();
+    const float ms = g_ms_now;
+    const float dp = std::max(.8f, h / 1080.f * 1.55f);
+    const float mw = 171 * dp, mh = 81 * dp;
+    const float x0 = g_lugar_x.load() * std::max(0.f, w - mw), y0 = g_lugar_y.load() * std::max(0.f, h - mh);
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const float stroke = .004f * h;
-    dl->AddRectFilled(p0, p1, kPanel, pady);
-    dl->AddRect(p0, p1, kEdge, pady, std::max(1.f, stroke * .32f));
-    if (traced > 1) {  // the trace: the last frame times against the limit's (its line), the latest marked
-        const float budget = 1000.f / cap;
-        float top = budget * 1.5f;
-        for (int i = 0; i < traced; ++i) top = std::max(top, v[4 + i]);
-        const float bottom = p1.y - pady, left = p0.x + padx, right = p1.x - padx;
-        const float limit_y = bottom - trace_h * budget / top;
-        dl->AddLine(ImVec2(left, limit_y), ImVec2(right, limit_y), kEdge);
-        ImVec2 pts[ZaxFrameWindow::Graph];
-        for (int i = 0; i < traced; ++i)
-            pts[i] = ImVec2(left + (right - left) * i / float(ZaxFrameWindow::Graph - 1), bottom - trace_h * v[4 + i] / top);
-        dl->AddPolyline(pts, traced, kGold, std::max(1.f, stroke * .36f));
-        dl->AddCircleFilled(pts[traced - 1], std::max(1.5f, stroke * .66f), kInk);
+    ImFont* figures = g_figures != nullptr ? g_figures : ImGui::GetFont();
+    ImFont* words = g_words != nullptr ? g_words : ImGui::GetFont();
+    const auto text = [&](ImFont* f, float size_dp, float x, float base_dp, ImU32 col, const char* t) {
+        const float size = size_dp * dp, y = y0 + base_dp * dp - size * .80f;
+        dl->AddText(f, size, ImVec2(x, y + .8f * dp), IM_COL32(0, 0, 0, 0xf0), t);
+        dl->AddText(f, size, ImVec2(x, y), col, t);
+        return f->CalcTextSizeA(size, FLT_MAX, 0, t).x;
+    };
+    char value[16];
+    if (shown_fps > 0) std::snprintf(value, sizeof value, "%d", shown_fps);
+    else std::snprintf(value, sizeof value, "\xE2\x80\x94");
+    const float vw = text(figures, 24, x0 + 6 * dp, 27, IM_COL32(255, 255, 255, 255), value);
+    text(words, 10.5f, x0 + 10 * dp + vw, 27, IM_COL32(0x79, 0xee, 0x86, 255), "FPS");
+    char msb[24];
+    if (ms > 0) {
+        std::snprintf(msb, sizeof msb, "%.1f ms", ms);
+        if (g_spanish.load())
+            for (char* p = msb; *p; ++p)
+                if (*p == '.') *p = ',';
+    } else {
+        std::snprintf(msb, sizeof msb, "\xE2\x80\x94 ms");
     }
-    float x = p0.x + padx;
-    const float y = p0.y + pady;
-    for (int i = 0; i < n; ++i) {
-        dl->AddText(font, size, ImVec2(x + size * .05f, y + size * .06f), IM_COL32(0, 0, 0, 200), line[i].text);
-        dl->AddText(font, size, ImVec2(x, y), line[i].colour, line[i].text);
-        x += font->CalcTextSizeA(size, FLT_MAX, 0, line[i].text).x;
+    const float msw = figures->CalcTextSizeA(11.5f * dp, FLT_MAX, 0, msb).x;
+    text(figures, 11.5f, x0 + mw - 6 * dp - msw, 27, IM_COL32(0xdf, 0xe8, 0xdf, 255), msb);
+    const int n = trace_count;
+    if (n > 1) {
+        const auto point = [&](int i) { return trace[(trace_head - trace_count + i + 64) % 64]; };
+        const auto fps = [&](int i) { const float m = point(i); return m > 0 ? 1000.f / m : 0.f; };
+        float best = 1.f, worst = FLT_MAX;
+        for (int i = 0; i < n; ++i) {
+            const float v = fps(i);
+            best = std::max(best, v);
+            if (v > 0) worst = std::min(worst, v);
+        }
+        if (worst > best) worst = best;
+        const float left = x0 + 6 * dp, right = x0 + mw - 6 * dp, top = y0 + 38 * dp, base = y0 + mh - 6 * dp, span = base - top;
+        const float floor_ = best - std::max(best - worst, best * .10f);
+        ImVec2 pts[64];
+        for (int i = 0; i < n; ++i) {
+            const float x = left + (right - left) * (64 - n + i) / 63.f;
+            const float y = base - span * std::clamp((fps(i) - floor_) / std::max(1e-3f, best - floor_), 0.f, 1.f);
+            pts[i] = ImVec2(x, y);
+        }
+        const float width = right - left, edge = std::max(1.f, width * .16f);
+        const auto side = [&](float x) { return std::clamp(std::min(x - left, right - x) / edge, 0.f, 1.f); };
+        // the plasma tint: one quad a segment, from the trace down to the base, its colour as the gradient there
+        const auto tint = [&](float y, float x) {  // (0xd2ffea / 0xa8f5d2, .90 at the top, .47 at .55, 0 at the base)
+            const float d = std::clamp((y - top) / std::max(1.f, span), 0.f, 1.f);
+            const float a = d < .55f ? .90f - .43f * d / .55f : .47f * (1.f - d) / .45f;
+            return IM_COL32(0xbd, 0xfa, 0xde, static_cast<int>(255 * a * (70.f / 255.f) * side(x)));
+        };
+        for (int i = 0; i + 1 < n; ++i) {
+            const ImVec2 a = pts[i], b = pts[i + 1];
+            dl->PrimReserve(6, 4);
+            const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+            const ImDrawIdx k = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+            dl->PrimWriteVtx(a, uv, tint(a.y, a.x));
+            dl->PrimWriteVtx(b, uv, tint(b.y, b.x));
+            dl->PrimWriteVtx(ImVec2(b.x, base), uv, tint(base, b.x));
+            dl->PrimWriteVtx(ImVec2(a.x, base), uv, tint(base, a.x));
+            dl->PrimWriteIdx(k), dl->PrimWriteIdx(k + 1), dl->PrimWriteIdx(k + 2);
+            dl->PrimWriteIdx(k), dl->PrimWriteIdx(k + 2), dl->PrimWriteIdx(k + 3);
+        }
+        // the mesh, cut by the trace: the lines down from it, and across under it
+        const float step = 4.4f * dp, thin = std::max(1.f, .5f * dp);
+        const auto trace_y = [&](float x, float* y) {
+            for (int i = 0; i + 1 < n; ++i)
+                if (x >= pts[i].x && x <= pts[i + 1].x) {
+                    const float t = (x - pts[i].x) / std::max(1e-3f, pts[i + 1].x - pts[i].x);
+                    *y = pts[i].y + (pts[i + 1].y - pts[i].y) * t;
+                    return true;
+                }
+            return false;
+        };
+        for (float gx = left; gx <= right + .01f; gx += step) {
+            float ty;
+            if (!trace_y(gx, &ty)) continue;
+            dl->AddLine(ImVec2(gx, ty), ImVec2(gx, base), (tint(ty, gx) & ~IM_COL32_A_MASK) |
+                        (static_cast<ImU32>(std::min(255.f, 255 * side(gx) * .55f)) << IM_COL32_A_SHIFT), thin);
+        }
+        for (float gy = base; gy >= top - .01f; gy -= step) {
+            const float d = (gy - top) / std::max(1.f, span);
+            const int alpha = static_cast<int>(255 * (d < .55f ? .90f - .43f * d / .55f : .47f * (1.f - d) / .45f) * .8f);
+            for (int i = 0; i + 1 < n; ++i) {  // (the part of each segment's span where the trace stands above the line)
+                const ImVec2 a = pts[i], b = pts[i + 1];
+                if (a.y > gy && b.y > gy) continue;
+                const float cross = std::abs(b.y - a.y) < 1e-3f ? a.x : a.x + (gy - a.y) * (b.x - a.x) / (b.y - a.y);
+                const float xa = a.y > gy ? cross : a.x, xb = b.y > gy ? cross : b.x;
+                const float mid = (xa + xb) * .5f;
+                dl->AddLine(ImVec2(xa, gy), ImVec2(xb, gy), IM_COL32(0xd2, 0xff, 0xea, static_cast<int>(alpha * side(mid))), thin);
+            }
+        }
+        // the trace: a dark line under it, its green glow and a thin light line on top; a dot on the newest
+        dl->AddPolyline(pts, n, IM_COL32(0, 0, 0, 0x80), 2.8f * dp);
+        dl->AddPolyline(pts, n, IM_COL32(0x79, 0xee, 0x86, 0x90), 2.2f * dp);
+        dl->AddPolyline(pts, n, IM_COL32(0xea, 0xff, 0xf0, 0xff), 1.0f * dp);
+        dl->AddCircleFilled(ImVec2(pts[n - 1].x, pts[n - 1].y + .6f * dp), 2.4f * dp, IM_COL32(0, 0, 0, 0xe0));
+        dl->AddCircleFilled(pts[n - 1], 2.4f * dp, IM_COL32(255, 255, 255, 255));
     }
+    g_rect[0] = x0, g_rect[1] = y0, g_rect[2] = x0 + mw, g_rect[3] = y0 + mh;  // (the PC's layout editor frames it there)
+    g_rect_at = SDL_GetTicksNS();
 #endif
 }
 

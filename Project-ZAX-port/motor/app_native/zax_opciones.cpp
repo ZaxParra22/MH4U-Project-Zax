@@ -2,9 +2,12 @@
 // mh4u.ini at once (the line where it is, comments and order kept; else added at the end) and, when the game can take it
 // while it runs, handed to the game's own thread at its next frame (Port::Hooks::SetOption must run there). Below, the
 // HUD layout editor's (ZaxHudLayoutPanel.java): what the game draws of its HUD, and the parts' places and sizes.
+#include "zax_reemplazar.h"
 #include "zax_opciones.h"
 
+#ifdef __ANDROID__
 #include <jni.h>
+#endif
 
 #include <algorithm>
 #include <cerrno>
@@ -96,7 +99,7 @@ bool write_ini(const std::map<std::string, std::string>& edits) {
             return false;
         }
     }
-    if (std::rename(temp.c_str(), g_ini.c_str()) != 0) {
+    if (zax_reemplazar(temp.c_str(), g_ini.c_str()) != 0) {
         std::remove(temp.c_str());
         return false;
     }
@@ -142,7 +145,7 @@ bool rename_keys(const std::vector<std::pair<std::string, std::string>>& names) 
             return false;
         }
     }
-    if (std::rename(temp.c_str(), g_ini.c_str()) != 0) {
+    if (zax_reemplazar(temp.c_str(), g_ini.c_str()) != 0) {
         std::remove(temp.c_str());
         return false;
     }
@@ -191,7 +194,7 @@ bool drop_world_gauge() {
             return false;
         }
     }
-    if (std::rename(temp.c_str(), g_ini.c_str()) != 0) {
+    if (zax_reemplazar(temp.c_str(), g_ini.c_str()) != 0) {
         std::remove(temp.c_str());
         return false;
     }
@@ -306,20 +309,23 @@ std::string zax_opcion(const std::string& key, const std::string& fallback) {
     return value;
 }
 
-// ---- the HUD layout editor (ZaxHudLayoutPanel.java)
-extern "C" JNIEXPORT jfloatArray JNICALL
-Java_com_mh4u_projectzax_ZaxHudLayoutPanel_snapshot(JNIEnv* env, jclass) {
+// ---- the HUD layout editor's engine side, for the phone's (ZaxHudLayoutPanel.java, through the JNI below) and the PC's
+// (pc/motor/zax_pc_hud.cpp). zax_hud_foto: the top screen's width, then each part's box (left, top, right, bottom, in
+// the top screen's pixels at its kept size and with no offset) and its kept offset (dx, dy), then each part's pivot (x,
+// y) and size (1 = the game's); empty while the game has not drawn its HUD.
+bool zax_hud_foto(std::vector<float>& out) {
     const auto game = Port::Hooks::CurrentGameState();
     constexpr int count = Port::Hooks::HUD_PART_COUNT;
     static_assert(count == 11);  // (132: the Frenzy's mark, the ninth; 155: the target camera's and the Signal's panels)
-    if (game.frame == 0 || game.top_width <= 0) return nullptr;
+    out.clear();
+    if (game.frame == 0 || game.top_width <= 0) return false;
     constexpr int length = 1 + count*9;
-    float data[length]{};
+    std::vector<float> data(length, 0.f);
     data[0] = static_cast<float>(game.top_width);
     for (int i = 0; i < count; ++i) {
         const auto& part = game.hud[i];
-        if (!(part.rect[2] > part.rect[0] && part.rect[3] > part.rect[1])) return nullptr;
-        float* row = data + 1 + 6*i;
+        if (!(part.rect[2] > part.rect[0] && part.rect[3] > part.rect[1])) return false;
+        float* row = data.data() + 1 + 6*i;
         // Live previews may still be queued when a new editor opens. Recover the neutral box
         // from the frame actually drawn, then express it at the committed position and scale.
         const std::string key = std::string("hud_") + Port::Hooks::HudPartKey(i);
@@ -348,54 +354,41 @@ Java_com_mh4u_projectzax_ZaxHudLayoutPanel_snapshot(JNIEnv* env, jclass) {
             row[4]=std::clamp(dx,game.map_view[0]+3-row[0],std::max(game.map_view[0]+3-row[0],game.map_view[2]-3-row[2]));
             row[5]=std::clamp(dy,game.map_view[1]+3-row[1],std::max(game.map_view[1]+3-row[1],game.map_view[3]-3-row[3]));
         }
-        float* extra = data + 1 + count*6 + 3*i;
+        float* extra = data.data() + 1 + count*6 + 3*i;
         extra[0] = part.pivot[0]; extra[1] = part.pivot[1]; extra[2] = scale;
     }
-    auto result = env->NewFloatArray(length);
-    if (result) env->SetFloatArrayRegion(result, 0, length, data);
-    return result;
+    out = std::move(data);
+    return true;
 }
 
-// (0.4.38) The game's HUD parts hidden in the layout editor (hud_hidden, a bit each in HudPartKey's order), and their
-// change: live while the editor shows it, kept in mh4u.ini on confirmation.
-extern "C" JNIEXPORT jint JNICALL
-Java_com_mh4u_projectzax_ZaxHudLayoutPanel_hiddenParts(JNIEnv*, jclass) {
+int zax_hud_ocultos() {
     const std::string stored = zax_opcion("hud_hidden", "0");
     char* end = nullptr;
     const unsigned long mask = std::strtoul(stored.c_str(), &end, 10);
-    return end != stored.c_str() ? static_cast<jint>(mask & ((1u << Port::Hooks::HUD_PART_COUNT) - 1)) : 0;
-}
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_mh4u_projectzax_ZaxHudLayoutPanel_hideParts(JNIEnv*, jclass, jint mask, jboolean save) {
-    if (mask < 0 || mask >= (1 << Port::Hooks::HUD_PART_COUNT)) return JNI_FALSE;
-    std::map<std::string,std::string> edits{{"hud_hidden", std::to_string(mask)}};
-    std::lock_guard lock(g_lock);
-    if (save && (g_ini.empty() || !write_ini(edits))) return JNI_FALSE;
-    g_pending.insert(g_pending.end(), edits.begin(), edits.end());
-    return JNI_TRUE;
+    return end != stored.c_str() ? static_cast<int>(mask & ((1u << Port::Hooks::HUD_PART_COUNT) - 1)) : 0;
 }
 
-// (0.4.38) The game's HUD parts it has drawn in this place, a bit each (HudPartKey's order): the layout editor shows
-// no empty box for one the game does not draw (the target camera's icon in a hunt that has none).
-extern "C" JNIEXPORT jint JNICALL
-Java_com_mh4u_projectzax_ZaxHudLayoutPanel_shownParts(JNIEnv*, jclass) {
+bool zax_hud_ocultar(int mask, bool save) {
+    if (mask < 0 || mask >= (1 << Port::Hooks::HUD_PART_COUNT)) return false;
+    std::map<std::string,std::string> edits{{"hud_hidden", std::to_string(mask)}};
+    std::lock_guard lock(g_lock);
+    if (save && (g_ini.empty() || !write_ini(edits))) return false;
+    g_pending.insert(g_pending.end(), edits.begin(), edits.end());
+    return true;
+}
+
+int zax_hud_dibujados() {
     const auto game = Port::Hooks::CurrentGameState();
-    jint mask = 0;
+    int mask = 0;
     for (int i = 0; i < Port::Hooks::HUD_PART_COUNT; ++i)
         if (game.hud[i].seen) mask |= 1 << i;
     return mask;
 }
 
-// (0.2.0-beta, Zax: «el mapa ahora no se muestra para modificar ni tamaño ni HUD») What the layout editor says of the
-// map while it frames it: where the hunter is and what the game draws of its map there, a bit each. 1 a quest, 2 a
-// town, 4 a menu of the game has the controls, 8 the map's terrain is measured on the top screen now (the editor frames
-// it where it is and the port moves it), 16 the part was drawn in the last frames, 32 at least once since the game
-// started, 64 the town's touch screen is on its map's page.
-extern "C" JNIEXPORT jint JNICALL
-Java_com_mh4u_projectzax_ZaxHudLayoutPanel_mapState(JNIEnv*, jclass) {
+int zax_hud_mapa() {
     const auto game = Port::Hooks::CurrentGameState();
     const auto& map = game.hud[4];
-    jint bits = 0;
+    int bits = 0;
     if (game.place == Port::Hooks::GameState::PLACE_QUEST) bits |= 1;
     if (game.place == Port::Hooks::GameState::PLACE_TOWN) bits |= 2;
     if (game.menu != 0) bits |= 4;
@@ -406,8 +399,7 @@ Java_com_mh4u_projectzax_ZaxHudLayoutPanel_mapState(JNIEnv*, jclass) {
     return bits;
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_mh4u_projectzax_ZaxHudLayoutPanel_restore(JNIEnv*, jclass, jint changed) {
+void zax_hud_restaurar(int changed) {
     // A village map can clamp an offset valid on the quest HUD. Restore the stored value
     // verbatim so cancelling a village edit also restores the next mission's layout.
     std::map<std::string,std::string> original;
@@ -420,26 +412,66 @@ Java_com_mh4u_projectzax_ZaxHudLayoutPanel_restore(JNIEnv*, jclass, jint changed
     g_pending.insert(g_pending.end(),original.begin(),original.end());
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_mh4u_projectzax_ZaxHudLayoutPanel_apply(JNIEnv* env, jclass, jfloatArray positions, jint changed, jboolean save) {
+bool zax_hud_aplicar(const float* coords, int changed, bool save) {
     constexpr int count = Port::Hooks::HUD_PART_COUNT;
-    if (!positions || env->GetArrayLength(positions) != count*3 || changed < 0 || changed >= 1<<count) return JNI_FALSE;
-    jfloat coords[count*3];
-    env->GetFloatArrayRegion(positions, 0, count*3, coords);
-    if (env->ExceptionCheck()) return JNI_FALSE;
+    if (coords == nullptr || changed < 0 || changed >= 1<<count) return false;
     std::map<std::string,std::string> edits;
     for (int i = 0; i < count; ++i) {
         if (!(changed & (1<<i))) continue;
         const float dx = coords[i*3], dy = coords[i*3+1], scale = coords[i*3+2];
         // (0.2.0-beta 132) across a wider picture: up to 1024 pixels (hooks.cpp's own limit)
-        if (!std::isfinite(dx) || !std::isfinite(dy) || std::fabs(dx)>1024 || std::fabs(dy)>240 || !std::isfinite(scale) || scale<50 || scale>200) return JNI_FALSE;
+        if (!std::isfinite(dx) || !std::isfinite(dy) || std::fabs(dx)>1024 || std::fabs(dy)>240 || !std::isfinite(scale) || scale<50 || scale>200) return false;
         auto value = std::to_string(std::lround(dx)) + " " + std::to_string(std::lround(dy)) + " " + std::to_string(std::lround(scale));
         edits[std::string("hud_")+Port::Hooks::HudPartKey(i)] = value;
         if (i==6) edits["item_bar"] = value;  // (the part of the items)
     }
-    if (edits.empty()) return JNI_TRUE;
+    if (edits.empty()) return true;
     std::lock_guard lock(g_lock);
-    if (save && (g_ini.empty() || !write_ini(edits))) return JNI_FALSE;
+    if (save && (g_ini.empty() || !write_ini(edits))) return false;
     g_pending.insert(g_pending.end(), edits.begin(), edits.end());
-    return JNI_TRUE;
+    return true;
 }
+
+#ifdef __ANDROID__  // (the phone's editor: ZaxHudLayoutPanel.java)
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_mh4u_projectzax_ZaxHudLayoutPanel_snapshot(JNIEnv* env, jclass) {
+    std::vector<float> data;
+    if (!zax_hud_foto(data)) return nullptr;
+    auto result = env->NewFloatArray(static_cast<jsize>(data.size()));
+    if (result) env->SetFloatArrayRegion(result, 0, static_cast<jsize>(data.size()), data.data());
+    return result;
+}
+
+// (0.4.38) The game's HUD parts hidden in the layout editor (hud_hidden, a bit each in HudPartKey's order), and their
+// change: live while the editor shows it, kept in mh4u.ini on confirmation.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_mh4u_projectzax_ZaxHudLayoutPanel_hiddenParts(JNIEnv*, jclass) { return zax_hud_ocultos(); }
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_mh4u_projectzax_ZaxHudLayoutPanel_hideParts(JNIEnv*, jclass, jint mask, jboolean save) {
+    return zax_hud_ocultar(mask, save) ? JNI_TRUE : JNI_FALSE;
+}
+
+// (0.4.38) The game's HUD parts it has drawn in this place, a bit each (HudPartKey's order): the layout editor shows
+// no empty box for one the game does not draw (the target camera's icon in a hunt that has none).
+extern "C" JNIEXPORT jint JNICALL
+Java_com_mh4u_projectzax_ZaxHudLayoutPanel_shownParts(JNIEnv*, jclass) { return zax_hud_dibujados(); }
+
+// (0.2.0-beta, Zax: «el mapa ahora no se muestra para modificar ni tamaño ni HUD») What the layout editor says of the
+// map while it frames it: 1 a quest, 2 a town, 4 a menu of the game has the controls, 8 the map's terrain is measured on
+// the top screen now, 16 the part was drawn in the last frames, 32 at least once, 64 the town's touch screen on its map.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_mh4u_projectzax_ZaxHudLayoutPanel_mapState(JNIEnv*, jclass) { return zax_hud_mapa(); }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_mh4u_projectzax_ZaxHudLayoutPanel_restore(JNIEnv*, jclass, jint changed) { zax_hud_restaurar(changed); }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_mh4u_projectzax_ZaxHudLayoutPanel_apply(JNIEnv* env, jclass, jfloatArray positions, jint changed, jboolean save) {
+    constexpr int count = Port::Hooks::HUD_PART_COUNT;
+    if (!positions || env->GetArrayLength(positions) != count*3) return JNI_FALSE;
+    jfloat coords[count*3];
+    env->GetFloatArrayRegion(positions, 0, count*3, coords);
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    return zax_hud_aplicar(coords, changed, save) ? JNI_TRUE : JNI_FALSE;
+}
+#endif  // __ANDROID__

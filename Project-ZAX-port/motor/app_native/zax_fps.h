@@ -22,8 +22,13 @@ bool zax_fps_visible(void);                                    // the counter is
 void zax_fps_draw(float w, float h);                           // (PC) the plate, in the overlay's ImGui frame
 bool zax_fps_rect(float r[4]);                                 // the plate as last drawn, in display pixels (the editor)
 // (touch.cpp) where the layout in use has the plate (moved in the layout editor): its top left; false at its own place
+void zax_fps_lugar(float x, float y);                          // (PC) the plate's place: fractions of the room it has
+void zax_fps_lugar_leer(float* x, float* y);
 bool touch_fps_place(float w, float h, float pw, float ph, float* x0, float* y0);
 
 #ifdef __cplusplus
 }
+struct ImFont;
+// (PC) the plate's fonts: the figures' (a bold monospace) and the words' (null: the frame's own)
+extern "C" void zax_fps_fonts(ImFont* figures, ImFont* words);
 #endif

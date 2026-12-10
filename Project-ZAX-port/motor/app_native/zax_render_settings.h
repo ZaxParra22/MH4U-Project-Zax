@@ -176,6 +176,7 @@ inline void observe(uint64_t ns) {
         }
     }
 }
+#ifdef __ANDROID__
 inline std::string key(JNIEnv* env,jstring name) {
     if (!name) return {};
     const char* ptr=env->GetStringUTFChars(name,nullptr);
@@ -184,11 +185,13 @@ inline std::string key(JNIEnv* env,jstring name) {
     env->ReleaseStringUTFChars(name,ptr);
     return result;
 }
+#endif
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxRender_read(JNIEnv* env,jclass,jstring input) {
+// (0.0.1 for PC) What ZaxRender.read and .write do, without JNI, so that the PC's menu (pc/motor) sets the same things
+namespace zax_render {
+inline int leer(const std::string& key) {
     if (g_juego.load()==nullptr) return -1;
-    auto key=zax_render::key(env,input);
     if (key=="depth_focus") return mh4n::scene_focus.load();
     if (key=="facet_style") return mh4n::facet_strength.load();
     if (key=="depth_tier") return mh4n::scene_tier.load();
@@ -202,38 +205,37 @@ extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxRender_read(JNIEnv
     }
     if (key=="edge_rebuild") return zax_upscale_rebuild() ? 1 : 0;           // (0.2.0-beta)
     if (key=="edge_smooth") return mh4n::edge_smooth.load();                 // (0.4.52)
-    if (key=="town_scale") return zax_render::town_on.load() ? 1 : 0;
-    if (key=="town_quarters") return zax_render::town_q.load();
-    if (key=="thermal_step") return zax_render::thermal_on.load() ? 1 : 0;
-    if (key=="thermal_hot") return zax_render::heat_steps.load()>0 ? 1 : 0;
+    if (key=="town_scale") return town_on.load() ? 1 : 0;
+    if (key=="town_quarters") return town_q.load();
+    if (key=="thermal_step") return thermal_on.load() ? 1 : 0;
+    if (key=="thermal_hot") return heat_steps.load()>0 ? 1 : 0;
     if (key=="blur_radius") return mh4n::blur_radius.load();
     if (key=="monster_bars_x") return zax_hunt::g_bars_x.load();
     if (key=="monster_bars_y") return zax_hunt::g_bars_y.load();
     if (key=="monster_bars_size") return zax_hunt::g_bars_size.load();
     if (key=="monster_bars_hidden") return zax_hunt::g_bars_hidden.load() ? 1 : 0;
-    if (key=="dynamic") return zax_render::adaptive.load();
-    if (key=="dynamic_min") return zax_render::adaptive_lo.load();
-    if (key=="dynamic_max") return zax_render::adaptive_hi.load();
-    if (key=="dynamic_fps") return zax_render::adaptive_fps.load();
-    if (key=="min") return zax_render::minimum();
-    if (key=="adreno_floor") return zax_render::adreno_floor();  // (171: 12 on a phone with the Adreno fix, else 0)
+    if (key=="dynamic") return adaptive.load();
+    if (key=="dynamic_min") return adaptive_lo.load();
+    if (key=="dynamic_max") return adaptive_hi.load();
+    if (key=="dynamic_fps") return adaptive_fps.load();
+    if (key=="min") return minimum();
+    if (key=="adreno_floor") return adreno_floor();  // (171: 12 on a phone with the Adreno fix, else 0)
     if (key=="gpu_nivel") return zax_gpu_nivel_tope();  // (0.0.6: the highest quality level this GPU holds, 0..7)
-    if (key=="max") return zax_render::maximum();
+    if (key=="max") return maximum();
     if (key=="actual") return mh4n::zaxActiveScale.load();
     if (key=="width" || key=="height") {
         std::lock_guard lock(g_publicado.cerrojo);
-        return static_cast<jint>(key=="width" ? g_publicado.arriba.ancho : g_publicado.arriba.alto);
+        return static_cast<int>(key=="width" ? g_publicado.arriba.ancho : g_publicado.arriba.alto);
     }
-    std::lock_guard lock(zax_render::settings_mutex);
-    if (key=="quarters") return zax_render::requested();
-    if (key=="base") return zax_render::base();
-    if (key=="percent") return zax_render::percent();
+    std::lock_guard lock(settings_mutex);
+    if (key=="quarters") return requested();
+    if (key=="base") return base();
+    if (key=="percent") return percent();
     return -1;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxRender_write(JNIEnv* env,jclass,jstring input,jint value) {
-    if (g_juego.load()==nullptr) return JNI_FALSE;
-    const auto key=zax_render::key(env,input);
+inline bool escribir(const std::string& key,int value) {
+    if (g_juego.load()==nullptr) return false;
     if (key=="tilt_sensor") {
         // (ZaxTilt, 0.4.32) The sensor the 3D relief takes the phone's tilt from, and the one it gave up for it (a sensor the
         // phone lists that sends nothing): the type plus 100 times the quiet one's. A line in log.txt; nothing is kept.
@@ -248,137 +250,146 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxRender_write(J
             }
         };
         const int used=value%100,quiet=value/100;
-        if (value<0 || quiet>99) return JNI_FALSE;
+        if (value<0 || quiet>99) return false;
         if (quiet) Anotar("Relieve 3D: el sensor de %s no envía datos; se usa %s", name(quiet), name(used));
         else Anotar("Relieve 3D: inclinación del sensor de %s%s", name(used),
                   used==1 || used==9 ? " (sin giroscopio: el volante mueve a los lados, inclinar atrás arriba y abajo)" : "");
-        return JNI_TRUE;
+        return true;
     }
     if (key=="monster_bars_editing") {
         // (ZaxHudLayoutPanel, 0.4.33) the layout editor open: the monsters' bars drawn to be moved, a stand-in if needed
-        if (value!=0 && value!=1) return JNI_FALSE;
+        if (value!=0 && value!=1) return false;
         zax_hunt::g_editing.store(value==1);
-        return JNI_TRUE;
+        return true;
     }
     if (key=="monster_bars_hidden") {
         // (0.4.38, the layout editor) the monsters' bars hidden or shown; kept in mh4u-app.ini
-        if (value!=0 && value!=1) return JNI_FALSE;
-        std::lock_guard lock(zax_render::settings_mutex);
+        if (value!=0 && value!=1) return false;
+        std::lock_guard lock(settings_mutex);
         zax_ajuste_poner_int("Graphics","MonsterBarsHidden",value);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
         zax_hunt::g_bars_hidden.store(value==1);
-        return JNI_TRUE;
+        return true;
     }
     if (key=="monster_bars_x" || key=="monster_bars_y" || key=="monster_bars_size") {
         // (the layout editor) the bars' block's top right corner in thousandths of the top screen's picture, -1 their own
         // place; their size in percent. Live as the editor moves them, kept in mh4u-app.ini.
         const bool size=key=="monster_bars_size";
-        if (size ? (value<50 || value>200) : (value<-1 || value>1000)) return JNI_FALSE;
-        std::lock_guard lock(zax_render::settings_mutex);
+        if (size ? (value<50 || value>200) : (value<-1 || value>1000)) return false;
+        std::lock_guard lock(settings_mutex);
         zax_ajuste_poner_int("Graphics",size?"MonsterBarsSize":key=="monster_bars_x"?"MonsterBarsX":"MonsterBarsY",value);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
         (size?zax_hunt::g_bars_size:key=="monster_bars_x"?zax_hunt::g_bars_x:zax_hunt::g_bars_y).store(value);
-        return JNI_TRUE;
+        return true;
     }
-    const int low=zax_render::minimum(),high=zax_render::maximum();
-    std::lock_guard lock(zax_render::settings_mutex);
+    const int low=minimum(),high=maximum();
+    std::lock_guard lock(settings_mutex);
     if (key=="edge_rebuild") {
         // (0.2.0-beta) the top screen's reconstruction (zax_upscale.h): 0 off, 1 on. It shows at the next picture
-        if (value!=0 && value!=1) return JNI_FALSE;
+        if (value!=0 && value!=1) return false;
         zax_ajuste_poner_int("Graphics","EdgeRebuild",value);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
         zax_upscale_rebuild_set(value==1);
-        return JNI_TRUE;
+        return true;
     }
     if (key=="edge_smooth") {
         // (0.4.52) the engine's own edge smoothing (the scene pass): 0 off, 1 on. It shows at the next picture
-        if (value!=0 && value!=1) return JNI_FALSE;
+        if (value!=0 && value!=1) return false;
         zax_ajuste_poner_int("Graphics","EdgeSmooth",value);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
         mh4n::edge_smooth.store(value);
-        return JNI_TRUE;
+        return true;
     }
     if (key=="shadow_scale") {
         // (0.4.65, Zax: «que se independice de la resolución, que haya una barra para verlo en x») the shadow maps' own
         // scale, x1 (the 3DS's texels) to x4, whatever the screen's (mh4n NativeGpu::ShadowMapScale): at the next map drawn
-        if (value<1 || value>mh4n::kShadowScaleMax) return JNI_FALSE;
+        if (value<1 || value>mh4n::kShadowScaleMax) return false;
         zax_ajuste_poner_int("Graphics","ShadowScale",value);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
         mh4n::shadow_scale.store(value);
-        return JNI_TRUE;
+        return true;
     }
     if (key=="ui_language") {
         // (0.4.65, Zax: «cuando está en inglés todo lo convierte en inglés») the launcher's language for the engine's own
         // texts too (settings_spanish): 0 the phone's, 1 English, 2 Spanish. The app's views take it from ZaxLang
         static const char* const languages[] = {"auto","en","es"};
-        if (value<0 || value>2) return JNI_FALSE;
+        if (value<0 || value>2) return false;
         zax_ajuste_poner("Interface","Language",languages[value]);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
-        return JNI_TRUE;
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
+        return true;
     }
     if (key=="shadow_edges") {
         // (0.4.42) the shadows' edges: 0 the game's, 1 soft, 2 very soft (0.4.43: at every resolution); (0.4.64) 3 detailed
         // (one texel) and 4 procedural; (0.4.65) the map's scale is a bar of its own, shadow_scale
-        if (value<0 || value>4) return JNI_FALSE;
+        if (value<0 || value>4) return false;
         zax_ajuste_poner_int("Graphics","ShadowEdges",value);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
         mh4n::shadow_edges.store(value);
-        return JNI_TRUE;
+        return true;
     }
     if (key=="town_scale" || key=="thermal_step" || key=="town_quarters") {
         // (0.4.42) the resolution's «Más opciones»: a town scale of its own (and its value), one step down when hot
-        if (key=="town_quarters" ? (value<low || value>high) : (value!=0 && value!=1)) return JNI_FALSE;
+        if (key=="town_quarters" ? (value<low || value>high) : (value!=0 && value!=1)) return false;
         if (key=="town_quarters") zax_ajuste_poner_int("Graphics","TownQuarters",value);
         else zax_ajuste_poner("Graphics",key=="town_scale" ? "TownScale" : "ThermalStep",value ? "on" : "off");
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
-        zax_render::configure();
-        return JNI_TRUE;
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
+        configure();
+        return true;
     }
     if (key=="depth_focus" || key=="facet_style" || key=="depth_tier" || key=="glow_radius" || key=="blur_radius" ||
         key=="shadow_strength") {
-        if (value<0 || value>(key=="depth_tier"?2:100)) return JNI_FALSE;
+        if (value<0 || value>(key=="depth_tier"?2:100)) return false;
         const char* option = key=="depth_focus" ? "SceneFocus" : key=="depth_tier" ? "SceneTier" :
                              key=="glow_radius" ? "GlowRadius" : key=="blur_radius" ? "BlurRadius" :
                              key=="shadow_strength" ? "ShadowStrength" : "FacetStrength";
         zax_ajuste_poner_int("Graphics",option,value);
-        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return JNI_FALSE;}
+        if (!zax_ajustes_guardar_pronto()) {zax_ajustes_releer();return false;}
         auto& live = key=="depth_focus" ? mh4n::scene_focus : key=="depth_tier" ? mh4n::scene_tier :
                      key=="glow_radius" ? mh4n::glow_radius : key=="blur_radius" ? mh4n::blur_radius :
                      key=="shadow_strength" ? mh4n::shadow_strength : mh4n::facet_strength;
         live.store(value);
-        return JNI_TRUE;
+        return true;
     }
     if (key=="dynamic" || key=="dynamic_min" || key=="dynamic_max" || key=="dynamic_fps") {
         if(key=="dynamic") {
-            if(value!=0 && value!=1)return JNI_FALSE;
+            if(value!=0 && value!=1)return false;
             zax_ajuste_poner("Graphics","DynamicScale",value ? "on" : "off");
         } else if(key=="dynamic_fps") {
-            if(value!=30 && value!=60 && value!=90 && value!=120)return JNI_FALSE;
+            if(value!=30 && value!=60 && value!=90 && value!=120)return false;
             zax_ajuste_poner_int("Graphics","DynamicFps",value);
         } else {
-            if(value<low || value>high || (key=="dynamic_min" && value>zax_render::adaptive_hi.load())
-               || (key=="dynamic_max" && value<zax_render::adaptive_lo.load()))return JNI_FALSE;
+            if(value<low || value>high || (key=="dynamic_min" && value>adaptive_hi.load())
+               || (key=="dynamic_max" && value<adaptive_lo.load()))return false;
             zax_ajuste_poner_int("Graphics",key=="dynamic_min" ? "DynamicMinQuarters" : "DynamicMaxQuarters",value);
         }
-        if(!zax_ajustes_guardar_pronto()){zax_ajustes_releer();return JNI_FALSE;}
-        zax_render::configure();return JNI_TRUE;
+        if(!zax_ajustes_guardar_pronto()){zax_ajustes_releer();return false;}
+        configure();return true;
     }
     int base=zax_render::base(),percent=zax_render::percent();
     if (key=="percent") {
-        if (value<25 || value>300) return JNI_FALSE;
+        if (value<25 || value>300) return false;
         percent=value;
     } else if (key=="base" || key=="quarters") {
-        if (value<low || value>high) return JNI_FALSE;
+        if (value<low || value>high) return false;
         base=value;
         if (key=="quarters") percent=100;
-    } else return JNI_FALSE;
+    } else return false;
     const int q=std::clamp((base*percent+50)/100,low,high);
     zax_ajuste_poner_int("Graphics","RenderProfileQuarters",base);
     zax_ajuste_poner_int("Graphics","RenderPercent",percent);
     zax_ajuste_poner_int("Graphics","RenderQuarters",q);
-    if (!zax_ajustes_guardar_pronto()) { zax_ajustes_releer(); return JNI_FALSE; }
-    zax_render::configure();
-    return JNI_TRUE;
+    if (!zax_ajustes_guardar_pronto()) { zax_ajustes_releer(); return false; }
+    configure();
+    return true;
+}
+}  // namespace zax_render
+
+#ifdef __ANDROID__
+extern "C" JNIEXPORT jint JNICALL Java_com_mh4u_projectzax_ZaxRender_read(JNIEnv* env,jclass,jstring input) {
+    return zax_render::leer(zax_render::key(env,input));
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_mh4u_projectzax_ZaxRender_write(JNIEnv* env,jclass,jstring input,jint value) {
+    return zax_render::escribir(zax_render::key(env,input),value) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxRender_tilt(JNIEnv*,jclass,jfloat x,jfloat y) {
@@ -386,3 +397,4 @@ extern "C" JNIEXPORT void JNICALL Java_com_mh4u_projectzax_ZaxRender_tilt(JNIEnv
     mh4n::tilt_x.store(x>-2.0f && x<2.0f ? std::clamp(static_cast<float>(x),-1.0f,1.0f) : 0.0f,std::memory_order_relaxed);
     mh4n::tilt_y.store(y>-2.0f && y<2.0f ? std::clamp(static_cast<float>(y),-1.0f,1.0f) : 0.0f,std::memory_order_relaxed);
 }
+#endif  // __ANDROID__

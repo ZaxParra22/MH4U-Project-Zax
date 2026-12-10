@@ -695,10 +695,14 @@ float RefreshRate() {
     // fast cores at about half their clock (1.32 of 2.40 GHz in Zax's log of 0.0.2), and the hunt ran slower than at 120.
     // «Sin límite» (1000) stays as it is, as it did in the 142. Only with «Liberar FPS» off (fps_free) or the even pace on:
     // on (the default, Zax: «el rendimiento de la última beta era la idea»), the limit is kept as the beta 172 kept it.
+#ifdef __ANDROID__
     if (options.fps_cap < 1000.0f && (options.steady || !options.free_fps)) {
         const float display = DisplayRate();
         if (display >= 30.0f && options.fps_cap > display * 1.02f) return display;
     }
+#endif
+    // (Motor Zax PC, Zax: «en FPS superemos la meta de 165») on the PC the limit is the limit, past the monitor too: a 200
+    // on a 165 Hz monitor is a 200 Hz VBlank (the screen shows the newest picture)
     return options.fps_cap;
 }
 std::atomic<float> applied_refresh{0.0f};  // (133) what the GSP was last given (0: the 3DS's)

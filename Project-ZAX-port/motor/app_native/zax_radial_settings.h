@@ -14,6 +14,14 @@ struct Setting {
 // (0.4.48, Zax: "quiero nativos ... hasta ilimitado") the frame-rate limit: 0 the game's own, 15 to 240, or
 // kFpsUnlimited, "Sin limite": real frames as fast as the phone makes them (hooks.cpp: the emulated VBlank at 1000 Hz)
 constexpr int kFpsUnlimited = 1000;
+// (Motor Zax PC, Zax: «en FPS superemos la meta de 165», «sin límite como port nativo de PC») the highest numbered
+// limit: the phone's screens stop at 240 Hz, a PC's monitor goes past it (240, 280, 360 Hz). (Past 200 the game stood
+// still on the PC while its own limiter paced it; the PC paces as the phone does now, zax_pc_main.cpp MH4U_PACE.)
+#ifdef __ANDROID__
+constexpr int kFpsMax = 240;
+#else
+constexpr int kFpsMax = 360;
+#endif
 constexpr Setting settings[] = {
     {"fps_limit",Kind::Fps,"fps",0,0,kFpsUnlimited},
     // (0.2.0-beta 97, Zax: «que también el paso parejo esté en ajustes») the hooks' steady pacing: live. (133, Zax:
@@ -98,7 +106,9 @@ void update_colour() {
         // (0.4.71) and the cap the presents' cadence and the frame generation take (zax_fps_cap: until now always 30)
         zax_fps_set(true, unlimited ? zax_screen_hz() : vote, settings_spanish());
         zax_pace_vote(nullptr,unlimited ? 240.f : vote);
+#ifdef __ANDROID__
         zax_jni_llamar("topeDeCuadros", "(F)V", static_cast<double>(unlimited ? 240.f : vote));  // (a float goes as a double)
+#endif
     }
     if (colour_changed.exchange(false)) {
         ZaxColor colour{};
@@ -132,7 +142,7 @@ int read(const Setting& s) {
     switch (s.kind) {
     case Kind::Fps: {
         const int fps = std::atoi(zax_opcion(s.key,"0").c_str());
-        return fps >= kFpsUnlimited ? kFpsUnlimited : std::clamp(fps,0,240);
+        return fps >= kFpsUnlimited ? kFpsUnlimited : std::clamp(fps,0,kFpsMax);
     }
     case Kind::ScaleFilter: return zax_ajuste_bool("Graphics",s.key,true);
     case Kind::Sharpness: return std::clamp(zax_ajuste_int("Graphics",s.key,0),0,100);
@@ -172,7 +182,7 @@ int read(const Setting& s) {
 bool write(const Setting& s, int value) {
     if (value < s.low || value > s.high) return false;
     if(s.kind==Kind::Fps){
-        if ((value>0 && value<15) || (value>240 && value!=kFpsUnlimited) || !zax_opcion_poner(s.key,std::to_string(value))) return false;
+        if ((value>0 && value<15) || (value>kFpsMax && value!=kFpsUnlimited) || !zax_opcion_poner(s.key,std::to_string(value))) return false;
         changed_fps.store(value);
         return true;
     }
@@ -211,17 +221,39 @@ bool write(const Setting& s, int value) {
     }
     return true;
 }
+// (0.0.1 for PC) the setting by its name, while the game runs (the game's own options once its settings are known)
+inline const Setting* available(const std::string& name) {
+    if (g_juego.load() == nullptr) return nullptr;
+    const Setting* s = find(name);
+    if (s && game_setting(s->kind) && Port::Hooks::CurrentGameState().single_screen_known != 1) return nullptr;
+    return s;
+}
+// What ZaxRadial.nativeRead and nativeWrite do, without JNI (the PC's menu): -1 / false for a setting not there now
+inline int leer(const std::string& name) {
+    const Setting* s = available(name);
+    if (!s) return -1;
+    std::lock_guard lock(edit_lock);
+    return read(*s);
+}
+inline bool escribir(const std::string& name, int value) {
+    const Setting* s = available(name);
+    if (!s) return false;
+    std::lock_guard lock(edit_lock);
+    return write(*s, value);
+}
+#ifdef __ANDROID__
 const Setting* available(JNIEnv* env, jstring name) {
     if (!name || g_juego.load() == nullptr) return nullptr;
     const char* chars = env->GetStringUTFChars(name, nullptr);
     if (!chars) return nullptr;
-    const Setting* s = find(chars);
+    const std::string n(chars);
     env->ReleaseStringUTFChars(name, chars);
-    if (s && game_setting(s->kind) && Port::Hooks::CurrentGameState().single_screen_known != 1) return nullptr;
-    return s;
+    return available(n);
 }
+#endif
 } // namespace zax_radial
 
+#ifdef __ANDROID__
 extern "C" JNIEXPORT jint JNICALL
 Java_com_mh4u_projectzax_ZaxRadial_nativeRead(JNIEnv* env, jclass, jstring key) {
     const auto* setting = zax_radial::available(env, key);
@@ -237,4 +269,4 @@ Java_com_mh4u_projectzax_ZaxRadial_nativeWrite(JNIEnv* env, jclass, jstring key,
     std::lock_guard lock(zax_radial::edit_lock);
     return zax_radial::write(*setting, value) ? JNI_TRUE : JNI_FALSE;
 }
-
+#endif  // __ANDROID__

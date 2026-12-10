@@ -6,6 +6,7 @@
 //     (fewer writes to the phone's storage, and a file the port's menu wrote meanwhile isn't overwritten for nothing);
 //   - the log's list of what changed comes from memory, not from reading back the file just written, and a reload says
 //     what came from outside (the port's menu).
+#include "zax_reemplazar.h"
 #include "zax_ajustes.h"
 
 #include <SDL3/SDL.h>
@@ -84,8 +85,12 @@ ZaxIni Valores() {
 
 void Leer() {
     if (g_ini.ruta.empty()) {
+#ifdef __ANDROID__
         const char* carpeta = SDL_GetAndroidExternalStoragePath();
         if (carpeta == nullptr) carpeta = SDL_GetAndroidInternalStoragePath();  // (as zax_main.cpp's)
+#else
+        const char* carpeta = nullptr;  // (the PC's: zax_ajustes_iniciar gives the data folder before any read)
+#endif
         g_ini.ruta = std::string(carpeta != nullptr ? carpeta : ".") + "/mh4u-app.ini";
     }
     g_ini.renglones.clear();
@@ -243,7 +248,7 @@ bool zax_ajustes_guardar(std::string* error) {
         salida.flush();
         escrito = static_cast<bool>(salida);
     }
-    if (!escrito || std::rename(temporal.c_str(), g_ini.ruta.c_str()) != 0) {
+    if (!escrito || zax_reemplazar(temporal.c_str(), g_ini.ruta.c_str()) != 0) {
         std::remove(temporal.c_str());
         if (error != nullptr) *error = "Could not write " + g_ini.ruta;
         std::fprintf(stderr, "[Info] Zax: could not write %s\n", g_ini.ruta.c_str());

@@ -32,3 +32,10 @@ bool zax_sala_decir(const std::string& texto);
 void zax_sala_reloj(mh4n::GameClock* reloj);
 // Each turn of the main loop: what the menu asked, the net sync, the LAN answers and the room's events
 void zax_sala_cuadro();
+
+// (PC, and the phone's JNI through them) The network page: open or closed; what it shows (JSON, "" while a request is
+// being done); what it asks (ZaxNetworkPanel.submit's ops), false when another is still being done or the page is closed
+void zax_sala_observar(bool abierto);
+std::string zax_sala_estado();
+bool zax_sala_pedir(int que, int plazas, const std::string& direccion, const std::string& nick, const std::string& clave,
+                    const std::string& puerto);

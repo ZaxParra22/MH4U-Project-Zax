@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 // The user folder (mh4u.ini's), before the game starts
 void zax_opciones_iniciar(const std::string& carpeta_usuario);
@@ -17,3 +18,13 @@ bool zax_opcion_al_reiniciar(const std::string& clave);
 // (0.2.0-beta 135) A measurement's `clave = valor` for the game while it runs, NOT kept in mh4u.ini (the next start has
 // the player's own again); false for a key the game can't change while it runs
 bool zax_opcion_solo_ahora(const std::string& clave, const std::string& valor);
+
+// The HUD layout editor's engine side (zax_opciones.cpp): the parts' boxes and offsets now, their hidden ones, those
+// the game has drawn here, the map's state, and the parts' places and sizes (live, or kept with `save`)
+bool zax_hud_foto(std::vector<float>& datos);
+int zax_hud_ocultos();
+bool zax_hud_ocultar(int mascara, bool guardar);
+int zax_hud_dibujados();
+int zax_hud_mapa();
+void zax_hud_restaurar(int cambiados);
+bool zax_hud_aplicar(const float* posiciones, int cambiados, bool guardar);

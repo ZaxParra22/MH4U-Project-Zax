@@ -160,4 +160,6 @@ extern "C" bool zax_bars_place(float* x, float* y, float* k) {
     return true;
 }
 extern "C" bool zax_bars_editing() { return zax_hunt::g_editing.load(); }
+extern "C" int zax_hunt_bars_x() { return zax_hunt::g_bars_x.load(); }
+extern "C" int zax_hunt_bars_y() { return zax_hunt::g_bars_y.load(); }
 extern "C" bool zax_bars_hidden() { return zax_hunt::g_bars_hidden.load(); }

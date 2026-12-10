@@ -12,7 +12,9 @@
 #include "zax_red.h"
 
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
 #include <jni.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -628,7 +630,7 @@ std::string zax_red_json() {
 }
 
 // The indicator over the game (ZaxDeviceSettings): «on|in a room|members|slots|ping», "0" with the network off
-extern "C" JNIEXPORT jstring JNICALL Java_com_mh4u_projectzax_ZaxDeviceSettings_nativeRed(JNIEnv* env, jclass) {
+std::string zax_red_indicador() {
     const rooms::Status st = rooms::GetStatus();
     int ping;
     {
@@ -636,10 +638,13 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_mh4u_projectzax_ZaxDeviceSettings_
         ping = g_hilo.sala_ping;
     }
     const bool dentro = Dentro(st.state);
-    const std::string s = std::string(g_encendida.load() ? "1" : "0") + "|" + (dentro ? "1" : "0") + "|" +
-                          std::to_string(dentro ? st.members.size() : 0) + "|" + std::to_string(st.room.member_slots) + "|" +
-                          std::to_string(ping);
-    return env->NewStringUTF(s.c_str());
+    return std::string(g_encendida.load() ? "1" : "0") + "|" + (dentro ? "1" : "0") + "|" +
+           std::to_string(dentro ? st.members.size() : 0) + "|" + std::to_string(st.room.member_slots) + "|" + std::to_string(ping);
+}
+
+#ifdef __ANDROID__
+extern "C" JNIEXPORT jstring JNICALL Java_com_mh4u_projectzax_ZaxDeviceSettings_nativeRed(JNIEnv* env, jclass) {
+    return env->NewStringUTF(zax_red_indicador().c_str());
 }
 
 // The chat's button over the game (ZaxChatBoton): «in a room|members|button on»
@@ -650,3 +655,4 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_mh4u_projectzax_ZaxChatBoton_nativ
                           (g_boton_atomico.load() ? "1" : "0");
     return env->NewStringUTF(s.c_str());
 }
+#endif

@@ -7,16 +7,10 @@
 // same room, which the search lists once.
 #include "zax_lan.h"
 
+#include "zax_red_plataforma.h"  // (sockets and addresses: POSIX on the phone, Winsock on the PC)
+
 #include <SDL3/SDL.h>
-#include <arpa/inet.h>
 #include <errno.h>
-#include <ifaddrs.h>
-#include <jni.h>
-#include <net/if.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
@@ -29,7 +23,9 @@
 #include <thread>
 
 #include "mh4n/rooms.h"
+#ifdef __ANDROID__
 #include "zax_jni.h"
+#endif
 
 namespace rooms = mh4n::rooms;
 
@@ -89,7 +85,9 @@ std::uint32_t Azar() {
     return motor();
 }
 
+#ifdef __GNUC__
 void Anotar(const char* formato, ...) __attribute__((format(printf, 1, 2)));
+#endif
 void Anotar(const char* formato, ...) {
     char texto[300];
     va_list args;
@@ -102,7 +100,7 @@ void Anotar(const char* formato, ...) {
 // ---- the answers, while this phone hosts a room: a thread of their own
 
 struct Contestador {
-    int socket = -1;
+    zax_socket_t socket = kZaxSinSocket;
     std::uint32_t id = 0;
     std::atomic<bool> parar{false}, clave{false};
     std::thread hilo;
@@ -115,10 +113,10 @@ void Contestar(Contestador* c) {
     std::uint8_t entrada[512];
     while (!c->parar.load()) {
         pollfd espera{c->socket, POLLIN, 0};
-        if (poll(&espera, 1, 200) <= 0) continue;
+        if (zax_poll(&espera, 1, 200) <= 0) continue;
         sockaddr_in de{};
         socklen_t largo = sizeof de;
-        const ssize_t n = recvfrom(c->socket, entrada, sizeof entrada, 0, reinterpret_cast<sockaddr*>(&de), &largo);
+        const ssize_t_zax n = recvfrom(c->socket, reinterpret_cast<char*>(entrada), sizeof entrada, 0, reinterpret_cast<sockaddr*>(&de), &largo);
         if (n < 12 || !rooms::IsHosting()) continue;
         Lector pregunta(entrada, static_cast<size_t>(n));
         if (!pregunta.es(kPregunta)) continue;
@@ -133,7 +131,7 @@ void Contestar(Contestador* c) {
         const size_t listados = std::min<size_t>(miembros.size(), 16);
         r.u8(static_cast<unsigned>(listados));
         for (size_t i = 0; i < listados; ++i) r.texto(miembros[i].nickname, 32);
-        sendto(c->socket, r.bytes().data(), r.bytes().size(), 0, reinterpret_cast<sockaddr*>(&de), largo);
+        sendto(c->socket, reinterpret_cast<const char*>(r.bytes().data()), static_cast<int>(r.bytes().size()), 0, reinterpret_cast<sockaddr*>(&de), largo);
     }
 }
 
@@ -145,17 +143,18 @@ void EmpezarARespuestas() {
         return;
     }
     // (a socket of its own, not handed on to anything the process starts)
-    const int s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, IPPROTO_UDP);
-    if (s == -1) return;
+    zax_red_iniciar();
+    const zax_socket_t s = socket(AF_INET, SOCK_DGRAM | ZAX_SOCK_CLOEXEC, IPPROTO_UDP);
+    if (s == kZaxSinSocket) return;
     const int si = 1;
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &si, sizeof si);
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&si), sizeof si);
     sockaddr_in aqui{};
     aqui.sin_family = AF_INET;
     aqui.sin_port = htons(kZaxLanPuerto);
     aqui.sin_addr.s_addr = htonl(INADDR_ANY);
     if (bind(s, reinterpret_cast<sockaddr*>(&aqui), sizeof aqui) != 0) {
         Anotar("UDP %u is in use: the room answers no search (%s)", static_cast<unsigned>(kZaxLanPuerto), std::strerror(errno));
-        close(s);
+        zax_cerrar_socket(s);
         return;
     }
     auto* c = new Contestador;
@@ -172,7 +171,7 @@ void DejarDeResponder() {
     if (g_contestador == nullptr) return;
     g_contestador->parar = true;
     g_contestador->hilo.join();
-    close(g_contestador->socket);
+    zax_cerrar_socket(g_contestador->socket);
     delete g_contestador;
     g_contestador = nullptr;
     Anotar("no more answers: the room closed");
@@ -189,31 +188,27 @@ Busqueda& g_busqueda = *new Busqueda;  // (never destroyed: a search's thread ma
 void Buscar() {
     // each network's broadcast address (Wi-Fi, a hotspot this phone makes) and this phone's own addresses
     std::vector<in_addr> difusion, mias;
-    if (ifaddrs* todas = nullptr; getifaddrs(&todas) == 0) {
-        for (ifaddrs* i = todas; i != nullptr; i = i->ifa_next) {
-            if (i->ifa_addr == nullptr || i->ifa_addr->sa_family != AF_INET) continue;
-            if (!(i->ifa_flags & IFF_UP) || (i->ifa_flags & IFF_LOOPBACK)) continue;
-            mias.push_back(reinterpret_cast<sockaddr_in*>(i->ifa_addr)->sin_addr);
-            if ((i->ifa_flags & IFF_BROADCAST) && i->ifa_broadaddr != nullptr)
-                difusion.push_back(reinterpret_cast<sockaddr_in*>(i->ifa_broadaddr)->sin_addr);
-        }
-        freeifaddrs(todas);
+    for (const ZaxInterfaz& i : zax_interfaces()) {
+        mias.push_back(i.direccion);
+        if (i.difusion.s_addr != 0) difusion.push_back(i.difusion);
     }
     std::vector<ZaxSalaLan> salas;
     std::vector<std::uint32_t> ids;
     int veces = 0;
-    if (const int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); s >= 0) {
+    zax_red_iniciar();
+    if (const zax_socket_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); s != kZaxSinSocket) {
         const int si = 1;
-        setsockopt(s, SOL_SOCKET, SO_BROADCAST, &si, sizeof si);
+        setsockopt(s, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&si), sizeof si);
         const std::uint32_t nonce = Azar();
         Escritor pregunta(kPregunta);
         pregunta.u16(0).u32(nonce);
+        const auto ip = [](std::uint32_t v) { in_addr a{}; a.s_addr = htonl(v); return a; };
         const auto enviar = [&](in_addr a) {
             sockaddr_in a_quien{};
             a_quien.sin_family = AF_INET;
             a_quien.sin_port = htons(kZaxLanPuerto);
             a_quien.sin_addr = a;
-            sendto(s, pregunta.bytes().data(), pregunta.bytes().size(), 0, reinterpret_cast<sockaddr*>(&a_quien),
+            sendto(s, reinterpret_cast<const char*>(pregunta.bytes().data()), static_cast<int>(pregunta.bytes().size()), 0, reinterpret_cast<sockaddr*>(&a_quien),
                    sizeof a_quien);
         };
         using reloj = std::chrono::steady_clock;
@@ -222,18 +217,18 @@ void Buscar() {
         for (auto ahora = reloj::now(); ahora < fin; ahora = reloj::now()) {
             if (ahora >= proxima) {
                 proxima = ahora + std::chrono::milliseconds(500);
-                enviar(in_addr{htonl(INADDR_BROADCAST)});
+                enviar(ip(INADDR_BROADCAST));
                 for (const in_addr a : difusion) enviar(a);
-                enviar(in_addr{htonl(INADDR_LOOPBACK)});
+                enviar(ip(INADDR_LOOPBACK));
                 ++veces;
             }
             const auto espera_ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::min(proxima, fin) - ahora);
             pollfd espera{s, POLLIN, 0};
-            if (poll(&espera, 1, std::max(1, static_cast<int>(espera_ms.count()))) <= 0) continue;
+            if (zax_poll(&espera, 1, std::max(1, static_cast<int>(espera_ms.count()))) <= 0) continue;
             std::uint8_t entrada[1500];
             sockaddr_in de{};
             socklen_t largo = sizeof de;
-            const ssize_t n = recvfrom(s, entrada, sizeof entrada, 0, reinterpret_cast<sockaddr*>(&de), &largo);
+            const ssize_t_zax n = recvfrom(s, reinterpret_cast<char*>(entrada), sizeof entrada, 0, reinterpret_cast<sockaddr*>(&de), &largo);
             if (n <= 0) continue;
             Lector r(entrada, static_cast<size_t>(n));
             if (!r.es(kRespuesta)) continue;
@@ -260,7 +255,7 @@ void Buscar() {
             ids.push_back(id);
             salas.push_back(std::move(sala));
         }
-        close(s);
+        zax_cerrar_socket(s);
     }
     Anotar("searched %zu network(s) %d times: %zu room(s)", difusion.size(), veces, salas.size());
     std::stable_partition(salas.begin(), salas.end(), [](const ZaxSalaLan& s) { return !s.propia; });  // (ours last)
@@ -276,7 +271,9 @@ void Candado(bool tener) {
     static bool tengo = false;
     if (tener == tengo) return;
     tengo = tener;
+#ifdef __ANDROID__
     zax_jni_llamar("buscandoEnLan", "(Z)V", static_cast<int>(tener));  // (a jboolean goes through "..." as an int)
+#endif
 }
 
 }  // namespace
