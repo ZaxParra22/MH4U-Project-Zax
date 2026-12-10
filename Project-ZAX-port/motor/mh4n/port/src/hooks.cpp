@@ -246,6 +246,9 @@ struct Options {
     bool qol_hold_gather = false, qol_flex_cancel = false, qol_sharpen_cancel = false, qol_rewards_no_limit = false;
     // (0.4.44, Project Zax) horn_songs: the Hunting Horn's songs for the app to draw (HornSongs), off unless set
     bool horn_songs = false;
+    // (0.0.7 prueba 404, Zax: «un mod de primera persona con interruptor en Añadidos») first_person: the top screen's
+    // player camera seen from the hunter's eyes, its look the game's own camera's within a head's limits (FirstPersonView)
+    bool first_person = false;
     // qol_drink_walk (MH4U-project Zax, QolDrinkWalk below): the circle pad moves the hunter while he drinks, at the pace
     // he last walked or ran at; the drink keeps its own time. Off unless set
     bool qol_drink_walk = true;   // (0.4.37: part of the port, on always; the mod «Beber en marcha» is no more)
@@ -512,6 +515,8 @@ void Set(Options& o, const std::string& key, const std::string& value) {
         // (171, Zax: «el filo de World se quita para siempre») an old file's line: read past, nothing kept
     } else if (key == "horn_songs") {
         o.horn_songs = IsOn(value);
+    } else if (key == "first_person") {
+        o.first_person = IsOn(value);
     } else if (key == "qol_flex_cancel") {
         o.qol_flex_cancel = IsOn(value);
     } else if (key == "qol_drink_walk") {
@@ -5713,10 +5718,68 @@ struct Hook {
     const char* name;  // as in config/hooks.txt
     RHookFn fn;
 };
+// ── (0.0.7 prueba 404, Zax: «que la cámara simule la vista del cazador… que siga la cámara normal, que no esté tan
+// fijado, que se mueva con límites de la cabeza… como si fuera bodycam, donde se vean las manos y los pies») First person:
+// uMhCamera::getViewMatrix (0x00b70fe0; out in r0, the camera in r1) makes the view from the camera's eye, target and up
+// (camera + 0x40, + 0x60, + 0x50) through MtMatrix::lookAt. With first_person on, for the top screen's player camera with
+// the local hunter in the world (no scene's camera this frame), the eye is put at the hunter's eyes (his feet's place,
+// kFpEye up and kFpAhead ahead of his facing) and the target where the game's own camera looks from there: its yaw kept
+// within kFpYaw of where the hunter faces (a head turns so far), its pitch within kFpDown below and kFpUp above the
+// level (down to his hands and feet). Only the view is made so: the camera's own values are put back at once, so the
+// game's camera (its turn, its lock, the touch controls' drag) goes on as ever and the switch off is the game's view.
+constexpr float kFpEye = 150.0f, kFpAhead = 22.0f, kFpLook = 600.0f;
+constexpr float kFpYaw = 1.40f;   // 80 degrees either side of the facing
+constexpr float kFpDown = 1.10f;  // 63 degrees down
+constexpr float kFpUp = 0.62f;    // 35 degrees up
+constexpr float kFpLevel = 0.17f; // the game's camera looks a little down on the hunter: this much is taken as level
+void FirstPersonView(RCtx* ctx, RFunc original) {
+    const u32 camera = ctx->r[1];
+    int weapon = -1;
+    const u32 hunter = options.first_person && HeapPointer(camera) ? LocalHunter(ctx, &weapon) : 0;
+    const u32 state = hunter ? rd32(ctx, hunter + HUNTER_STATE) : 0;
+    if (!hunter || !HeapPointer(state) || frames - scene_camera_frame <= 2 || !CameraOnDisplay(ctx, camera, 0)) {
+        original(ctx);
+        return;
+    }
+    float eye[3], target[3];
+    for (int i = 0; i < 3; ++i) {
+        eye[i] = ReadF32(ctx, camera + 0x40 + 4 * i);
+        target[i] = ReadF32(ctx, camera + 0x60 + 4 * i);
+    }
+    const float px = ReadF32(ctx, state + 0x10), py = ReadF32(ctx, state + 0x14), pz = ReadF32(ctx, state + 0x18);
+    const float dx = target[0] - eye[0], dy = target[1] - eye[1], dz = target[2] - eye[2];
+    const float flat = std::sqrt(dx * dx + dz * dz);
+    if (!std::isfinite(px + py + pz + dx + dy + dz) || flat + std::fabs(dy) < 1.0e-3f) {
+        original(ctx);
+        return;
+    }
+    constexpr float kPi = 3.14159265f;
+    const float facing = static_cast<float>(rd16(ctx, hunter + 0xa350)) * (2.0f * kPi / 65536.0f);
+    float yaw = std::atan2(dx, dz), pitch = std::atan2(dy, flat) + kFpLevel;
+    float off = yaw - facing;
+    while (off > kPi) off -= 2.0f * kPi;
+    while (off < -kPi) off += 2.0f * kPi;
+    yaw = facing + std::clamp(off, -kFpYaw, kFpYaw);
+    pitch = std::clamp(pitch, -kFpDown, kFpUp);
+    const float ex = px + std::sin(facing) * kFpAhead, ey = py + kFpEye, ez = pz + std::cos(facing) * kFpAhead;
+    const float fx = std::sin(yaw) * std::cos(pitch), fy = std::sin(pitch), fz = std::cos(yaw) * std::cos(pitch);
+    const float mine[6] = {ex, ey, ez, ex + fx * kFpLook, ey + fy * kFpLook, ez + fz * kFpLook};
+    for (int i = 0; i < 3; ++i) {
+        WriteF32(ctx, camera + 0x40 + 4 * i, mine[i]);
+        WriteF32(ctx, camera + 0x60 + 4 * i, mine[3 + i]);
+    }
+    original(ctx);
+    for (int i = 0; i < 3; ++i) {  // (the camera's own, for the game's next frame)
+        WriteF32(ctx, camera + 0x40 + 4 * i, eye[i]);
+        WriteF32(ctx, camera + 0x60 + 4 * i, target[i]);
+    }
+}
+
 constexpr Hook HOOKS[] = {
     {0x006442f8, "sMain::updateFrameTiming", UpdateFrameTiming},
     {0x00af5250, "sMhMain::frame", Frame},
     {0x00c46380, "uMhCamera::getProjMatrix", GetProjMatrix},
+    {0x00b70fe0, "uMhCamera::getViewMatrix", FirstPersonView},  // (prueba 404: first person)
     {0x002535f8, "uFreeCamera::getProjMatrix", GetProjMatrix},
     {0x0032e338, "uMotionCamera::getProjMatrix", SceneProjection},
     {0x00633188, "nDraw::Scene::Scene", SceneCtor},
@@ -6549,7 +6612,7 @@ bool SetOption(const std::string& key, const std::string& value) {
         "depth_of_field", "radial_blur", "haze", "trace_filters", "trace_state", "item_bar", "hud_probe",
         "supply_box_wait",
         "qol_hold_gather", "qol_flex_cancel", "qol_sharpen_cancel", "qol_rewards_no_limit", "rewards_send_all",
-        "horn_songs",
+        "horn_songs", "first_person",
         "qol_drink_walk", "qol_drink_legs", "single_screen", "effects", "quick_items", "bow_aim",
         "motion_blur_strength", "monster_focus", "hud_hidden", "zax_vitals_bars", "zax_vitals_style",
         "zax_sharp_style", "zax_vitals_fx", "zax_bar_type"};

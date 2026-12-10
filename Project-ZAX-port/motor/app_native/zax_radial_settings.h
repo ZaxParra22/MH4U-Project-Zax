@@ -54,6 +54,8 @@ constexpr Setting settings[] = {
     {"hold_gather", Kind::GameSwitch, "qol_hold_gather", 0, 0, 1},
     // (0.4.44) the Hunting Horn's songs under the map, after the mod's (horn_songs: live, off unless set)
     {"horn_songs", Kind::GameSwitch, "horn_songs", 0, 0, 1},
+    // (0.0.7 prueba 404) the hunter's own view (first_person: live, off unless set)
+    {"first_person", Kind::GameSwitch, "first_person", 0, 0, 1},
     // (135, Zax: «el registro que tenga interruptor… para evitar sobrecargas») the detailed log: off unless turned on
     // (zax_registro.cpp: off, the engine's lines from Warning up, and the summaries)
     {"log_detail", Kind::LogDetail, "Detailed", 0, 0, 1},

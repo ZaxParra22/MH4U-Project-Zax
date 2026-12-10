@@ -131,6 +131,8 @@ final class ZaxMenuTree {
         g=game.add("En la caza","fn_hunt","target","");
         g.add("Recoger seguido","gather_hold","gather_hold","Mantén {gather} {carve} {mine} y sigues recogiendo, tallando o minando sin volver a pulsar.");
         g.add("Patada","kick","kick","{patada} sale en la caza con el arma enfundada y da la patada del juego, la del panel táctil.");
+        // (0.0.7 prueba 404, Zax: «un mod de primera persona con interruptor en Añadidos») the engine's first_person
+        g.add("Primera persona","first_person","first_person","En la caza, la cámara se pone en los ojos del cazador: ves sus manos y sus pies y todo lo que tiene delante. Mira hacia donde mueves la cámara de siempre, con los límites de una cabeza: arriba, abajo y a los lados lo necesario. Apagado, la cámara vuelve a la del juego.");
         g.add("Canciones del cuerno","horn_songs","horn_songs","Con un cuerno de caza en la misión, sus canciones a la derecha, bajo el mapa: sus notas, su nombre y las que vas tocando encendidas; en verde la que tiene su efecto activo.");
         // (0.4.59, Zax) the port's own health and stamina bars in place of the game's, with their three looks
         // (171, Zax: «la barra de vida de los monstruos, ponerlos en funciones adicionales, y con su interruptor») the
@@ -251,7 +253,8 @@ final class ZaxMenuTree {
         {"Añadidos","functions","functions",new String[][]{
             {"Barras de caza","vitals_bars","Barra de vida","Barra de vida de los monstruos","Filo del arma","Canciones del cuerno"},
             {"Fijar objetivo","fn_hunt","Fijar objetivo"},
-            {"Beber en marcha","fn_hunt","Beber en marcha"},  // (171)  // (171, 6-12: its own setting: the port's lock or a pulse of L)
+            {"Beber en marcha","fn_hunt","Beber en marcha"},
+            {"Primera persona","first_person","Primera persona"},  // (0.0.7 prueba 404)  // (171)  // (171, 6-12: its own setting: the port's lock or a pulse of L)
             {"Menú radial","wheel","Menú radial"},  // (171, 6-12: its colour, its size and the item box's switch are on its page)
             {"Pueblo","fn_town"}}},  // (0.0.6: «Árbol de armas» removed; a group left empty is not shown)
         {"Sistema","more","more",new String[][]{

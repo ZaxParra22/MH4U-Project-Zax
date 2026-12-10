@@ -656,7 +656,7 @@ public final class ZaxRadial extends FrameLayout {
         }
         case "menu_places":{int n=ZaxMenuPlaces.changed(game);value=ZaxLang.english()?(n==0?"No changes":n==1?"1 block changed":n+" blocks changed"):(n==0?"Sin cambios":n==1?"1 bloque cambiado":n+" bloques cambiados");break;}  // (0.0.6) in English too  // (0.4.51)
         // (0.4.46) Menú › Funciones
-        case "gather_hold":case "horn_songs":{int v=functionRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
+        case "gather_hold":case "horn_songs":case "first_person":{int v=functionRead(e.key);if(v<0)return "";value=toggleLabel(v==1);break;}
         case "weapon_sharpness":{int st=nativeRead("sharp_style");if(st<0)return "";value=toggleLabel(st==2);break;}  // (135; 171: the port's own blade)
         case "quick_menu":value=toggleLabel(quickOn(game));break;
         case ZaxMenuTree.QUICK_HELP:value="";break;
@@ -1777,6 +1777,7 @@ public final class ZaxRadial extends FrameLayout {
         switch(key){
         case "gather_hold":return ZaxMod.holdGather();
         case "horn_songs":return ZaxMod.hornSongs();
+        case "first_person":return ZaxMod.firstPerson();  // (0.0.7 prueba 404)
         case "vitals_bars":return nativeRead("vitals_bars");  // (0.4.59: -1 while the engine can't be asked)
         case "kick":return ZaxMod.portKick(game)?1:0;
         case "wheel":return ZaxMod.portWheel(game)?1:0;
@@ -1793,6 +1794,7 @@ public final class ZaxRadial extends FrameLayout {
         switch(key){
         case "gather_hold":ZaxMod.holdGather(on);break;
         case "horn_songs":ZaxMod.hornSongs(on);break;
+        case "first_person":ZaxMod.firstPerson(on);break;
         case "vitals_bars":nativeWrite("vitals_bars",on?1:0);break;
         case "kick":ZaxMod.portKick(game,on);break;
         case "wheel":ZaxMod.portWheel(game,on);ZaxMandos.enviar(game);break;  // (0.0.1: the controller's wheel input with it)

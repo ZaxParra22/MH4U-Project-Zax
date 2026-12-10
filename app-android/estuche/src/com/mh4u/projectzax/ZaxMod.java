@@ -329,6 +329,9 @@ final class ZaxMod {
     // ── (0.4.44) the Hunting Horn's songs (the engine's horn_songs) ───────────────────────────────────────────────
     static int hornSongs() { return portRead("horn_songs"); }
     static boolean hornSongs(boolean on) { return portWrite("horn_songs", on ? 1 : 0); }
+    // ── (0.0.7 prueba 404) the hunter's own view (the engine's first_person) ────────────────────────────────────────
+    static int firstPerson() { return portRead("first_person"); }
+    static boolean firstPerson(boolean on) { return portWrite("first_person", on ? 1 : 0); }
     /** A song the horn in hand can play: its notes in playing order (1 white … 8 orange), the ones lit, its state (0
      *  idle, 1 the first notes played, 2 the whole tune) and its effect on the hunter (0 none, 1 on, 2 encore). */
     static final class HornRow {

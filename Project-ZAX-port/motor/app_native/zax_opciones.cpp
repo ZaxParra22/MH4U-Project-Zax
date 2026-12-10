@@ -49,7 +49,7 @@ const std::set<std::string>& live_keys() {
         "skip_end", "skip_end_hold", "gather_all", "qol_hold_gather", "qol_flex_cancel", "qol_sharpen_cancel",
         "qol_rewards_no_limit", "rewards_send_all", "qol_drink_walk", "qol_drink_legs", "single_screen", "effects",
         "monsters_on_map", "damage_numbers", "damage_number_burst", "lock_light", "monster_health_bar", "monster_focus",
-        "quick_items", "bow_aim", "net_sync", "horn_songs", "zax_vitals_bars", "zax_vitals_style",
+        "quick_items", "bow_aim", "net_sync", "horn_songs", "first_person", "zax_vitals_bars", "zax_vitals_style",
         "zax_sharp_style", "zax_vitals_fx", "zax_bar_type"};
     return keys;
 }
