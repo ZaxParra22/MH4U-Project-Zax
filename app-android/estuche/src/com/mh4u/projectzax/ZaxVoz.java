@@ -357,14 +357,18 @@ public final class ZaxVoz {
             }
             if (!pressed) return false;
             if (a == MotionEvent.ACTION_MOVE) {
+                // (0.0.7 prueba 403, Zax: «el botón de micrófono que se pueda mover estando en la pantalla») dragged, it
+                // moves at once with the finger (no need to hold it first); a tap still silences or opens it
+                if (!moving && Math.hypot(e.getX() - downX, e.getY() - downY) > dp(10)) {
+                    removeCallbacks(hold);
+                    moving = true;
+                }
                 if (moving && getWidth() > 0 && getHeight() > 0) {
                     float nx = micBox.left + (e.getX() - downX), ny = micBox.top + (e.getY() - downY);
                     downX = e.getX(); downY = e.getY();
                     game.getSharedPreferences("zax-red", 0).edit().putFloat("voz_x", Math.max(0f, nx / getWidth()))
                         .putFloat("voz_y", Math.max(0f, ny / getHeight())).apply();
                     invalidate();
-                } else if (Math.hypot(e.getX() - downX, e.getY() - downY) > dp(12)) {
-                    removeCallbacks(hold);
                 }
                 return true;
             }

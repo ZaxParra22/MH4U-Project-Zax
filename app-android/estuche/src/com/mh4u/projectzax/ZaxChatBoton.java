@@ -197,11 +197,15 @@ final class ZaxChatBoton extends View {
         }
         if (!pressed) return false;
         if (a == MotionEvent.ACTION_MOVE) {
+            // (0.0.7 prueba 403, Zax: «el botón de chat que se pueda mover estando en la pantalla») dragged, it moves at
+            // once with the finger (no need to hold it first); a tap still opens the chat
+            if (!moving && Math.hypot(e.getX() - downX, e.getY() - downY) > 10 * d) {
+                removeCallbacks(hold);
+                moving = true;
+            }
             if (moving && getWidth() > 0 && getHeight() > 0) {
                 prefs().edit().putFloat("chat_x", e.getX() / getWidth()).putFloat("chat_y", e.getY() / getHeight()).apply();
                 invalidate();
-            } else if (Math.hypot(e.getX() - downX, e.getY() - downY) > 12 * d) {
-                removeCallbacks(hold);
             }
             return true;
         }
