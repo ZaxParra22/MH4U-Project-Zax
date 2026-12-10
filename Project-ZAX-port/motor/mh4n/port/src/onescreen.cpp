@@ -557,6 +557,14 @@ constexpr PartDef kParts[] = {
     {"info.title", 0xF5D23813u, 0x26135EA0u, nullptr, 0x26135EA0u, false, 3, 74, 261, 100},
     {"info.cards", 0xF5D23813u, 0xD59593DCu, nullptr, 0xD59593DCu, true, 3, 100, 261, 234,
      {0x4C9CC266u, 0x3B9BF2F0u, 0xA5FF6753u}},
+    // (0.0.7 prueba 392, Zax at the Arena's choice of equipment: «desfragmenta ese cuadro con iconos… yo lo ajusto»; prueba
+    // 391's measure of lyt ui497) its four big buttons (the nulls of a 2 × 2 grid, 62 apart) and its row of weapons, each
+    // with its own place over the board's; the game answers a touch on them where it put them
+    {"arena.items", 0xADFBD5A1u, 0xF743D6A0u, nullptr, 0xF743D6A0u, true, 197, 37, 255, 97},
+    {"arena.equipment", 0xADFBD5A1u, 0x6E4A871Au, nullptr, 0x6E4A871Au, true, 259, 37, 318, 97},
+    {"arena.status", 0xADFBD5A1u, 0x1E207395u, nullptr, 0x1E207395u, true, 197, 98, 255, 156},
+    {"arena.skills", 0xADFBD5A1u, 0x8044E636u, nullptr, 0x8044E636u, true, 259, 98, 318, 156},
+    {"arena.weapons", 0xADFBD5A1u, 0x6EF1D3B6u, nullptr, 0x6EF1D3B6u, true, 7, 158, 195, 188},
 };
 constexpr u32 kSoloKey = 0x0FC2D1CBu ^ 0x5A4D0000u;
 constexpr u32 kChatKey = 0x0FC2D1CBu ^ 0x5A4E0000u, kKeysKey = 0x91A50CC4u ^ 0x5A4E0000u;
@@ -1708,6 +1716,31 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
             continue;
         }
         const u32 name = rd32(ctx, group);
+        // (0.0.7 prueba 390, a measure: Zax at the Arena's choice of equipment, «desfragmenta ese cuadro con iconos»)
+        // the panes of its touch screen's board, once: name, kind, depth, place and scale, to cut it into pieces
+        if (name == 0xADFBD5A1u) {  // (ui497_ui497: the board itself, «Menú ui497 · choice» on the placing screen)
+            static bool dumped = false;
+            if (!dumped && rd32(ctx, group + GROUP_FIRST_PANE) != 0) {
+                dumped = true;
+                std::string tree;
+                u32 stack[8], depths[8];
+                int depth = 0, level = 0;
+                u32 pane = rd32(ctx, group + GROUP_FIRST_PANE);
+                for (int walked = 0; pane != 0 && walked < 400; ++walked) {
+                    const u32 data = rd32(ctx, pane + PANE_DATA);
+                    tree += fmt::format(" {}{:08X}/k{:X}", std::string(level, '.'), rd32(ctx, pane), rd32(ctx, pane + PANE_KIND) & 0xFF);
+                    if (data) tree += fmt::format("@{:.0f},{:.0f}x{:.2f}", ReadFloat(ctx, data), ReadFloat(ctx, data + 4), ReadFloat(ctx, data + 0x10));
+                    if (const u32 child = rd32(ctx, pane + PANE_CHILD); child != 0 && depth < 8) {
+                        depths[depth] = level; stack[depth++] = rd32(ctx, pane + PANE_NEXT);
+                        pane = child; ++level;
+                        continue;
+                    }
+                    pane = rd32(ctx, pane + PANE_NEXT);
+                    while (pane == 0 && depth > 0) { pane = stack[--depth]; level = depths[depth]; }
+                }
+                line += (line.empty() ? "" : "; ") + ("one screen: the panes of ADFBD5A1:" + tree);
+            }
+        }
         const int n = NameIndex(name);
         if (n < 0) {
             // (0.0.6) a piece shown that the table does not know (the save's «¿Quieres guardar tu progreso?»): for the log

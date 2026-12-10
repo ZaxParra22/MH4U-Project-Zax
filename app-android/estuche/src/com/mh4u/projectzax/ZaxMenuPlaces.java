@@ -187,6 +187,12 @@ final class ZaxMenuPlaces {
             case "info.board": return ZaxLang.t("Info de jugador: tablero");
             case "info.title": return ZaxLang.t("Info de jugador: título");
             case "info.cards": return ZaxLang.t("Info de jugador: tarjetas de jugador");
+            // (0.0.7 prueba 392) the Arena's choice of equipment, in pieces
+            case "arena.items": return ZaxLang.t("Arena: Objetos");
+            case "arena.equipment": return ZaxLang.t("Arena: Equipo");
+            case "arena.status": return ZaxLang.t("Arena: Estado");
+            case "arena.skills": return ZaxLang.t("Arena: Habilidades");
+            case "arena.weapons": return ZaxLang.t("Arena: armas");
             case "town.help": return ZaxLang.t("Ayuda (botón morado)");  // (0.0.5c)
             case "town.menu": return ZaxLang.t("Menú (botón verde)");
             case "town.tabs": return ZaxLang.t("Pestañas (Tarjeta · Gestos · Amigos)");
