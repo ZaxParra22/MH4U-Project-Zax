@@ -2883,6 +2883,16 @@ std::string Frame(RCtx* ctx, bool on, bool wide, bool creating) {
     if (creating && creation_moved) next_menu = {};  // (161: the pieces' own routes, not the one projection)
     else if (creating) input_groups.erase(std::remove_if(input_groups.begin(), input_groups.end(),
                                               [](const RoutedGroup& g) { return !g.first; }), input_groups.end());
+    // (0.0.7, Zax: «las crucetas izquierda y derecha de la encargada, las verdes, son pad derecha y pad izquierdo»; «las
+    // flechas derechas no funcionan») the Quest Counter's two big green arrows beside its list (ui409_ticket's): the right
+    // one is drawn over the list's right edge, where its touch reached the list's rows; each is now the cross's press,
+    // right (bit 4) and left (bit 5), in the guest pixels of the ticket as it is placed (measured on Zax's phone: the
+    // right arrow at 221-241 x 137-162, the left one at 11-34)
+    for (const RoutedGroup& g : input_groups)
+        if (g.bounds != nullptr && g.bounds->hash == UI409_TICKET) {
+            zones.push_back({g.touch, 228, 132, 256, 168, 4});
+            zones.push_back({g.touch, 0, 132, 38, 168, 5});
+        }
     PublishMenuTouch(next_menu, input_groups);
     // (171, Zax, with a video of the title: «tenemos problemas del sí / no») the questions of the title's pages («Change
     // the in-game language?», «Use the Circle Pad Pro?», «Load this character?») are drawn by the game on its top screen:
