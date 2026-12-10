@@ -297,7 +297,10 @@ final class ZaxMenuTree {
         {"Canal de WhatsApp","link_whatsapp","comunidad_whatsapp","https://whatsapp.com/channel/0029VbDl1fa7T8bOPMjdA60p",
             "Abre el canal de WhatsApp de ProjectZax para recibir los avisos."},
         {"GitHub · MH4U-Project Zax","link_github","comunidad_github","https://github.com/ZaxParra22/MH4U-Project-Zax",
-            "Abre el código del port (GPL) y sus versiones en GitHub."}};
+            "Abre el código del port (GPL) y sus versiones en GitHub."},
+        // (0.0.7 prueba 423, Zax: «creé Ko-fi», with its icon)
+        {"Ko-fi · ProjectZax","link_kofi","comunidad_kofi","https://ko-fi.com/projectzax",
+            "Abre la página de ProjectZax en Ko-fi para apoyar el proyecto."}};
     static String linkOf(String key){for(String[] l:LINKS)if(l[1].equals(key))return l[3];return null;}
     private void regroup(){
         java.util.Map<String,Entry> rows=new java.util.LinkedHashMap<>();

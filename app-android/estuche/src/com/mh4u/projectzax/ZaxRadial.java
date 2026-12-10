@@ -566,7 +566,7 @@ public final class ZaxRadial extends FrameLayout {
             case ZaxMenuTree.QUICK_HELP:togglePin(tree.focus(2));return;  // (135: nothing to open; holding pins)
             case "save_log":ZaxLogExport.save(game);return;
             // (151) «Extra › Comunidad»: the project's pages, in the browser or their app
-            case "link_facebook":case "link_whatsapp":case "link_github":{
+            case "link_facebook":case "link_whatsapp":case "link_github":case "link_kofi":{
                 String url=ZaxMenuTree.linkOf(tree.focus(2).key);
                 try{game.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
                 catch(android.content.ActivityNotFoundException none){android.widget.Toast.makeText(game,ZaxLang.t("No hay un navegador en este teléfono."),android.widget.Toast.LENGTH_LONG).show();}
