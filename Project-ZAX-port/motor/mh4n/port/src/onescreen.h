@@ -88,7 +88,11 @@ void ObjectScissor(RCtx* ctx, std::uint32_t object, std::uint32_t draw, std::uin
 /// hooks.cpp's nLayout::objectConstants, after the game wrote the object's constants at `constants` (x, y, z, w, then
 /// the colour) for the layout pass of `screen` (0 the top screen, 7 the touch screen).
 void ObjectConstants(RCtx* ctx, std::uint32_t object, std::uint32_t draw, std::uint32_t constants,
-                     std::uint32_t screen, float hud_x = 0, float hud_y = 0, float hud_scale = 1, float map_width = 0);
+                     std::uint32_t screen, float hud_x = 0, float hud_y = 0, float hud_scale = 1, float map_width = 0,
+                     bool hud_part = false);
+/// (0.0.7a) How much of the base's picture (536 of its pixels across, Zax's phone) this screen shows: the game's menus
+/// are drawn as on it, made that much smaller about the middle (1: as they are).
+void SetMenuShrink(float k);
 
 /// (1.0.2) Whether `object` is a group this frame's arrangement places on the top screen (its own scale and move).
 bool Placed(std::uint32_t object);

@@ -127,6 +127,9 @@ public final class MotorSettings {
                 if(value<min||value>max)return fail("HUD fuera de rango.");
                 clean.put(key,value);
             }
+            // (ZaxFormato) the shape of the screen the places were made on goes with them
+            double aspecto=obj.optDouble("aspecto",0);
+            if(aspecto>1 && aspecto<4)clean.put("aspecto",aspecto);
             boolean ok=a.getSharedPreferences("val_habar",Context.MODE_PRIVATE).edit().putString("perfilControles",clean.toString()).commit();
             return ok?readControls(a):fail("No se pudo guardar el perfil de controles.");
         }catch(Exception e){return fail("Perfil de controles no válido.");}

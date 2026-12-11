@@ -358,6 +358,11 @@ std::unordered_map<u32, CutMove> cuts;  // group addresses (this frame's)
 /// right by its extra half, so they stand at its right edge as they do on the console's
 std::unordered_set<u32> right_edge;  // group addresses (this frame's)
 std::atomic<u32> picture_rows{400};  // the top screen's picture across, in its pixels (SetPictureRows)
+/// (0.0.7a, Zax: «que esté como la principal», «sin que ninguno se desajuste, se agrande o se mueva de posición») on a
+/// screen showing less than the base's picture (536 pixels across: Zax's phone), the game's menus are drawn as on his,
+/// the whole of them made smaller about the middle: the same places, the same distances, nothing past an edge
+constexpr u32 kBaseRows = 536;
+std::atomic<float> menu_shrink{1.0f};
 /// (0.2.0-beta 132, Zax: «todos los elementos deben quedar dentro de los márgenes seguros») the town's pieces keep a
 /// margin from the picture's edges (a phone's rounded corners and its cut-out): 6 pixels from the right edge of a wider
 /// picture, 4 from the top
@@ -1182,6 +1187,8 @@ void Cut(RCtx* ctx, u32 draw, bool cut, CutMove move = {}) {
         return;
     }
     u32 first = v0 + (v1 - v0 - CONSOLE_ROWS) / 2, last = first + CONSOLE_ROWS;
+    const float shrink = menu_shrink.load(std::memory_order_relaxed);  // (the menus made smaller: their cut too)
+    move.scale *= shrink, move.dx *= shrink;
     if (move.scale != 1.0f || move.dx != 0.0f) {
         // (132) the rows run along the screen's width one way or the other: the projection's row for it says which, as
         // it says where a move to the right goes (ObjectConstants: clip y less tx times m11; the viewport's rows grow
@@ -1230,6 +1237,7 @@ void ClearUserPlaces() {
 std::uint32_t QuestBoardBits() { return quest_board_bits.load(std::memory_order_relaxed); }
 bool TownPanelOnTop() { return town_on_top.load(std::memory_order_relaxed); }
 bool HuntStartPanelShown() { return hunt_start_panel.load(std::memory_order_relaxed); }
+void SetMenuShrink(float k) { menu_shrink.store(std::clamp(k, 0.4f, 1.0f), std::memory_order_relaxed); }
 void SetPictureRows(std::uint32_t rows) { picture_rows.store(rows ? rows : CONSOLE_ROWS, std::memory_order_relaxed); }
 void SetExtract(int which, int slot, float scale, float tx, float ty, bool hidden) {
     if (which < 0 || which > 1) return;
@@ -2984,11 +2992,13 @@ bool MapOrtho(RCtx* ctx,u32 draw,float (&matrix)[16]) {
     return true;
 }
 
-void ObjectConstants(RCtx* ctx, u32 object, u32 draw, u32 constants, u32 screen, float hud_x, float hud_y, float hud_scale,float map_width) {
+void ObjectConstants(RCtx* ctx, u32 object, u32 draw, u32 constants, u32 screen, float hud_x, float hud_y, float hud_scale,float map_width,
+                     bool hud_part) {
     (void)constants;
     const u32 block = rd32(ctx, draw + CDRAW_VIEWPORT);
     const auto it = screen == 0 ? moves.find(object) : moves.end();
-    if (it == moves.end() && hud_x == 0 && hud_y == 0 && hud_scale == 1) {
+    const float shrink = screen == 0 && !hud_part ? menu_shrink.load(std::memory_order_relaxed) : 1.0f;
+    if (it == moves.end() && hud_x == 0 && hud_y == 0 && hud_scale == 1 && shrink >= 1.0f) {
         if (swap.ours != 0 && swap.draw == draw && block == swap.ours) {  // the pass's own constants again
             wr32(ctx, draw + CDRAW_VIEWPORT, swap.game);
             wr32(ctx, draw + CDRAW_DIRTY, rd32(ctx, draw + CDRAW_DIRTY) | 1);
@@ -3003,12 +3013,14 @@ void ObjectConstants(RCtx* ctx, u32 object, u32 draw, u32 constants, u32 screen,
     u32 end = rd32(ctx, draw + CDRAW_ROOM_END);
     Move m = it == moves.end() ? Move{1.0f, 0.0f, 0.0f} : it->second;
     if (right_edge.count(object) != 0) {  // (132: a margin in from the edges, TownDx)
-        m.tx += TownDx(picture_rows.load(std::memory_order_relaxed));
+        // (0.0.7a) a narrower screen: as on Zax's phone, made smaller (menu_shrink); a wider one: at its own edge
+        m.tx += TownDx(shrink < 1.0f ? kBaseRows : picture_rows.load(std::memory_order_relaxed));
         m.ty += kTownMarginY;
     }
     m.scale *= hud_scale;
     m.tx = m.tx * hud_scale + hud_x;
     m.ty = m.ty * hud_scale + hud_y;
+    if (shrink < 1.0f) m.scale *= shrink, m.tx *= shrink, m.ty *= shrink;  // (menu_shrink)
     const auto words_xor = [&](u32 from) {
         u32 x = 0;
         for (u32 i = 0; i < size; i += 4) x ^= rd32(ctx, from + i) * (i + 1);

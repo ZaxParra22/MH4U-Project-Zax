@@ -5,19 +5,13 @@
 // Los iconos son propios, de trazo blanco sobre el negro del tema.
 (() => {
   const NOVEDADES = {
-    version: '0.0.7', actualizacion: '0.0.7', fecha: '10-12-2026',  // (the public version: no beta, no build number)
-    // (0.0.7) what it changes since 0.0.6 (0.0.6's sheet is in git history)
+    version: '0.0.7a', actualizacion: '0.0.7a', fecha: '11-12-2026',  // (the public version: no beta, no build number)
+    // (0.0.7a) what it changes since 0.0.7 (0.0.7's sheet is in git history)
     items: [
-      ["pantalla", "Primera persona", "En Añadidos › Primera persona ves la caza desde los ojos del cazador: la vista sigue su cabeza al correr, rodar y golpear, y se ven sus manos, brazos y armadura. Seis ajustes, cada uno con su Restablecer."],
-      ["sala", "Cámara libre en el pueblo", "En Añadidos › Pueblo, donde el juego no deja girar la cámara, ahora la giras con el dedo, en tercera o en primera persona."],
-      ["boton", "Un toque es un toque", "En los menús del juego cada toque es una pulsación, aunque el dedo se quede: el primero elige y el segundo avanza. Las flechas verdes, también las de la encargada, pasan de página como la cruceta izquierda y derecha."],
-      ["escudo", "Arena y Herrería al tacto", "En la Arena eliges el equipo tocando cada botón y cada arma. En la Herrería, sus piezas de la pantalla inferior pasan a la principal, con X e Y junto a los avisos del juego, sin fondo naranja y el arma dentro de su recuadro."],
-      ["gema", "Menú radial", "Sin consumibles infinitos. Con «Usar objetos del baúl», en el pueblo, el menú avisa cuando un objeto sale del baúl y cuántos quedan."],
-      ["vida", "Beber en marcha", "El cazador avanza mientras bebe solo si empezó a beber corriendo; caminando, bebe en su sitio."],
-      ["ajustes", "Salir y Reiniciar", "En el menú, encima de Reporte, «Salir» y «Reiniciar» preguntan antes si guardaste tu partida. Al restaurar una partida o cambiar las texturas, un aviso te ofrece reiniciar para cargarlas."],
-      ["pantalla", "Distribución de fábrica nueva", "Los 147 bloques de los menús del juego y el botón de fijar vienen colocados como en la distribución oficial. El chat y el micrófono se mueven en cuanto los arrastras; el chat es más oscuro y su teclado va delante."],
-      ["disco", "Apoya el proyecto", "«Donar» en el inicio, sobre «Enviar reporte», y Ko-fi en Extra › Comunidad, para apoyar a ProjectZax."],
-      ["escudo", "Más estable", "Fuera los registros de medición de las pruebas: el registro solo guarda avisos, errores y resúmenes."],
+      ["pantalla", "Igual en cualquier celular", "Los menús, el HUD y los botones quedan en el mismo lugar que en la distribución oficial, en cualquier tamaño de pantalla: en las más angostas se ven un poco más pequeños y nada se corta ni se encima; en las más anchas, lo de los costados va a los bordes. Siempre llena la pantalla, sin bordes negros."],
+      ["escudo", "Sin golpes dirigidos solos", "La cámara puede seguir al monstruo, pero tus ataques ya no giran solos hacia él: el cazador golpea hacia donde lo mandas. El disparo del arco tampoco se dirige solo."],
+      ["reloj", "Cámara más ágil en misión", "Al arrastrar la cámara mientras te mueves en una misión, gira un poco más rápido."],
+      ["pantalla", "Distribución de fábrica al día", "150 bloques de los menús del juego, colocados como en la distribución oficial."],
     ],
   };
   const ICONOS = {

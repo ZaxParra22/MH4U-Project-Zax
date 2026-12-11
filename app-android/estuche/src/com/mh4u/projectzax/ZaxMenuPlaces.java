@@ -62,12 +62,15 @@ final class ZaxMenuPlaces {
     }
     private static final java.util.Map<Integer, Place> places = new java.util.HashMap<>();
     private static boolean loaded, given, retired;
+    /** (ZaxFormato) the places are kept as on the base's picture (536 pixels across) and given in this phone's. */
+    private static float formato = 1f;
     private static final int RETIRED_TOUCH_SCREEN = 0x5A415801;
 
     /** The kept places, read once and given to the engine once (asked again until the engine is there to take them). */
     static synchronized void load(Context c) {
         if (!loaded) {
             loaded = true;
+            formato = ZaxFormato.escalaMenus(c);
             try {
                 JSONObject all = new JSONObject(c.getSharedPreferences(PREFS, 0).getString(KEY, "{}"));
                 for (java.util.Iterator<String> keys = all.keys(); keys.hasNext();) {
@@ -76,9 +79,12 @@ final class ZaxMenuPlaces {
                     if (v == null || v.length() < 4) continue;
                     Place p = new Place();
                     p.mode = v.optInt(0) == HIDDEN ? HIDDEN : TABLE;
-                    p.dx = (float) v.optDouble(1, 0);
-                    p.dy = (float) v.optDouble(2, 0);
-                    p.scale = Math.max(MIN, Math.min(MAX, (float) v.optDouble(3, 1)));
+                    // (ZaxFormato) a narrower picture than the base's: the whole layout as the base's, made smaller in
+                    // the same proportion, so the panels side by side still fit and nothing is cut; a wider one: the
+                    // same panels, spread to its edges
+                    p.dx = (float) v.optDouble(1, 0) * formato;
+                    p.dy = (float) v.optDouble(2, 0) * Math.min(1f, formato);
+                    p.scale = Math.max(MIN, Math.min(MAX, (float) v.optDouble(3, 1) * Math.min(1f, formato)));
                     // (132: a wider picture's places go past 400 pixels: up to 1024, the most a top screen has)
                     if (!Float.isFinite(p.dx) || !Float.isFinite(p.dy) || Math.abs(p.dx) > 1024 || Math.abs(p.dy) > 240) continue;
                     int key;
@@ -119,7 +125,8 @@ final class ZaxMenuPlaces {
             for (java.util.Map.Entry<Integer, Place> e : places.entrySet()) {
                 Place p = e.getValue();
                 if (p.plain()) continue;
-                all.put(Integer.toHexString(e.getKey()), new JSONArray().put(p.mode).put(p.dx).put(p.dy).put(p.scale));
+                all.put(Integer.toHexString(e.getKey()), new JSONArray().put(p.mode).put(p.dx / formato).put(p.dy / Math.min(1f, formato))
+                        .put(Math.max(MIN, Math.min(MAX, p.scale / Math.min(1f, formato)))));
             }
         } catch (JSONException impossible) { throw new AssertionError(impossible); }
         c.getSharedPreferences(PREFS, 0).edit().putString(KEY, all.toString()).apply();

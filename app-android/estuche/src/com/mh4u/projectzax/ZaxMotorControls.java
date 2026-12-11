@@ -890,13 +890,26 @@ public final class ZaxMotorControls extends FrameLayout {
             overlay.applyLayout();
         } catch (org.json.JSONException ignored) {}
     }
+    private float aspectoAhora=ZaxFormato.ASPECTO_BASE;
+    private static String sinAspecto(String json){
+        try{JSONObject o=new JSONObject(json);o.remove("aspecto");return o.toString();}catch(Exception e){return json;}
+    }
     private ZaxMotorControls(Activity a){
         super(a);
         keyboard=new ZaxGameKeyboard((ZaxJuego)a);
         setMotionEventSplittingEnabled(true);
         setClickable(false);
+        aspectoAhora=ZaxFormato.aspecto(a);
         try{
-            layout=new JSONObject(a.getSharedPreferences("val_habar",0).getString("perfilControles","{}"));
+            String guardado=a.getSharedPreferences("val_habar",0).getString("perfilControles","{}");
+            layout=new JSONObject(guardado);
+            // (ZaxFormato) the base's buttons as an older version put them (no shape kept): Zax's phone's
+            if(!layout.has("aspecto")){
+                org.json.JSONObject base=ZaxBaseDeFabrica.leer(a).optJSONObject("prefs");
+                base=base==null?null:base.optJSONObject("val_habar");
+                base=base==null?null:base.optJSONObject("perfilControles");
+                if(base!=null && sinAspecto(base.optString("v")).equals(sinAspecto(guardado)))layout.put("aspecto",(double)ZaxFormato.ASPECTO_BASE);
+            }
         }catch(Exception ignored){}
         for (String n : new String[]{"ataque_basico","carga","impulso","evasion_superior","evasion_inferior",
                 "envainar","rodar","mira_libre","mira_fijada","correr","correr_flechas"}) {
@@ -933,7 +946,10 @@ public final class ZaxMotorControls extends FrameLayout {
             }
             public float slop(){return cameraSlop*getResources().getDisplayMetrics().density;}
             public void drag(float dx,float dy){
-                turnCamera(dx/getWidth()*180f*cameraX/100f,-dy/getHeight()*90f*cameraY/100f);
+                // (0.0.7a, Zax: «sube un poco la sensibilidad de la cámara cuando mueves al personaje en las misiones»)
+                // in a quest with the hunter moving, the drag turns the camera a quarter more
+                final float mas=moving() && (worldFlags&ZaxWorldActions.TOWN)==0?1.25f:1f;
+                turnCamera(dx/getWidth()*180f*cameraX/100f*mas,-dy/getHeight()*90f*cameraY/100f*mas);
             }
         });
         addView(gameSurface);
@@ -1249,6 +1265,7 @@ public final class ZaxMotorControls extends FrameLayout {
     private String completeProfile(){
         try {
             JSONObject copy=new JSONObject(layout.toString());
+            copy.put("aspecto",(double)aspectoAhora);  // (ZaxFormato: the places below are this screen's)
             for(Key k:all){
                 JSONObject piece=copy.optJSONObject(k.posId());
                 if(piece==null){piece=new JSONObject();copy.put(k.posId(),piece);}
@@ -3135,7 +3152,11 @@ public final class ZaxMotorControls extends FrameLayout {
             float[] lock=seguroClasico(id);  // (171: Clásico 3DS's run lock, on the stick's rim until the player places it)
             if(lock!=null)own=lock;
             x=setting(p,"x",own!=null?own[0]:defaultX,0,id.equals("stick")?.5f:1);y=setting(p,"y",own!=null?own[1]:defaultY,0,1);
-            scale=Math.round(setting(p,"s",lock!=null?70:100,60,ZaxHudScene.SCALE_MAX));opacity=Math.round(setting(p,"o",100,25,100));
+            // (ZaxFormato, Zax: «preparar mi base para cualquier formato manteniendo las ubicaciones») a place made on a
+            // screen of another shape (the base's, Zax's 2400 x 1080): the same distance from its side on this one
+            final float antes=p!=null?(float)layout.optDouble("aspecto",0):0;
+            if(p!=null){x=ZaxFormato.x(x,antes,aspectoAhora);y=ZaxFormato.y(y,antes,aspectoAhora);}
+            scale=Math.round(setting(p,"s",lock!=null?70:100,60,ZaxHudScene.SCALE_MAX)*(p!=null&&Math.abs(antes-aspectoAhora)>=.005f?ZaxFormato.k(antes,aspectoAhora):1f));opacity=Math.round(setting(p,"o",100,25,100));
             touchPercent=Math.round(setting(p,"toque",100,100,160));
             diameter=defaultDiameter*scale/100f;setAlpha(opacity/100f);
         }

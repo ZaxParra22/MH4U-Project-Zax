@@ -221,7 +221,7 @@ struct Options {
                                   // part of slot n all the time (to check the drawing)
     bool quick_items = false;     // quick_items / MH4U_QUICK_ITEMS (1.0.1.1): the quest's item shortcuts panel for
                                   // the app to show on the main screen (GameState::items_slot)
-    bool bow_aim = true;          // bow_aim / MH4U_BOW_AIM (1.0.1.1): a bow's shot goes to the monster as it is let go
+    bool bow_aim = false;         // bow_aim / MH4U_BOW_AIM (1.0.1.1): a bow's shot goes to the monster as it is let go
                                   // (BowAimStep), on unless "off"
     bool monster_focus = true;    // monster_focus (Project ZAX, 0.4.34): the focus on the monster (FocusStep); 0.4.37:
                                   // part of the port, on always (the mod «Enfoque al monstruo» is no more)
@@ -1436,6 +1436,15 @@ constexpr int HUD_LOCK = 9, HUD_SIGNAL = 10;
 // -1 the left side, 1 the right (hud_edges), 0 where the game puts it in its 400 pixels: the map and the target camera,
 // as before they were parts (at the right edge they would be under the touch controls' right thumb)
 constexpr int HUD_SIDE[HUD_PART_COUNT] = {-1, -1, -1, -1, 0, 0, 1, -1, -1, 1, 1};
+// (0.0.7a, Zax: «con bordes negros para nada… que en cada dispositivo llene la imagen») on a screen narrower than the
+// game's 400 pixels (a 4:3 tablet) the picture fills it and its sides are past the screen's: what the screen shows of
+// it, across, in its pixels (the frame before's; the whole picture when it shows all but a few pixels), so the HUD's
+// sides are the screen's and no part is kept where it can't be seen
+float hud_visible[2] = {0, 0};
+// (0.0.7a, Zax: «misma posición de mi teléfono a todos, sea cual sea») the HUD as on Zax's phone (a picture 536 pixels
+// across: its sides 68 pixels out of the game's 400), made smaller about the middle on a screen that shows less of it
+constexpr float kBaseRows = 536.0f, kBaseEdge = (kBaseRows - 400.0f) * 0.5f;
+float hud_shrink = 1.0f;
 struct HudObject {
     u32 hash;
     int part;
@@ -1787,7 +1796,10 @@ void LayoutObjectConstants(RCtx* ctx, RFunc original) {
     float scale = part >= 0 ? options.hud_scale[part] : 1.0f;
     float tx = 0, ty = 0;
     if (part >= 0) {
-        const float edge = rows ? HUD_SIDE[part] * (static_cast<float>(rows)-TOP_ROWS)*.5f : 0;
+        // (0.0.7a, Zax: «como mi teléfono, pero para ellos: en lugares similares sin romper nada») a narrower screen:
+        // as on Zax's phone, made smaller (OneScreen); a wider one: each side at its own edge, as ever
+        const float edge = hud_shrink < 1.0f ? (options.hud_edges ? HUD_SIDE[part] * kBaseEdge : 0)
+                         : rows ? HUD_SIDE[part] * (static_cast<float>(rows) - TOP_ROWS) * .5f : 0;
         tx = options.hud_dx[part] + edge + (HudPivot(part,false)-TOP_ROWS*.5f)*(1-scale);
         ty = options.hud_dy[part] + (HudPivot(part,true)-LCD_COLUMNS*.5f)*(1-scale);
     }
@@ -1797,7 +1809,7 @@ void LayoutObjectConstants(RCtx* ctx, RFunc original) {
         tx=layout.dx+(live_map_tiles.l-width*.5f)*(1-scale);
         ty=layout.dy+(live_map_tiles.t-LCD_COLUMNS*.5f)*(1-scale);
     }
-    OneScreen::ObjectConstants(ctx, object, draw, constants, screen, tx, ty, scale,part==HUD_MAP?width:0);
+    OneScreen::ObjectConstants(ctx, object, draw, constants, screen, tx, ty, scale,part==HUD_MAP?width:0, part == HUD_MAP);
     // (0.2.0-beta 158, Zax: «quita el icono de fijar círculo que hicimos, se queda este nuevo») the game's round target
     // camera icon on the top screen is not drawn: the target camera's panel taken from the touch screen (HUD_LOCK) is it
     if ((part >= 0 && (options.hud_hidden >> part & 1)) || part == HUD_TARGET ||
@@ -2546,11 +2558,12 @@ void PushExtracts() {
     for (int which = 0; which < 2; ++which) {
         const int part = which == 0 ? HUD_LOCK : HUD_SIGNAL;
         const float scale = options.hud_scale[part];
-        const float edge = rows ? HUD_SIDE[part] * (static_cast<float>(rows) - TOP_ROWS) * .5f : 0;
-        const float tx = options.hud_dx[part] + edge + (HudPivot(part, false) - TOP_ROWS * .5f) * (1 - scale);
-        const float ty = options.hud_dy[part] + (HudPivot(part, true) - LCD_COLUMNS * .5f) * (1 - scale);
+        const float edge = hud_shrink < 1.0f ? (options.hud_edges ? HUD_SIDE[part] * kBaseEdge : 0)  // (0.0.7a, as above)
+                         : rows ? HUD_SIDE[part] * (static_cast<float>(rows) - TOP_ROWS) * .5f : 0;
+        const float tx = (options.hud_dx[part] + edge + (HudPivot(part, false) - TOP_ROWS * .5f) * (1 - scale)) * hud_shrink;
+        const float ty = (options.hud_dy[part] + (HudPivot(part, true) - LCD_COLUMNS * .5f) * (1 - scale)) * hud_shrink;
         const int slot = !panels_up ? -1 : which == 0 ? quest_target_slot : quest_signal_slot;
-        OneScreen::SetExtract(which, slot, scale, tx, ty, (options.hud_hidden >> part & 1) != 0);
+        OneScreen::SetExtract(which, slot, scale * hud_shrink, tx, ty, (options.hud_hidden >> part & 1) != 0);
     }
 }
 
@@ -4160,6 +4173,15 @@ void UpdateGameState(RCtx* ctx) {
         std::lock_guard lock(map_view_mutex);
         map_viewport={map_visible_fraction.l*width,map_visible_fraction.t*LCD_COLUMNS,
                       map_visible_fraction.r*width,map_visible_fraction.b*LCD_COLUMNS};
+        // (hud_visible) only a cut worth it (more than 8 of its pixels): the slight overscan of a phone is not one
+        if ((map_visible_fraction.r - map_visible_fraction.l) * width < width - 8.0f) {
+            hud_visible[0] = map_visible_fraction.l * width, hud_visible[1] = map_visible_fraction.r * width;
+        } else {
+            hud_visible[0] = hud_visible[1] = 0;
+        }
+        // (0.0.7a) the menus as on the base's picture (536 across), smaller on a screen that shows less of it
+        hud_shrink = std::min(1.0f, (hud_visible[1] > hud_visible[0] ? hud_visible[1] - hud_visible[0] : width) / kBaseRows);
+        OneScreen::SetMenuShrink(hud_shrink);
         s.map_view[0]=map_viewport.l;s.map_view[1]=map_viewport.t;
         s.map_view[2]=map_viewport.r;s.map_view[3]=map_viewport.b;
     }
@@ -4191,7 +4213,7 @@ void UpdateGameState(RCtx* ctx) {
         out.offset[0] = options.hud_dx[k];
         out.offset[1] = options.hud_dy[k];
         const float wide = (width-TOP_ROWS)*.5f;
-        const float origin = wide + (options.hud_edges ? HUD_SIDE[k]*wide : 0);
+        const float origin = wide + (options.hud_edges ? HUD_SIDE[k] * (hud_shrink < 1.0f ? kBaseEdge : wide) : 0);
         const float px = HudPivot(k,false), py = HudPivot(k,true);
         out.scale = options.hud_scale[k];
         out.pivot[0] = px + origin;
@@ -4202,6 +4224,9 @@ void UpdateGameState(RCtx* ctx) {
             out.rect[j] = (out.pivot[j&1] + (local-(vertical?py:px))*out.scale + out.offset[j&1])
                 / (vertical ? LCD_COLUMNS : width);
         }
+        // (0.0.7a) as drawn: as on Zax's phone, made smaller about the middle (OneScreen's menu_shrink)
+        if (k != HUD_MAP && hud_shrink < 1.0f)
+            for (float& r : out.rect) r = 0.5f + (r - 0.5f) * hud_shrink;
     }
     if (s.place==GameState::PLACE_QUEST && s.menu==0 && !s.front_end) {
         if (map_tiles.valid() && frames-map_tile_frame<=1) { live_map_tiles=map_tiles;map_seen_frame=frames; }
@@ -5491,9 +5516,10 @@ bool FocusTurn(RCtx* ctx, u32 hunter, int weapon, u32 held) {
     const bool free = there && !(held & SMHPAD_STICK) && (still || aim);
     const int facing = rd16(ctx, hunter + HUNTER_FACING);
     const int next = focus_pivot.Advance(facing, there ? AngleUnits(mx - hx, mz - hz) : facing, free, dt, aim);
-    if (next >= 0 && next != facing) SetFacing(ctx, hunter, static_cast<u16>(next));
-    // his walk over his legs only for a calm step while he stands (an attack moves his feet itself)
-    focus_legs_wanted = focus_pivot.Stepping() && !focus_pivot.Quick() && still;
+    // (0.0.7a, Zax: «la cámara le puede seguir pero no los ataques») the camera follows the monster (focus_camera,
+    // above); the hunter and his blows are not turned to it: he faces where the player sends him
+    (void)next, (void)facing;
+    focus_legs_wanted = false;
     return true;
 }
 

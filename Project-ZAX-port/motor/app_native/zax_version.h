@@ -6,7 +6,7 @@
 #pragma once
 #define ZAX_APP_NAME "MH4U-Project Zax"
 #define ZAX_SHORT_NAME "MH4U-Project Zax"
-#define ZAX_APP_VERSION "0.0.7"
+#define ZAX_APP_VERSION "0.0.7a"
 #define ZAX_ENGINE_NAME "Motor Zax"
 #define ZAX_ENGINE_VERSION "0.1.0"
 #define ZAX_AUTHOR "Zax"
