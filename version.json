@@ -1,10 +1,10 @@
 {
-  "code": 436,
-  "name": "0.0.7",
-  "notes_es": "Primera persona y cámara libre en el pueblo; menús del juego que ya no quedan tapados y que responden a cada toque (flechas y L/R de la encargada, Arena…",
-  "notes_en": "First person and free camera in town; game menus that are no longer covered and that answer every touch (Quest Counter arrows, L/R, Arena, Smithy); radial…",
-  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.7/MH4U-Project-Zax-0.0.7.apk",
-  "sha256": "1c895d173b06f3985d488a3516678cd5822fe8efb83a21a3dd920710e872cb53",
-  "size": 50268986,
+  "code": 437,
+  "name": "0.0.7a",
+  "notes_es": "Igual en cualquier celular: los menús del juego, el HUD y los botones quedan donde los pone la distribución oficial, en cualquier tamaño de pantalla…",
+  "notes_en": "The same on every phone: the game's menus, the HUD and the buttons stay where the official layout puts them, on any screen size, filling the screen with no…",
+  "apk": "https://github.com/ZaxParra22/MH4U-Project-Zax/releases/download/v0.0.7a/MH4U-Project-Zax-0.0.7a.apk",
+  "sha256": "62a9766d58f814ee3097eb4a54f779705c37a381b1c8f0a5a74b491f53980335",
+  "size": 50268989,
   "engine": "0.1.0"
 }

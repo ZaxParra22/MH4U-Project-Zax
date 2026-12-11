@@ -1,11 +1,11 @@
-<p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.7 · Motor Zax 0.1.0" width="100%"></p>
+<p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.7a · Motor Zax 0.1.0" width="100%"></p>
 
 <p align="center"><b>Unofficial fan-made version. Distributed only through GitHub.</b></p>
 
 ## // Platforms
 
 <p align="center">
-<a href="#android"><img src="media/android.png" alt="Android: available, 0.0.7" width="32%"></a>
+<a href="#android"><img src="media/android.png" alt="Android: available, 0.0.7a" width="32%"></a>
 <a href="#pc"><img src="media/pc.png" alt="PC: coming soon" width="32%"></a>
 <a href="#switch"><img src="media/switch.png" alt="Switch: coming soon" width="32%"></a>
 </p>
@@ -14,11 +14,11 @@
 
 ## // Android
 
-**Available · 0.0.7** · Android 9 or later · 64-bit (arm64)
+**Available · 0.0.7a** · Android 9 or later · 64-bit (arm64)
 
-**[Download MH4U-Project-Zax-0.0.7.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
+**[Download MH4U-Project-Zax-0.0.7a.apk](https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest)**
 
-**What's new in 0.0.7:** <!--notes-en-->First person and free camera in town; game menus that are no longer covered and that answer every touch (Quest Counter arrows, L/R, Arena, Smithy); radial…<!--/notes-en-->
+**What's new in 0.0.7a:** <!--notes-en-->The same on every phone: the game's menus, the HUD and the buttons stay where the official layout puts them, on any screen size, filling the screen with no…<!--/notes-en-->
 
 > **🧭 Meet Zax, the guide.** In the port's menu (the gear), tap **Settings assistant** and choose what you want to do:
 > Zax appears in a balloon beside the right spot and walks you through it step by step, in real time, in English or
@@ -87,7 +87,7 @@ Not here, on purpose: the game, the signing key and the compiled engine library 
 
 ## // Credits
 
-**MH4U-Project Zax 0.0.7 · Motor Zax 0.1.0**
+**MH4U-Project Zax 0.0.7a · Motor Zax 0.1.0**
 
 Unofficial fan-made version. Distributed only through GitHub.
 
@@ -184,9 +184,9 @@ Each entry is the licence text of something that goes inside the APK.
 
 **Versión no oficial hecha por fans. Solo se distribuye por GitHub.**
 
-**Android** disponible (0.0.7) · **PC** próximamente · **Switch** próximamente
+**Android** disponible (0.0.7a) · **PC** próximamente · **Switch** próximamente
 
-**Novedades de la 0.0.7:** <!--notes-es-->Primera persona y cámara libre en el pueblo; menús del juego que ya no quedan tapados y que responden a cada toque (flechas y L/R de la encargada, Arena…<!--/notes-es-->
+**Novedades de la 0.0.7a:** <!--notes-es-->Igual en cualquier celular: los menús del juego, el HUD y los botones quedan donde los pone la distribución oficial, en cualquier tamaño de pantalla…<!--/notes-es-->
 
 > **🧭 Conoce a Zax, la guía.** En el menú del port (el engranaje), toca **Asistente de ajustes** y elige qué quieres
 > hacer: Zax aparece en un globo junto al sitio justo y te lleva paso a paso, en tiempo real, en español o en inglés.
@@ -241,7 +241,7 @@ No va aquí, a propósito: el juego, la llave de firma y la biblioteca compilada
 
 ### Créditos
 
-**MH4U-Project Zax 0.0.7 · Motor Zax 0.1.0**
+**MH4U-Project Zax 0.0.7a · Motor Zax 0.1.0**
 
 Versión no oficial hecha por fans. Solo se distribuye por GitHub.
 
@@ -335,4 +335,4 @@ Cada entrada es el texto de licencia de algo que va dentro del APK.
 
 </details>
 
-<!-- page: 0.0.7 · 0.1.0 -->
+<!-- page: 0.0.7a · 0.1.0 -->
