@@ -1,9 +1,10 @@
 <p align="center"><img src="media/portada.png" alt="MH4U-Project Zax 0.0.7a · MH4U Android port" width="100%"></p>
 
-<h1 align="center">MH4U Android port · MH4U-Project Zax</h1>
+<h1 align="center">MH4U port Android · MH4U-Project Zax</h1>
 
 <p align="center"><b>Monster Hunter 4 Ultimate on Android</b> (APK, arm64): an unofficial port of MH4U for Android phones and tablets, with touch controls, one screen, online rooms and HD texture packs. You need your own copy of the game.<br>
 <b>Monster Hunter 4 Ultimate en Android</b> (APK, arm64): port no oficial de MH4U para celulares y tablets Android, con controles táctiles, una sola pantalla, salas en línea y packs de texturas HD. Necesitas tu propia copia del juego.<br>
+MH4U port · MH4U Android · mh4uandroid · MH4U port Android · MH4U APK<br>
 🌐 <a href="https://zaxparra22.github.io/MH4U-Project-Zax/">zaxparra22.github.io/MH4U-Project-Zax</a></p>
 
 <p align="center"><b>Unofficial fan-made version. Distributed only through GitHub.</b></p>
