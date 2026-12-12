@@ -35,6 +35,8 @@ h1{font-size:50px;line-height:1.03;margin:0 0 14px}h1 small{display:block;font-s
 .card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:#a9a497;font-size:14px;line-height:1.45}
 .big{padding:22px}.big h2{margin:0 0 8px;font-size:21px}.big p{margin:0;color:#b4afa2;line-height:1.5}
 .tag{display:inline-block;font-size:12px;border:1px solid #444;border-radius:6px;padding:3px 8px;margin:12px 6px 0 0;color:#ddd}
+.video{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;padding:6px 40px 20px;align-items:center}
+.phone video{display:block;width:100%;height:auto;border-radius:22px;background:#000}
 .perf{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:6px 40px 20px;align-items:center}
 .row2{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;padding:0 40px 20px}
 .lista{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -45,8 +47,8 @@ h1{font-size:50px;line-height:1.03;margin:0 0 14px}h1 small{display:block;font-s
 .warn{margin:0 40px 30px;padding:14px 18px;border-left:3px solid #fff;background:#14161a;color:#c9c4b8;font-size:14px}
 .tambien{margin:0 40px 18px;color:#8d887d;font-size:13px}.tambien b{color:#c9c4b8;font-weight:600}
 footer{padding:0 40px 40px;color:#7d786e;font-size:13px;line-height:1.5}
-@media (max-width:900px){header,.banner,.hero,.feat,.perf,.row2,footer{padding-left:18px;padding-right:18px}.warn{margin:0 18px 24px}
-.hero,.perf,.row2{grid-template-columns:1fr}.feat{grid-template-columns:1fr 1fr}.lista{grid-template-columns:1fr}h1{font-size:38px}h1 small{font-size:23px}header nav a{margin:0 14px 0 0}}
+@media (max-width:900px){header,.banner,.hero,.feat,.perf,.row2,.video,footer{padding-left:18px;padding-right:18px}.warn{margin:0 18px 24px}
+.hero,.perf,.row2,.video{grid-template-columns:1fr}.feat{grid-template-columns:1fr 1fr}.lista{grid-template-columns:1fr}h1{font-size:38px}h1 small{font-size:23px}header nav a{margin:0 14px 0 0}}
 @media (max-width:520px){.feat{grid-template-columns:1fr}.phone{border-radius:28px;padding:10px 12px}}</style></head><body>
 <header><a class="brand" href="https://zaxparra22.github.io/MH4U-Project-Zax/en/"><img src="../img/emblema.png" alt="">MH4U-PROJECT ZAX</a><nav><a href="https://github.com/ZaxParra22/MH4U-Project-Zax/releases/latest">Download</a><a href="https://github.com/ZaxParra22/MH4U-Project-Zax/blob/main/TUTORIAL.md#english">Guide</a><a href="https://github.com/ZaxParra22/MH4U-Project-Zax/releases">What’s new</a><a href="../" hreflang="es">Español</a></nav></header>
 <section class="banner"><img src="../img/portada.png" width="2000" height="680" alt="MH4U-Project Zax · MH4U Android port"></section>
@@ -59,6 +61,8 @@ footer{padding:0 40px 40px;color:#7d786e;font-size:13px;line-height:1.5}
 <div class="meta">Android 9 or later · 64-bit (arm64) · You need your own copy of the game</div>
 </div><div class="phone"><img src="../img/caza-tigrex.jpg" width="1600" height="720" alt="MH4U-Project Zax: hunting Tigrex on an Android phone"></div></section>
 <section class="feat"><div class="card"><h3>Dynamic buttons</h3><p>They change by themselves with your weapon and what you are doing: every attack and combo one tap away, on all 14 weapons.</p></div><div class="card"><h3>A native Android experience</h3><p>Made for touch from scratch: gestures, vibration and menus of its own, never feeling like an emulator.</p></div><div class="card"><h3>Hunt online</h3><p>Rooms with other players, with text and voice chat.</p></div><div class="card"><h3>Zax the guide</h3><p>An assistant explains every setting, in English or Spanish.</p></div></section>
+<section class="video"><div class="phone"><video src="../img/muestra-botones-dinamicos.mp4" poster="../img/muestra-botones-dinamicos.jpg" width="1280" height="576" autoplay muted loop playsinline controls preload="metadata" aria-label="Sample of MH4U-Project Zax dynamic buttons and HUD during a hunt"></video></div>
+<div class="big"><h2>See it in action</h2><p>A sample of how the dynamic buttons and the HUD behave during a hunt: they change by themselves with every move of your weapon. More samples are coming soon.</p><span class="tag">Dynamic buttons</span><span class="tag">HUD</span><span class="tag">Live sample</span></div></section>
 <section class="perf"><div class="phone small"><img src="../img/caza-shagaru.jpg" width="1600" height="738" alt="MH4U-Project Zax: hunting Shagaru Magala on a mid-range phone" loading="lazy"></div>
 <div class="big"><h2>Performance for every phone</h2><p>Optimized so you play smoothly whatever your phone: it runs from entry-level chips such as MediaTek Helio G80 or Unisoc T606 upward, and makes the most of high-end Snapdragon and MediaTek, with more FPS and better quality the stronger your device. The settings choose themselves for your phone.</p><span class="tag">Entry level</span><span class="tag">Mid range</span><span class="tag">High end</span></div></section>
 <section class="row2">
