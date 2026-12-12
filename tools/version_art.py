@@ -66,7 +66,7 @@ def cover(version, engine, face):
     image = Image.open(path).convert('RGB')
     ImageDraw.Draw(image).rectangle((704, 482, 1912, 564), fill=PAPER)            # the old row of pills, away
     x = pill(image, 712, 490, 'Version ' + version, True, face) + GAP
-    x = pill(image, x, 490, 'Motor Zax ' + engine, False, face) + GAP
+    # (12-12-2026, Zax: «no hagas mención al motor») the cover shows the port's version and its languages only
     pill(image, x, 490, 'English · Español', False, face)
     image.save(path, optimize=True)
 
@@ -77,6 +77,7 @@ README_RULES = (
     (r'(Android: available, )' + NUMBER, r'\g<1>{v}'),
     (r'(MH4U-Project-Zax-)' + NUMBER + r'(\.apk)', r'\g<1>{v}\g<2>'),
     (r'(MH4U-Project Zax )' + NUMBER + r'( · Motor Zax )' + NUMBER, r'\g<1>{v}\g<2>{e}'),
+    (r'(alt="MH4U-Project Zax )' + NUMBER, r'\g<1>{v}'),
     (r'(\*\*Android\*\* disponible \()' + NUMBER + r'(\))', r'\g<1>{v}\g<2>'),
     (r"(What's new in )" + NUMBER, r'\g<1>{v}'),
     (r'(Novedades de la )' + NUMBER, r'\g<1>{v}'),

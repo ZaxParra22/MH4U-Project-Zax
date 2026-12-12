@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://zaxparra22.github.io/MH4U-Project-Zax/sitemap.xml
